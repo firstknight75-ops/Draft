@@ -1,0 +1,19 @@
+{
+  "product": "SUPER SEZAR BRAIN (Standalone Intelligence, Decision, Governance & Trust Platform)",
+  "release_candidate": "SUPER_SEZAR_BRAIN_RC4_STANDALONE_2026-12-12.zip",
+  "release_sha256": "702f91872d58b070401eef911c821bc3672e37791bf44574a72eddc423772b18",
+  "source_baseline_archive": "SUPER_SEZAR_RC3_PHASE1_2026-12-12_NONPROD_v3.zip",
+  "source_baseline_sha256": "ae084ffdfd5977a522f4351d64ab72b6b39f05828d5d8310e9932b27960ce188",
+  "repository": "firstknight75-ops/Draft",
+  "branch": "arena/a9335c70-draft",
+  "base_commit": "765709ed6a7e51d14c43e702f037552bee8addb2",
+  "python_runtime": "Python 3.11.2",
+  "node_runtime": "v22.22.3",
+  "cryptography_primitives": {
+    "secret_vault_and_trust_mapping": "AES-256-GCM + HKDF-SHA256 (cryptography 46.x)",
+    "skill_signing_and_offline_licensing": "Ed25519 (RFC 8032 / PKCS8 / SPKI PEM)",
+    "standalone_password_hashing": "PBKDF2-HMAC-SHA256 (310,000 iterations)",
+    "standalone_mfa": "RFC 6238 TOTP-SHA1 (vault-encrypted seeds)",
+    "audit_ledgers": "SHA-256 append-only hash chains"
+  }
+}
