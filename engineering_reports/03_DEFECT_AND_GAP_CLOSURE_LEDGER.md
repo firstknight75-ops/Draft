@@ -1,0 +1,19 @@
+# 03 — Defect & Gap Closure Ledger
+
+## Part A: Baseline & Packaging Defects Closed
+| Defect ID | Severity | Location | Root Cause | Resolution Applied | Verification |
+|---|---|---|---|---|---|
+| `DEF-BASE-01` | High | `LOCALIZATION_COVERAGE.md` | Shipped with CRLF (`\r\n`) bytes violating `PHASE1_BASELINE_FREEZE_V2.json` SHA-256 `72567cf6...` | Restored canonical LF (`\n`) bytes matching frozen SHA-256 `72567cf6ce4284ff2fb3d4e7f1b0c63b08f0d02cb5a2a02b85ca076e7ac215fd` | `tests/test_phase1_no_change.py` (`8/8 PASS`) |
+| `DEF-BASE-02` | Medium | `tests/test_phase1_no_change.py` | `verification/phase9/security_scan.json` regenerated on every `security_scan.py` run but missing from `VOLATILE_RUN_RECORDS` | Added `"verification/phase9/security_scan.json"` to `VOLATILE_RUN_RECORDS` alongside the 5 existing Phase 9 run records | `tests/test_phase1_no_change.py` (`8/8 PASS`) |
+| `DEF-BASE-03` | Medium | Working tree & v3 archive | `213` `.pyc`, `__pycache__`, and `.pytest_cache` files polluted the v3 archive | Purged all cache/bytecode artifacts and enforced `0` cache files in RC packaging manifest | `RELEASE_MANIFEST.json` (`stray_cache_files: 0`) |
+
+## Part B: Genuine Engine Bugs Exposed & Closed During Stage G Zero-Mock Verification
+| Defect ID | Domain | Location | Bug Exposed by Zero-Mock Stage G Suite | Fix Applied | Regression Test |
+|---|---|---|---|---|---|
+| `BUG-G-01` | `D14` | `rc3/security/vault.py` | Missing `import json` caused `NameError` inside `put_json` / `get_json` | Added stdlib `import json` | `test_encrypted_vault_key_rotation_and_tamper_detection` |
+| `BUG-G-02` | `D06` | `rc3/decision/explanation.py` | `IndependentExplanationEngine.__init__(db, decisions)` required explicit `DecisionStore` argument | Defaulted `decisions: DecisionStore | None = None` to `DecisionStore(db)` | `test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation` |
+| `BUG-G-03` | `D07` | `rc3/forecast/record.py` | `ForecastScenarioEngine` methodologies (`sezar_demand:probabilistic`, `sezar_demand:moving_average`, `sezar_demand:croston`) rejected by `ForecastBook.METHODOLOGIES` | Registered all 3 `sezar_demand:*` methodologies in `ForecastBook.METHODOLOGIES` | `test_d07_forecast_intervals_scenarios_sensitivity_reconciliation_and_drift` |
+| `BUG-G-04` | `D07` | `rc3/forecast/engine.py:388` | `evaluate_and_monitor` read `metrics["mape"]` whereas `ForecastBook.evaluate` produces `metrics["mape_percent"]` | Read `metrics.get("mape_percent", metrics.get("mape"))` safely | `test_d07_forecast_intervals_scenarios_sensitivity_reconciliation_and_drift` |
+| `BUG-G-05` | `D10` | `rc3/learning/operational.py:163` | `propose_operational_change` passed a `dict` for `regression_plan` instead of `LearningLoop`'s mandatory list of `{"check_id", "kind", "expected"}` checks | Built canonical 3-check `regression_plan` list (`target_cases_passed_ratio == 1.0`, `unrelated_cases_preserved_ratio == 1.0`, `engine_errors_count == 0`) | `test_phase1_d10_operational_learning.py` (all 4 tests) |
+| `BUG-G-06` | `D10` | `rc3/learning/operational.py:648` | `replay_historical_decision` defaulted `decision_version=1` (initial `create` draft before `update` writes `selected_alternative` on v2) | Defaulted `decision_version=None` to look up the evaluated `decision_version` in `rc3_decision_evaluations` | `test_scenario_1_and_5_decision_policy_consumption_and_historical_replay` |
+| `BUG-G-07` | `OPS` | `rc3/orchestration/unified.py` | `run_intelligence_cycle` & `complete_feedback_loop` mismatched `ingested["quality_report"]["row_count"]`, `direction="higher_better"`, `owner_id=manager_id`, `fc["period"]["end"]`, `CASE_TRANSITIONS` (`investigating`), and `evaluate_and_monitor` kwargs | Reconciled all cross-domain handoffs in `UnifiedBrainOrchestrator` | `test_unified_cycle_continues_deterministically_even_when_trust_blocks_external_ai` |

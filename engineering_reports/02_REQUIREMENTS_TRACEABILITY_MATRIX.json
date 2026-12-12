@@ -1,0 +1,689 @@
+{
+  "methodology": "Atomic non-duplicated requirement counting (each requirement ID appears in exactly one domain bucket; cross-domain integrations are counted once under their owning requirement ID).",
+  "total_requirements": 75,
+  "completed_requirements": 75,
+  "blocked_or_partial_requirements": 0,
+  "completion_percentage": 100.0,
+  "frozen_host_change_requests_tracked_separately": [
+    "CR-L10N-01",
+    "CR-SEC-01",
+    "CR-SEC-MFA"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-D01-01",
+      "domain": "D01 Data Understanding",
+      "requirement": "Canonical entity schemas & semantic field discovery/mapping",
+      "module": "rc3/data/understanding.py",
+      "tables": "rc3_datasets, rc3_dataset_fields",
+      "test": "test_d01_schema_discovery_unclassified_fields_versioning_and_relationships",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D01-02",
+      "domain": "D01 Data Understanding",
+      "requirement": "Explicit unclassified-field surfacing (zero silent drops)",
+      "module": "rc3/data/understanding.py",
+      "tables": "rc3_dataset_fields",
+      "test": "test_d01_schema_discovery_unclassified_fields_versioning_and_relationships",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D01-03",
+      "domain": "D01 Data Understanding",
+      "requirement": "Data quality scoring, anomaly/missingness checks & lineage digest",
+      "module": "rc3/data/understanding.py",
+      "tables": "rc3_datasets, rc3_data_quality_issues",
+      "test": "test_d01_schema_discovery_unclassified_fields_versioning_and_relationships",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D01-04",
+      "domain": "D01 Data Understanding",
+      "requirement": "Immutable dataset versioning & SHA-256 content addressing",
+      "module": "rc3/data/understanding.py",
+      "tables": "rc3_datasets",
+      "test": "test_d01_schema_discovery_unclassified_fields_versioning_and_relationships",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D01-05",
+      "domain": "D01 Data Understanding",
+      "requirement": "Referential relationship & orphan-key integrity validation across entities",
+      "module": "rc3/data/understanding.py",
+      "tables": "rc3_entity_relationships",
+      "test": "test_d01_schema_discovery_unclassified_fields_versioning_and_relationships",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D02-01",
+      "domain": "D02 Analytical Engine",
+      "requirement": "Multi-dimensional slice-and-dice performance cube & plan-vs-actual variance",
+      "module": "rc3/analytics/engine.py",
+      "tables": "rc3_analytical_runs",
+      "test": "test_d02_multidimensional_cube_trend_kernel_and_causal_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D02-02",
+      "domain": "D02 Analytical Engine",
+      "requirement": "Root-cause driver decomposition, risk & opportunity quantification",
+      "module": "rc3/analytics/engine.py",
+      "tables": "rc3_analytical_runs",
+      "test": "test_d02_multidimensional_cube_trend_kernel_and_causal_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D02-03",
+      "domain": "D02 Analytical Engine",
+      "requirement": "Linear/monotonic trend & historical period-over-period impact analysis",
+      "module": "rc3/analytics/engine.py",
+      "tables": "rc3_analytical_runs",
+      "test": "test_d02_multidimensional_cube_trend_kernel_and_causal_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D02-04",
+      "domain": "D02 Analytical Engine",
+      "requirement": "Verified mathematical kernel integration with brain/python/decision_worker.py",
+      "module": "rc3/analytics/engine.py",
+      "tables": "rc3_analytical_runs",
+      "test": "test_d02_multidimensional_cube_trend_kernel_and_causal_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D02-05",
+      "domain": "D02 Analytical Engine",
+      "requirement": "Hard epistemic gate separating CORRELATION_ONLY vs CAUSAL_SUPPORTED",
+      "module": "rc3/analytics/engine.py",
+      "tables": "rc3_analytical_runs, rc3_evidence_items",
+      "test": "test_d02_multidimensional_cube_trend_kernel_and_causal_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D03-01",
+      "domain": "D03 Knowledge & Rules",
+      "requirement": "All 10 governed knowledge kinds with lifecycle & four-eyes approval",
+      "module": "rc3/knowledge/library.py",
+      "tables": "rc3_registry, rc3_library_events",
+      "test": "test_d03_ten_knowledge_kinds_contextual_retrieval_conflict_gate_and_pinned_rules",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D03-02",
+      "domain": "D03 Knowledge & Rules",
+      "requirement": "Contextual scope/jurisdiction/effective-date retrieval & applicability filtering",
+      "module": "rc3/knowledge/library.py",
+      "tables": "rc3_registry",
+      "test": "test_d03_ten_knowledge_kinds_contextual_retrieval_conflict_gate_and_pinned_rules",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D03-03",
+      "domain": "D03 Knowledge & Rules",
+      "requirement": "Knowledge conflict detection & governance resolution gate",
+      "module": "rc3/knowledge/library.py",
+      "tables": "rc3_knowledge_conflicts",
+      "test": "test_d03_ten_knowledge_kinds_contextual_retrieval_conflict_gate_and_pinned_rules",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D03-04",
+      "domain": "D03 Knowledge & Rules",
+      "requirement": "Multi-tier rules hierarchy (legal > regulatory > corporate > branch) & shadow mode",
+      "module": "rc3/rules/hierarchy.py, rc3/rules/shadow.py",
+      "tables": "rc3_rules, rc3_rule_evaluations",
+      "test": "test_d03_ten_knowledge_kinds_contextual_retrieval_conflict_gate_and_pinned_rules",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D03-05",
+      "domain": "D03 Knowledge & Rules",
+      "requirement": "Pinned historical rule-version evaluation for deterministic replay",
+      "module": "rc3/rules/hierarchy.py",
+      "tables": "rc3_rules",
+      "test": "test_d03_ten_knowledge_kinds_contextual_retrieval_conflict_gate_and_pinned_rules",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D04-01",
+      "domain": "D04 EDKSL Skills",
+      "requirement": "6 pure deterministic domain skill methods with AST/source purity enforcement",
+      "module": "rc3/edksl/methods.py",
+      "tables": "rc3_registry",
+      "test": "test_in_process_http_routes_cli_and_pure_methods",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D04-02",
+      "domain": "D04 EDKSL Skills",
+      "requirement": "Ed25519 cryptographic package signing & tamper verification",
+      "module": "rc3/edksl/signing.py",
+      "tables": "rc3_skill_signatures",
+      "test": "test_d04_new_pure_methods_ed25519_signing_permissions_and_rollback",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D04-03",
+      "domain": "D04 EDKSL Skills",
+      "requirement": "Skill capability permission binding & fail-closed execution gate",
+      "module": "rc3/edksl/registry.py, rc3/edksl/execution.py",
+      "tables": "rc3_skill_permissions, rc3_skill_executions",
+      "test": "test_d04_new_pure_methods_ed25519_signing_permissions_and_rollback",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D04-04",
+      "domain": "D04 EDKSL Skills",
+      "requirement": "Semantic upgrade compatibility checker (breaking vs additive I/O contracts)",
+      "module": "rc3/edksl/signing.py, rc3/edksl/registry.py",
+      "tables": "rc3_registry",
+      "test": "test_d04_new_pure_methods_ed25519_signing_permissions_and_rollback",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D04-05",
+      "domain": "D04 EDKSL Skills",
+      "requirement": "Four-eyes skill promotion & atomic version rollback with audit trail",
+      "module": "rc3/edksl/registry.py",
+      "tables": "rc3_registry, rc3_library_events",
+      "test": "test_d04_new_pure_methods_ed25519_signing_permissions_and_rollback",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D05-01",
+      "domain": "D05 Decision Engine",
+      "requirement": "Structured multi-option, multi-criteria evaluation consuming D01-D04 & D08",
+      "module": "rc3/decision/engine.py",
+      "tables": "rc3_decisions, rc3_decision_evaluations",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D05-02",
+      "domain": "D05 Decision Engine",
+      "requirement": "Mandatory rule disqualification & unresolved legal-conflict blocking",
+      "module": "rc3/decision/engine.py",
+      "tables": "rc3_decision_evaluations",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D05-03",
+      "domain": "D05 Decision Engine",
+      "requirement": "Strict separation of recommendation_status, approval_status & execution_status",
+      "module": "rc3/decision/engine.py",
+      "tables": "rc3_decision_evaluations, rc3_decision_approvals",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D05-04",
+      "domain": "D05 Decision Engine",
+      "requirement": "Independent four-eyes human approval gate (self-approval refused)",
+      "module": "rc3/decision/engine.py",
+      "tables": "rc3_decision_approvals",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D05-05",
+      "domain": "D05 Decision Engine",
+      "requirement": "Governed execution handoff blocked until approved",
+      "module": "rc3/decision/engine.py",
+      "tables": "rc3_decision_executions",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D06-01",
+      "domain": "D06 Explanation Engine",
+      "requirement": "Independent read-only explanation engine reconstructing from persisted artifacts",
+      "module": "rc3/decision/explanation.py",
+      "tables": "rc3_explanations",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D06-02",
+      "domain": "D06 Explanation Engine",
+      "requirement": "Complete 13-section executive/audit explanation pack with zero ungrounded claims",
+      "module": "rc3/decision/explanation.py",
+      "tables": "rc3_explanations",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D06-03",
+      "domain": "D06 Explanation Engine",
+      "requirement": "Guaranteed zero mutation of underlying decision version digest during explanation",
+      "module": "rc3/decision/explanation.py",
+      "tables": "rc3_decisions",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D06-04",
+      "domain": "D06 Explanation Engine",
+      "requirement": "Deterministic explanation digest verification across historical versions",
+      "module": "rc3/decision/explanation.py",
+      "tables": "rc3_explanations",
+      "test": "test_scenario_1_and_5_decision_policy_consumption_and_historical_replay",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D07-01",
+      "domain": "D07 Forecast & Scenario",
+      "requirement": "Multi-horizon baseline & calibrated P10/P50/P90 probabilistic interval generation",
+      "module": "rc3/forecast/engine.py",
+      "tables": "rc3_forecasts, rc3_forecast_versions",
+      "test": "test_d07_forecast_intervals_scenarios_sensitivity_reconciliation_and_drift",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D07-02",
+      "domain": "D07 Forecast & Scenario",
+      "requirement": "Multi-variable shock scenario simulation & one-at-a-time elasticity sensitivity",
+      "module": "rc3/forecast/engine.py",
+      "tables": "rc3_forecast_scenarios",
+      "test": "test_d07_forecast_intervals_scenarios_sensitivity_reconciliation_and_drift",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D07-03",
+      "domain": "D07 Forecast & Scenario",
+      "requirement": "Hierarchical coherence reconciliation (MinT-WLS / bottom-up / top-down)",
+      "module": "rc3/forecast/hierarchy.py, rc3/forecast/engine.py",
+      "tables": "rc3_forecast_scenarios",
+      "test": "test_d07_forecast_intervals_scenarios_sensitivity_reconciliation_and_drift",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D07-04",
+      "domain": "D07 Forecast & Scenario",
+      "requirement": "Immutable forecast-vs-actual MAE/RMSE/MAPE/tracking-signal drift monitoring",
+      "module": "rc3/forecast/record.py, rc3/forecast/engine.py",
+      "tables": "rc3_forecasts, rc3_forecast_monitors",
+      "test": "test_d07_forecast_intervals_scenarios_sensitivity_reconciliation_and_drift",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D07-05",
+      "domain": "D07 Forecast & Scenario",
+      "requirement": "Consumption of adopted D10 forecast_policies parameters with provenance",
+      "module": "rc3/forecast/engine.py",
+      "tables": "rc3_forecast_versions, rc3_learning_bindings",
+      "test": "test_scenario_4_forecast_policy_blocks_failed_regression_and_consumes_valid_policy",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D08-01",
+      "domain": "D08 Evidence & Confidence",
+      "requirement": "Governed evidence source registry rejecting unlicensed/unknown sources",
+      "module": "rc3/evidence/engine.py",
+      "tables": "rc3_evidence_sources",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D08-02",
+      "domain": "D08 Evidence & Confidence",
+      "requirement": "Lineage-backed evidence registration & fail-closed VERIFIED gating",
+      "module": "rc3/evidence/engine.py",
+      "tables": "rc3_evidence_items",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D08-03",
+      "domain": "D08 Evidence & Confidence",
+      "requirement": "Contradictory evidence conflict ledger & explicit resolution workflow",
+      "module": "rc3/evidence/engine.py",
+      "tables": "rc3_evidence_conflicts",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D08-04",
+      "domain": "D08 Evidence & Confidence",
+      "requirement": "Non-probabilistic rubric confidence assessment penalizing staleness/conflicts",
+      "module": "rc3/evidence/engine.py, rc3/confidence/assess.py",
+      "tables": "rc3_confidence",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D08-05",
+      "domain": "D08 Evidence & Confidence",
+      "requirement": "Fact taxonomy enforcement (verified_fact, computed_result, inference, assumption)",
+      "module": "rc3/confidence/assess.py, rc3/decision/engine.py",
+      "tables": "rc3_decision_facts",
+      "test": "test_d05_d06_decision_workflow_four_eyes_and_independent_13_part_explanation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D09-01",
+      "domain": "D09 Case & Issue Mgmt",
+      "requirement": "Structured operational case opening with severity/impact priority scoring",
+      "module": "rc3/cases/manager.py",
+      "tables": "rc3_operational_cases",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D09-02",
+      "domain": "D09 Case & Issue Mgmt",
+      "requirement": "Strict state-machine transitions & audit trail across case lifecycle",
+      "module": "rc3/cases/manager.py",
+      "tables": "rc3_operational_cases, rc3_case_events",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D09-03",
+      "domain": "D09 Case & Issue Mgmt",
+      "requirement": "Action plan assignment, due dates, progress tracking & completion evidence",
+      "module": "rc3/cases/manager.py",
+      "tables": "rc3_case_actions",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D09-04",
+      "domain": "D09 Case & Issue Mgmt",
+      "requirement": "Verification gate blocking submission on incomplete actions or conflicting evidence",
+      "module": "rc3/cases/manager.py",
+      "tables": "rc3_operational_cases",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D09-05",
+      "domain": "D09 Case & Issue Mgmt",
+      "requirement": "Independent four-eyes resolution verification & reopen support",
+      "module": "rc3/cases/manager.py",
+      "tables": "rc3_operational_cases, rc3_case_events",
+      "test": "test_d08_d09_evidence_conflicts_and_case_lifecycle_governance",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D10-01",
+      "domain": "D10 Operational Learning",
+      "requirement": "Outcome capture & quantitative root-cause gap analysis",
+      "module": "rc3/learning/loop.py, rc3/learning/operational.py",
+      "tables": "rc3_outcomes, rc3_learning_analyses",
+      "test": "test_scenario_1_and_5_decision_policy_consumption_and_historical_replay",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D10-02",
+      "domain": "D10 Operational Learning",
+      "requirement": "Isolated SQLite clone regression harness executing real D03/D04/D05/D07 engines",
+      "module": "rc3/learning/operational.py",
+      "tables": "rc3_learning_artifacts, rc3_proposals",
+      "test": "test_scenario_4_forecast_policy_blocks_failed_regression_and_consumes_valid_policy",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D10-03",
+      "domain": "D10 Operational Learning",
+      "requirement": "Four-eyes human review/approval & blocking of failed-regression proposals",
+      "module": "rc3/learning/loop.py, rc3/learning/operational.py",
+      "tables": "rc3_proposals, rc3_proposal_events",
+      "test": "test_scenario_4_forecast_policy_blocks_failed_regression_and_consumes_valid_policy",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D10-04",
+      "domain": "D10 Operational Learning",
+      "requirement": "Live adoption & active engine consumption across decision/rules/skills/forecast",
+      "module": "rc3/learning/operational.py",
+      "tables": "rc3_learning_bindings, rc3_publications",
+      "test": "test_scenario_2_rule_update_adopted_and_consumed_by_rules_hierarchy",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D10-05",
+      "domain": "D10 Operational Learning",
+      "requirement": "Post-adoption KPI drift monitoring & automatic atomic rollback to prior state",
+      "module": "rc3/learning/operational.py",
+      "tables": "rc3_learning_monitors, rc3_learning_bindings",
+      "test": "test_scenario_3_skill_promotion_post_adoption_monitoring_and_rollback",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D10-06",
+      "domain": "D10 Operational Learning",
+      "requirement": "Deterministic historical decision replay using pinned versions without mutating history",
+      "module": "rc3/learning/operational.py",
+      "tables": "rc3_decisions, rc3_decision_evaluations",
+      "test": "test_scenario_1_and_5_decision_policy_consumption_and_historical_replay",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D11-01",
+      "domain": "D11 Management Effectiveness",
+      "requirement": "Weighted strategic objective & directional KPI tree registration",
+      "module": "rc3/management/effectiveness.py",
+      "tables": "rc3_objectives, rc3_kpis",
+      "test": "test_d11_separates_market_tailwind_and_headwind_from_execution_discipline",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D11-02",
+      "domain": "D11 Management Effectiveness",
+      "requirement": "Period KPI measurement with exogenous market tailwind/headwind factor capture",
+      "module": "rc3/management/effectiveness.py",
+      "tables": "rc3_kpi_measurements",
+      "test": "test_d11_separates_market_tailwind_and_headwind_from_execution_discipline",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D11-03",
+      "domain": "D11 Management Effectiveness",
+      "requirement": "Execution discipline scoring from tracked case actions, adherence & timeliness",
+      "module": "rc3/management/effectiveness.py",
+      "tables": "rc3_case_actions, rc3_management_reviews",
+      "test": "test_d11_separates_market_tailwind_and_headwind_from_execution_discipline",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D11-04",
+      "domain": "D11 Management Effectiveness",
+      "requirement": "Exogenous adjustment separating market tailwinds/headwinds from manager skill",
+      "module": "rc3/management/effectiveness.py",
+      "tables": "rc3_management_reviews",
+      "test": "test_d11_separates_market_tailwind_and_headwind_from_execution_discipline",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D12-01",
+      "domain": "D12 Market Intelligence",
+      "requirement": "Licensed market source registry with terms/expiry enforcement (no scraping)",
+      "module": "rc3/market/intelligence.py",
+      "tables": "rc3_market_sources",
+      "test": "test_d12_licensed_sources_freshness_and_strict_epistemic_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D12-02",
+      "domain": "D12 Market Intelligence",
+      "requirement": "Freshness-checked market signal & macro/sector indicator time-series ingestion",
+      "module": "rc3/market/intelligence.py",
+      "tables": "rc3_market_signals, rc3_market_indicators",
+      "test": "test_d12_licensed_sources_freshness_and_strict_epistemic_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D12-03",
+      "domain": "D12 Market Intelligence",
+      "requirement": "Indicator trend computation & signal freshness categorization",
+      "module": "rc3/market/intelligence.py",
+      "tables": "rc3_market_indicators",
+      "test": "test_d12_licensed_sources_freshness_and_strict_epistemic_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D12-04",
+      "domain": "D12 Market Intelligence",
+      "requirement": "Market assessment strictly separating verified_facts, interpretations & hypotheses",
+      "module": "rc3/market/intelligence.py",
+      "tables": "rc3_market_assessments",
+      "test": "test_d12_licensed_sources_freshness_and_strict_epistemic_separation",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D13-01",
+      "domain": "D13 Governance & Admin",
+      "requirement": "Fail-closed RBAC, MFA role enforcement & strict multi-company tenant isolation",
+      "module": "rc3/governance/admin.py",
+      "tables": "rc3_admin_audit_chain",
+      "test": "test_d13_rbac_mfa_tenant_isolation_config_rollback_workflows_and_audit_chain",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D13-02",
+      "domain": "D13 Governance & Admin",
+      "requirement": "Schema-validated, versioned, four-eyes organizational configuration & rollback",
+      "module": "rc3/governance/admin.py",
+      "tables": "rc3_org_configs",
+      "test": "test_d13_rbac_mfa_tenant_isolation_config_rollback_workflows_and_audit_chain",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D13-03",
+      "domain": "D13 Governance & Admin",
+      "requirement": "Configurable multi-step approval workflows with SLA escalation tracking",
+      "module": "rc3/governance/admin.py",
+      "tables": "rc3_approval_workflows",
+      "test": "test_d13_rbac_mfa_tenant_isolation_config_rollback_workflows_and_audit_chain",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D13-04",
+      "domain": "D13 Governance & Admin",
+      "requirement": "Append-only SHA-256 hash-chained administrative audit ledger & tamper detector",
+      "module": "rc3/governance/admin.py",
+      "tables": "rc3_admin_audit_chain",
+      "test": "test_d13_rbac_mfa_tenant_isolation_config_rollback_workflows_and_audit_chain",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D13-05",
+      "domain": "D13 Governance & Admin",
+      "requirement": "Operational governance health overview across registries, cases & audit chain",
+      "module": "rc3/governance/admin.py",
+      "tables": "rc3_admin_audit_chain",
+      "test": "test_in_process_http_routes_cli_and_pure_methods",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D14-01",
+      "domain": "D14 Security & Trust",
+      "requirement": "AES-256-GCM + HKDF-SHA256 encrypted secret vault with key rotation & AAD tamper detection",
+      "module": "rc3/security/vault.py",
+      "tables": "rc3_secret_vault",
+      "test": "test_encrypted_vault_key_rotation_and_tamper_detection",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D14-02",
+      "domain": "D14 Security & Trust",
+      "requirement": "Standalone PBKDF2-HMAC-SHA256 authentication & vault-encrypted RFC 6238 TOTP MFA",
+      "module": "rc3/security/auth.py",
+      "tables": "rc3_principals, rc3_sessions",
+      "test": "test_standalone_auth_pbkdf2_and_encrypted_totp_mfa",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D14-03",
+      "domain": "D14 Security & Trust",
+      "requirement": "Offline Ed25519 licensing (PROD/DR/Maintenance windows) interoperable with codes.mjs",
+      "module": "rc3/security/licensing.py",
+      "tables": "rc3_license_activations",
+      "test": "test_offline_ed25519_licensing_prod_dr_maintenance_and_node_interop",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D14-04",
+      "domain": "D14 Security & Trust",
+      "requirement": "Local offline Trust Workspace with AES-GCM encrypted mapping DB & HMAC blind index",
+      "module": "rc3/trust/workspace.py",
+      "tables": "rc3_trust_entities, rc3_trust_audit",
+      "test": "test_trust_workspace_multilingual_encoding_invariants_permissions_and_fail_closed",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D14-05",
+      "domain": "D14 Security & Trust",
+      "requirement": "Multilingual (Arabic/Kurdish/English) zero-digit token encoding preserving numbers/dates/JSON",
+      "module": "rc3/trust/workspace.py",
+      "tables": "rc3_trust_entities",
+      "test": "test_trust_workspace_multilingual_encoding_invariants_permissions_and_fail_closed",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D14-06",
+      "domain": "D14 Security & Trust",
+      "requirement": "Authorized restoration gate & fail-closed rejection on leaked/tampered external AI payloads",
+      "module": "rc3/trust/workspace.py",
+      "tables": "rc3_trust_calls, rc3_trust_audit",
+      "test": "test_trust_workspace_multilingual_encoding_invariants_permissions_and_fail_closed",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-D14-07",
+      "domain": "D14 Security & Trust",
+      "requirement": "Static source-tree anti-bypass verifier guaranteeing zero direct external AI egress",
+      "module": "rc3/trust/workspace.py",
+      "tables": "N/A (AST/source scan)",
+      "test": "test_standalone_http_service_without_rc2_gateway_backup_restore_and_concurrency",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-OPS-01",
+      "domain": "OPS Standalone Platform",
+      "requirement": "Unified 14-domain Brain orchestrator continuing deterministically when external AI is blocked",
+      "module": "rc3/orchestration/unified.py",
+      "tables": "All D01-D14 tables",
+      "test": "test_unified_cycle_continues_deterministically_even_when_trust_blocks_external_ai",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-OPS-02",
+      "domain": "OPS Standalone Platform",
+      "requirement": "Standalone HTTP service & CLI operating with zero dependency on RC2 gateway (:8787)",
+      "module": "rc3/service.py, rc3/cli.py",
+      "tables": "rc3_sessions, rc3_principals",
+      "test": "test_standalone_http_service_without_rc2_gateway_backup_restore_and_concurrency",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-OPS-03",
+      "domain": "OPS Standalone Platform",
+      "requirement": "Online SQLite backup, SHA-256 manifest verification, tamper detection & point-in-time restore",
+      "module": "rc3/backup.py, rc3/cli.py",
+      "tables": "SQLite backup API",
+      "test": "test_standalone_http_service_without_rc2_gateway_backup_restore_and_concurrency",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-OPS-04",
+      "domain": "OPS Standalone Platform",
+      "requirement": "Concurrent multi-threaded WAL operation without lock failures or cross-request contamination",
+      "module": "rc3/db.py, rc3/service.py",
+      "tables": "WAL mode (busy_timeout=5000)",
+      "test": "test_standalone_http_service_without_rc2_gateway_backup_restore_and_concurrency",
+      "status": "COMPLETED"
+    },
+    {
+      "id": "REQ-OPS-05",
+      "domain": "OPS Standalone Platform",
+      "requirement": "Reversible migration 0009 (up to v9 & clean rollback to v0) + 100% frozen baseline preservation",
+      "module": "rc3/migrations/sql/0009_brain_completion.{sql,down.sql}",
+      "tables": "rc3_schema_migrations + 26 tables",
+      "test": "test_phase1_migrations.py, test_phase1_no_change.py",
+      "status": "COMPLETED"
+    }
+  ]
+}
