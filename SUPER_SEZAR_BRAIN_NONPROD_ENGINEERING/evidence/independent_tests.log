@@ -1,0 +1,15 @@
+test_activation_failure_rolls_back_pointer_and_publication_state (tests.test_phase1_independent_brain.IndependentBrainTests.test_activation_failure_rolls_back_pointer_and_publication_state) ... ok
+test_actual_learning_regression_rollback_and_historical_replay (tests.test_phase1_independent_brain.IndependentBrainTests.test_actual_learning_regression_rollback_and_historical_replay) ... ok
+test_backup_restores_decision_history_and_restart (tests.test_phase1_independent_brain.IndependentBrainTests.test_backup_restores_decision_history_and_restart) ... ok
+test_cli_headless_contract_and_authentication (tests.test_phase1_independent_brain.IndependentBrainTests.test_cli_headless_contract_and_authentication) ... ok
+test_comparison_and_scenarios_keep_evidence_and_exact_precision (tests.test_phase1_independent_brain.IndependentBrainTests.test_comparison_and_scenarios_keep_evidence_and_exact_precision) ... ok
+test_evidence_integrity_failure_never_creates_recommendation (tests.test_phase1_independent_brain.IndependentBrainTests.test_evidence_integrity_failure_never_creates_recommendation) ... ok
+test_failed_regression_and_missing_permission_preserve_active_policy (tests.test_phase1_independent_brain.IndependentBrainTests.test_failed_regression_and_missing_permission_preserve_active_policy) ... ok
+test_source_validation_conflicts_and_unknown (tests.test_phase1_independent_brain.IndependentBrainTests.test_source_validation_conflicts_and_unknown) ... ok
+test_trust_fault_does_not_disable_local_engine (tests.test_phase1_independent_brain.IndependentBrainTests.test_trust_fault_does_not_disable_local_engine) ... ok
+test_trust_round_trip_preserves_business_values_and_permissions (tests.test_phase1_independent_brain.IndependentBrainTests.test_trust_round_trip_preserves_business_values_and_permissions) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.326s
+
+OK

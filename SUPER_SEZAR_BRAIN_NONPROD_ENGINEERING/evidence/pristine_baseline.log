@@ -1,0 +1,27 @@
+test_demand_engine_is_untouched (tests.test_phase1_no_change.Phase1IsAdditive.test_demand_engine_is_untouched) ... ok
+test_every_baseline_file_is_byte_identical (tests.test_phase1_no_change.Phase1IsAdditive.test_every_baseline_file_is_byte_identical) ... FAIL
+test_new_files_stay_inside_the_allowed_locations (tests.test_phase1_no_change.Phase1IsAdditive.test_new_files_stay_inside_the_allowed_locations) ... ok
+test_no_baseline_file_is_missing (tests.test_phase1_no_change.Phase1IsAdditive.test_no_baseline_file_is_missing) ... ok
+test_rc2_rule_engine_and_registry_are_untouched (tests.test_phase1_no_change.Phase1IsAdditive.test_rc2_rule_engine_and_registry_are_untouched) ... ok
+test_tree_root_hash_still_matches_the_freeze (tests.test_phase1_no_change.Phase1IsAdditive.test_tree_root_hash_still_matches_the_freeze) ... ok
+test_v2_differs_from_v1_only_inside_the_declared_scope (tests.test_phase1_no_change.Phase1IsAdditive.test_v2_differs_from_v1_only_inside_the_declared_scope) ... ok
+
+======================================================================
+FAIL: test_every_baseline_file_is_byte_identical (tests.test_phase1_no_change.Phase1IsAdditive.test_every_baseline_file_is_byte_identical)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/cff37448dd80/clean_repro/SUPER_SEZAR_RC3_PHASE1_2026-12-12_NONPROD_v3/SUPER_SEZAR_RC3_PHASE1/tests/test_phase1_no_change.py", line 74, in test_every_baseline_file_is_byte_identical
+    self.assertEqual(changed, [], f"baseline files were modified: {changed[:10]}")
+AssertionError: Lists differ: ['LOCALIZATION_COVERAGE.md'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'LOCALIZATION_COVERAGE.md'
+
+- ['LOCALIZATION_COVERAGE.md']
++ [] : baseline files were modified: ['LOCALIZATION_COVERAGE.md']
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.083s
+
+FAILED (failures=1)

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SUPER SEZAR BRAIN CLI v1",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["contract", "operation"],
+      "properties": {
+        "contract": {"const": "brain.cli/v1"},
+        "operation": {"enum": ["health", "ingest", "recommend", "explain", "replay", "propose", "learning", "monitor", "compare", "scenarios", "backup", "trust"]},
+        "input": {"type": "object"}
+      }
+    },
+    "response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["contract", "ok", "result"],
+          "properties": {"contract": {"const": "brain.cli/v1"}, "ok": {"const": true}, "result": {"type": "object"}},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["contract", "ok", "error"],
+          "properties": {"contract": {"const": "brain.cli/v1"}, "ok": {"const": false}, "error": {"type": "string"}},
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "oneOf": [{"$ref": "#/$defs/request"}, {"$ref": "#/$defs/response"}]
+}

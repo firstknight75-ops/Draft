@@ -1,0 +1,20 @@
+Name                               Stmts   Miss Branch BrPart  Cover
+--------------------------------------------------------------------
+rc3/independent/__init__.py            0      0      0      0   100%
+rc3/independent/__main__.py          190     33    106     29    79%
+rc3/independent/admin.py              64      3     22      1    95%
+rc3/independent/analytics.py          50      7     18      7    79%
+rc3/independent/audit.py              43      1     12      1    96%
+rc3/independent/cases.py             110     17     44     16    77%
+rc3/independent/confidence.py         36      1      8      1    95%
+rc3/independent/data.py               80     10     48      8    86%
+rc3/independent/effectiveness.py      71     10     28      9    79%
+rc3/independent/engine.py             45     11     10      3    67%
+rc3/independent/forecast.py          135     18     58     18    81%
+rc3/independent/knowledge.py         109      8     22      1    93%
+rc3/independent/migrate.py            39      3     16      5    85%
+rc3/independent/security.py           80     17     32      9    75%
+rc3/independent/store.py             287     36    106     29    83%
+rc3/independent/trust.py             105     26     36      8    70%
+--------------------------------------------------------------------
+TOTAL                               1444    201    566    145    82%

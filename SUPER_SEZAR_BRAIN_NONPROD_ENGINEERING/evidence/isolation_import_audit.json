@@ -1,0 +1,88 @@
+{
+  "application_imports": 0,
+  "module_imports_scanned": {
+    "runtime/rc3/util.py": [
+      "__future__",
+      "hashlib",
+      "json",
+      "datetime",
+      "typing"
+    ],
+    "runtime/rc3/db.py": [
+      "__future__",
+      "sqlite3",
+      "threading",
+      "contextlib",
+      "pathlib",
+      "typing"
+    ],
+    "runtime/rc3/__init__.py": [],
+    "runtime/rc3/edksl/__init__.py": [],
+    "runtime/rc3/edksl/methods.py": [
+      "__future__",
+      "inspect",
+      "math",
+      "datetime",
+      "typing",
+      "rc3.util"
+    ],
+    "runtime/rc3/independent/trust.py": [
+      "datetime",
+      "json",
+      "urllib.error",
+      "urllib.parse",
+      "urllib.request",
+      "uuid",
+      ".data"
+    ],
+    "runtime/rc3/independent/analytics.py": [
+      "decimal",
+      ".data"
+    ],
+    "runtime/rc3/independent/data.py": [
+      "datetime",
+      "decimal",
+      "hashlib",
+      "json",
+      "re"
+    ],
+    "runtime/rc3/independent/__main__.py": [
+      "argparse",
+      "hashlib",
+      "hmac",
+      "json",
+      "os",
+      "pathlib",
+      "sqlite3",
+      "sys",
+      ".analytics",
+      ".engine",
+      ".store",
+      ".trust"
+    ],
+    "runtime/rc3/independent/__init__.py": [],
+    "runtime/rc3/independent/engine.py": [
+      "decimal",
+      "math",
+      "rc3.edksl.methods",
+      ".data"
+    ],
+    "runtime/rc3/independent/store.py": [
+      "decimal",
+      "json",
+      "os",
+      "pathlib",
+      "sqlite3",
+      "uuid",
+      "rc3.db",
+      "rc3.util",
+      ".data",
+      ".engine"
+    ]
+  },
+  "local_rc3_dependencies": [
+    "rc3.db",
+    "rc3.edksl.methods",
+    "rc3.util"
+  ]
+}

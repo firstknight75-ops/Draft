@@ -1,0 +1,44 @@
+{
+  "tests.test_brain_completion": {
+    "total": 55,
+    "classes": {
+      "AdministrationTests": 2,
+      "AuditChainTests": 2,
+      "CaseTests": 3,
+      "CliContractTests": 5,
+      "CliOperationTests": 4,
+      "ConfidenceTests": 2,
+      "ConfigValidationTests": 4,
+      "DataUnderstandingTests": 3,
+      "DecisionExplanationTests": 5,
+      "EffectivenessTests": 3,
+      "ForecastTests": 5,
+      "GovernedLearningTests": 3,
+      "IsolationTests": 2,
+      "KnowledgeTests": 7,
+      "SchemaMigrationTests": 3,
+      "SecurityTests": 2
+    }
+  },
+  "tests.test_phase1_independent_brain": {
+    "total": 10,
+    "classes": {
+      "IndependentBrainTests": 10
+    }
+  },
+  "_totals": {
+    "discovered": 65,
+    "executed": 65,
+    "passed": 65,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "duration_seconds": 3.223,
+    "environment": {
+      "python": "3.11.2",
+      "sqlite": "3.40.1",
+      "platform": "Linux"
+    },
+    "original_suite_unmodified": true
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "file": "LOCALIZATION_COVERAGE.md",
+  "packaged_crlf": 490,
+  "regenerated_crlf": 0,
+  "raw_v3_sha256": "b069913f3224b56c731ef24b796e93def8fdb5008024ea1bbcea3e0964efa1fb",
+  "normalized_v3_sha256": "72567cf6ce4284ff2fb3d4e7f1b0c63b08f0d02cb5a2a02b85ca076e7ac215fd",
+  "regenerated_sha256": "72567cf6ce4284ff2fb3d4e7f1b0c63b08f0d02cb5a2a02b85ca076e7ac215fd",
+  "identical_after_only_crlf_to_lf": true,
+  "resolution": "retain shipped and frozen references pending authorization for a packaging-only line-ending reconciliation"
+}

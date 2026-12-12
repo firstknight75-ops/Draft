@@ -1,0 +1,18 @@
+{
+  "platform": "Linux x86_64",
+  "python": "3.12.16",
+  "sqlite": "3.53.1",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "pyomo": "6.11.0",
+  "highspy": "1.16.1",
+  "mha-flow": "2.1.0",
+  "tqdm": "4.70.1",
+  "coverage": "7.14.1",
+  "node": "24.24.0",
+  "playwright": "1.62.1",
+  "chromium": "158.0.8127.0 via @sparticuz/chromium@158.0.1",
+  "ffmpeg": "7.1.6 system binary at Playwright recorder location",
+  "OPENBLAS_NUM_THREADS": "1",
+  "OMP_NUM_THREADS": "1"
+}

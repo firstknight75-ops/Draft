@@ -1,0 +1,33 @@
+test_browser_flow_covers_modules_roles_languages_and_approval (tests.test_phase11h2_browser.ConsoleBrowserEndToEnd.test_browser_flow_covers_modules_roles_languages_and_approval) ... FAIL
+test_browser_loads_pages_and_uses_the_proxy (tests.test_phase1_ui.UiBrowserSmokeTests.test_browser_loads_pages_and_uses_the_proxy) ... ok
+test_three_language_flows_tabs_direction_and_arabic_data (tests.test_rc2_localization_browser.LocalizationBrowserEndToEnd.test_three_language_flows_tabs_direction_and_arabic_data) ... ok
+
+======================================================================
+FAIL: test_browser_flow_covers_modules_roles_languages_and_approval (tests.test_phase11h2_browser.ConsoleBrowserEndToEnd.test_browser_flow_covers_modules_roles_languages_and_approval)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/cff37448dd80/work/SUPER_SEZAR_RC3_PHASE1_2026-12-12_NONPROD_v3/SUPER_SEZAR_RC3_PHASE1/tests/test_phase11h2_browser.py", line 101, in test_browser_flow_covers_modules_roles_languages_and_approval
+    self.assertEqual(
+AssertionError: 1 != 0 : browser flow failed
+stdout tail:
+{
+  "ok": false,
+  "modules": [],
+  "engineRuns": [],
+  "unifiedRuns": [],
+  "languages": [],
+  "approval": null,
+  "roles": [],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "artifacts": {},
+  "startedAt": "2026-12-12T06:35:00.174Z",
+  "error": "browserContext.newPage: Executable doesn't exist at /home/agent/.cache/ms-playwright/ffmpeg-1011/ffmpeg-linux\n╔═════════════════════════════════════════════════════════════════╗\n║ Video rendering requires ffmpeg binary.                         ║\n║ Downloading it will not affect any of the system-wide settings. ║\n║ Please run the following command:                               ║\n║                                                                 ║\n║     npx playwright install ffmpeg                               ║\n║                                                                 ║\n║ <3 Playwright Team                                              ║\n╚═════════════════════════════════════════════════════════════════╝\n    at main (/workspace/scratch/cff37448dd80/work/SUPER_SEZAR_RC3_PHASE1_2026-12-12_NONPROD_v3/SUPER_SEZAR_RC3_PHASE1/interfaces/management/playwright_e2e.cjs:182:30)"
+}
+stderr tail:
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 95.995s
+
+FAILED (failures=1)

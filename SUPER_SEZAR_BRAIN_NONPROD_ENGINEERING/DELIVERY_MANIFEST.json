@@ -1,0 +1,69 @@
+{
+  "name": "SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING",
+  "artifact_id": "sezar-brain-independent-engineering-v2",
+  "date": "2026-12-12",
+  "mode": "NONPROD",
+  "acceptance": "PENDING",
+  "signed": false,
+  "supersedes_artifact_id": "sezar-brain-independent-engineering-v1",
+  "original_rc3_release_unmodified": true,
+  "source_sha256": "2ff5c711c986af010e79de51d63ac707f5150301deba39ba957d51f9cb20bdf9",
+  "contracts": [
+    "brain.cli/v1",
+    "brain.replenishment/v1",
+    "brain.trust/v1",
+    "brain.license/v1"
+  ],
+  "independent_schema": 2,
+  "production_authorization": "LOCKED",
+  "original_governance_approvals": "0/4",
+  "runtime": {
+    "python_verified": ["3.11.2"],
+    "python_documented": ">=3.11, 3.12 primary",
+    "sqlite_verified": "3.40.1",
+    "dependencies": "Python standard library only",
+    "platform": "Linux/POSIX"
+  },
+  "independent_tests": {
+    "discovered": 65,
+    "executed": 65,
+    "passed": 65,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "duration_seconds": 3.223,
+    "suites": {
+      "tests.test_phase1_independent_brain": {"tests": 10, "modified": false,
+                                              "sha256_matches_shipped": true},
+      "tests.test_brain_completion": {"tests": 55, "added_in_this_artifact": true}
+    }
+  },
+  "coverage": {
+    "statements": 1444,
+    "missed": 201,
+    "branches": 566,
+    "partial_branches": 145,
+    "line_percent": 86.08,
+    "branch_percent": 74.38,
+    "combined_percent": 82,
+    "measured_with": "coverage 7.18.0, branch=True, patch=subprocess",
+    "previous_artifact_line_percent": 80.48,
+    "previous_artifact_statements": 538
+  },
+  "legacy_regression": {
+    "status": "BLOCKED",
+    "reason": "requires SUPER_SEZAR_RC3_PHASE1_2026-12-12_NONPROD_v3.zip (sha256 2ff5c711...) which is not present in this repository and is not fetchable; verify_overlay.sh exits 2 without it",
+    "previous_artifact_claim": {"discovered": 664, "passed": 663, "failed": 1,
+                                "reproducible_from_this_artifact": false}
+  },
+  "implemented_change_ids": [
+    "RC3-BRAIN-01", "RC3-BRAIN-02", "RC3-BRAIN-03", "RC3-BRAIN-04",
+    "RC3-BRAIN-05", "RC3-BRAIN-06", "RC3-BRAIN-07", "RC3-BRAIN-08",
+    "RC3-BRAIN-09", "RC3-BRAIN-10", "RC3-BRAIN-11", "RC3-BRAIN-12",
+    "RC3-BRAIN-13", "RC3-BRAIN-14", "RC3-BRAIN-15", "RC3-BRAIN-16",
+    "RC3-BRAIN-17", "RC3-BRAIN-18", "RC3-BRAIN-19", "RC3-BRAIN-20",
+    "RC3-BRAIN-21"
+  ],
+  "frozen_components_modified": [],
+  "manifest_hashes": "SHA256SUMS"
+}

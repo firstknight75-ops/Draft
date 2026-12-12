@@ -1,0 +1,13 @@
+PASS  no_hardcoded_secrets
+PASS  second_interface_imports_are_local_only
+PASS  original_harness_imports_only_original_code
+PASS  no_absolute_developer_paths
+PASS  no_shell_true_or_dynamic_eval
+PASS  no_silently_swallowed_exceptions
+PASS  cors_is_allowlisted_not_wildcard
+PASS  passwords_never_audited
+PASS  preserved_files_unchanged_vs_phase8
+PASS  no_credential_files_shipped
+PASS  database_access_is_centralised
+
+11/11 static security checks passed

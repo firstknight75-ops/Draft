@@ -1,0 +1,16 @@
+{
+  "discovered": 664,
+  "scheduled": 664,
+  "executed": 664,
+  "passed": 663,
+  "failures": 1,
+  "errors": 0,
+  "skipped": 0,
+  "not_executed": 0,
+  "duration_seconds": 616.026,
+  "baseline_gate_failures": 1,
+  "failed_cases": [
+    "test_every_baseline_file_is_byte_identical (tests.test_phase1_no_change.Phase1IsAdditive.test_every_baseline_file_is_byte_identical)"
+  ],
+  "environment": "verification_environment.json"
+}

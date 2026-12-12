@@ -1,0 +1,8 @@
+# Core directly used by the verification in addition to the Brain's release lock.
+numpy==2.3.5
+scipy==1.17.0
+pyomo==6.11.0
+highspy==1.16.1
+mha-flow==2.1.0
+tqdm==4.70.1
+coverage==7.14.1

@@ -1,0 +1,27 @@
+{
+  "fresh_install": {
+    "contract": "brain.cli/v1",
+    "ok": true,
+    "result": {
+      "schema": 1,
+      "database": "ok",
+      "mode": "NONPROD"
+    }
+  },
+  "restart": {
+    "contract": "brain.cli/v1",
+    "ok": true,
+    "result": {
+      "schema": 1,
+      "database": "ok",
+      "mode": "NONPROD"
+    }
+  },
+  "backup": {
+    "contract": "brain.cli/v1",
+    "ok": true,
+    "result": {
+      "name": "clean-snapshot.sqlite"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "archive": "SUPER_SEZAR_RC3_PHASE1_2026-12-12_NONPROD_v3.zip",
+  "sha256": "2ff5c711c986af010e79de51d63ac707f5150301deba39ba957d51f9cb20bdf9",
+  "zip_entries": 1020,
+  "indexed": 804,
+  "indexed_matches": 804,
+  "frozen_count": 653,
+  "frozen_mismatch": {
+    "LOCALIZATION_COVERAGE.md": {
+      "expected": "72567cf6ce4284ff2fb3d4e7f1b0c63b08f0d02cb5a2a02b85ca076e7ac215fd",
+      "actual": "b069913f3224b56c731ef24b796e93def8fdb5008024ea1bbcea3e0964efa1fb"
+    },
+    "verification/phase9/baseline_verification.json": {
+      "expected": "2742cd242c5aba422c3100231bda70982c92daa357cd9d1dfd17ef35c20f7bc1",
+      "actual": "e08cafadc7d8bdcd41ab5386a692bb57a70dc0ac4628d3226cb62f78a7be6e96"
+    },
+    "verification/phase9/equivalence_report.json": {
+      "expected": "b54fb36f61c40fb8b0ec4ccbd8f5b87b9ab48910fa134ffa9195007115424469",
+      "actual": "d75e9e605560bb020e8742e9daf71de2415f6d56cbcf764df8daf6a720c61a84"
+    },
+    "verification/phase9/interface_golden.json": {
+      "expected": "c6ace5074f33011309d6e45759b362d26cf34992f0b9202e8268b616ddd3f015",
+      "actual": "294cd6933820384db002bcdee438b3d80e38f5e8a5fb95730d1a6469eb453027"
+    },
+    "verification/phase9/results.json": {
+      "expected": "6089c31eb5b42e601f57776d199fcbeffa8ad6f8baaf4107e05ee9a3589c0658",
+      "actual": "f3dbcc06f7268055466eb42c79cf06012682ab64986670ddc318413a51d54ddd"
+    },
+    "verification/phase9/worker_golden.json": {
+      "expected": "0eb13b8be4fc2a444222125286e81af33d6cdca74afdfcb932d456a036379d9d",
+      "actual": "f434b38a40aac2656c2244e828a1b817894fdf18b8767059209c13b4cf3b55d2"
+    }
+  },
+  "source_additions": [
+    "rc3/independent/__init__.py",
+    "rc3/independent/__main__.py",
+    "rc3/independent/analytics.py",
+    "rc3/independent/data.py",
+    "rc3/independent/engine.py",
+    "rc3/independent/schema.sql",
+    "rc3/independent/store.py",
+    "rc3/independent/trust.py",
+    "tests/test_phase1_independent_brain.py"
+  ],
+  "vcs": "absent",
+  "earlier_test_worktree_frozen_differences_sample": [
+    "verification/phase9/equivalence_report.json",
+    "verification/phase9/interface_golden.json",
+    "verification/phase9/worker_golden.json"
+  ],
+  "legacy_regression_generated_file_differences": [
+    "LOCALIZATION_COVERAGE.md",
+    "verification/phase9/baseline_verification.json",
+    "verification/phase9/equivalence_report.json",
+    "verification/phase9/interface_golden.json",
+    "verification/phase9/results.json",
+    "verification/phase9/worker_golden.json"
+  ],
+  "read_only_input_hash_after_verification": "2ff5c711c986af010e79de51d63ac707f5150301deba39ba957d51f9cb20bdf9",
+  "legacy_localization_regenerated_hash": "72567cf6ce4284ff2fb3d4e7f1b0c63b08f0d02cb5a2a02b85ca076e7ac215fd"
+}
