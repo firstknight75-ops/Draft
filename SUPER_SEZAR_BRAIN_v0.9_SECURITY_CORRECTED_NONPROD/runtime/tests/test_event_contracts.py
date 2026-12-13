@@ -148,6 +148,60 @@ class TypedEventContractTests(unittest.TestCase):
             self.inbox.worker_process(
                 "auditor", first["event_id"], first["worker_id"], first["lease_token"])
 
+    def test_concurrent_workers_cannot_claim_the_same_event(self):
+        from concurrent.futures import ThreadPoolExecutor
+        event = self.envelope(
+            event_id="worker-race-1", event_type="DataRequired",
+            idempotency_key="worker-race-key",
+            payload={"requirement_id": "REQ-RACE", "entity_type": "product",
+                     "entity_id": "P-RACE", "evidence_kind": "demand_actual", "details": {}}
+        )
+        self.inbox.enqueue_typed("operator", event)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [
+                pool.submit(self.inbox.worker_claim, "auditor", "race-worker-1", 30),
+                pool.submit(self.inbox.worker_claim, "auditor", "race-worker-2", 30)
+            ]
+            results = [future.result() for future in futures]
+        self.assertEqual(sum(result["state"] == "CLAIMED" for result in results), 1)
+        self.assertEqual(sum(result["state"] == "IDLE" for result in results), 1)
+
+    def test_crash_after_effect_write_rolls_back_before_retry(self):
+        from unittest.mock import patch
+        from rc3.independent.typed_handlers import TypedEventHandlers
+        event = self.envelope(
+            event_id="worker-crash-boundary", event_type="DataRequired",
+            idempotency_key="worker-crash-boundary-key",
+            payload={"requirement_id": "REQ-CRASH", "entity_type": "product",
+                     "entity_id": "P-CRASH", "evidence_kind": "demand_actual", "details": {}}
+        )
+        self.inbox.enqueue_typed("operator", event)
+        claim = self.inbox.worker_claim("auditor", "crash-worker", 30)
+        def interrupted(conn, row, envelope):
+            conn.execute(
+                "INSERT INTO data_requirements(requirement_id,company,entity_type,entity_id,evidence_kind,"
+                "details,requested_by,requested_at,state) VALUES('REQ-CRASH','A','product','P-CRASH',"
+                "'demand_actual','{}','operator','2026-12-13T00:00:00Z','OPEN')")
+            raise SystemExit("simulated process termination")
+        with patch.object(TypedEventHandlers, "execute", side_effect=interrupted):
+            with self.assertRaises(SystemExit):
+                self.inbox.worker_process(
+                    "auditor", claim["event_id"], claim["worker_id"], claim["lease_token"])
+        self.assertIsNone(self.brain.db.one(
+            "SELECT requirement_id FROM data_requirements WHERE requirement_id='REQ-CRASH'"))
+        with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE workflow_inbox SET lease_expires_at='2000-01-01T00:00:00Z' "
+                         "WHERE event_id='worker-crash-boundary'")
+        self.assertEqual(self.inbox.worker_recover("auditor")["count"], 1)
+        retry = self.inbox.worker_claim("auditor", "recovered-worker", 30)
+        result = self.inbox.worker_process(
+            "auditor", retry["event_id"], retry["worker_id"], retry["lease_token"])
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM data_requirements WHERE requirement_id='REQ-CRASH'")["n"], 1)
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM event_effects WHERE event_id='worker-crash-boundary'")["n"], 1)
+
     def test_worker_recovery_reclaims_expired_attempt_without_duplicate_effect(self):
         event = self.envelope(
             event_id="worker-recover-1", event_type="DataRequired",
