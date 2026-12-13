@@ -4,7 +4,7 @@ This release preserves the v0.8 lifecycle and adds company-scoped candidate
 detection from committed performance snapshots, entity-aware numerical
 measurements across complete date windows, deterministic multi-period capacity
 scheduling, externally witnessable hash-linked audit checkpoints, and
-auditor-only operational counts. Schema 9 is additive.
+auditor-only operational counts. Schema 10 is additive and adds persistent idempotency receipts for caller-keyed recommendations.
 
 The source baseline matches repository main
 `279a90bcb3cc3d64e1b37e25beeaf65ef18221a2` and verified v0.8 source ZIP

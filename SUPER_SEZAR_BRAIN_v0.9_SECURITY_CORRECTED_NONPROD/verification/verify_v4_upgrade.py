@@ -66,7 +66,7 @@ def verify(archive, prior=4):
         reference = {"decision_id": recommendation["decision_id"]}
         invoke(previous, target, "auditor", "backup", {"name": "before-upgrade.sqlite"})
         after = invoke(current, target, "auditor", "health", {}, "--initialize")
-        assert after["schema"] == 9
+        assert after["schema"] == 10
         assert invoke(current, target, "auditor", "replay", reference) == recommendation["trace"]
         repeat = invoke(current, target, "operator", "recommend", {"evidence_id": evidence_id})
         assert repeat["checksum"] == recommendation["checksum"]
@@ -77,7 +77,7 @@ def verify(archive, prior=4):
         shutil.copy2(target / "before-upgrade.sqlite", recovered / "brain.sqlite")
         assert invoke(previous, recovered, "auditor", "health")["schema"] == prior
         assert invoke(previous, recovered, "auditor", "replay", reference) == recommendation["trace"]
-        return {"original_sha256": digest, "schema_before": prior, "schema_after": 9,
+        return {"original_sha256": digest, "schema_before": prior, "schema_after": 10,
                 "historical_replay_equal": True, "new_decision_same_fingerprint": True,
                 "prior_backup_running_in_separate_directory": True}
 

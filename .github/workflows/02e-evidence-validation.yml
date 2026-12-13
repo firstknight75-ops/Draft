@@ -4,12 +4,12 @@ on:
   push:
     branches:
       - fix/02e-csv-evidence-persistence
+      - engineering/prompt-02f-recommendation-idempotency
     paths:
       - "reports/prompt-02e/**"
       - ".github/workflows/**"
       - "reports/prompt-02d/**"
-      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/**"
-      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/contracts/**"
+      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,6 @@ permissions:
 jobs:
   evidence-validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
       - name: Checkout exact branch commit
         uses: actions/checkout@v4
@@ -42,6 +41,12 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python -m unittest discover -s tests -v
+      - name: Run deterministic CLI verification scripts
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: |
+          python verification/verify_forecast_cli.py
+          python verification/verify_signed_source_cli.py
+          python verification/verify_workflow_cli.py
       - name: Run CSV persistence regression tests
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m unittest discover -s ../reports/prompt-02e/tests -p "test_*.py" -v
@@ -66,6 +71,13 @@ jobs:
               assert rows, f"{name}: no data rows"
               print(f"{name}: {len(rows)} data rows")
           PY
+      - name: Print release manifest hashes for changed package files
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: |
+          sha256sum README.md COMPLETION_REPORT.md docs/RECOMMENDATION_IDEMPOTENCY.md docs/OPERATING_V09.md contracts/brain.cli.v1.schema.json runtime/rc3/independent/__main__.py runtime/rc3/independent/catalog.py runtime/rc3/independent/detection.py runtime/rc3/independent/forecast.py runtime/rc3/independent/management.py runtime/rc3/independent/model_governance.py runtime/rc3/independent/operations.py runtime/rc3/independent/quality.py runtime/rc3/independent/workflow.py runtime/rc3/independent/store.py runtime/rc3/independent/schema_v10.sql runtime/tests/test_02f_recommendation_idempotency.py runtime/tests/test_general_management_lifecycle.py runtime/tests/test_governed_evidence.py runtime/tests/test_phase1_independent_brain_v2.py verification/verify_forecast_cli.py verification/verify_signed_source_cli.py verification/verify_v4_upgrade.py verification/verify_workflow_cli.py
+      - name: Verify package SHA256 manifest
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: sha256sum -c SHA256SUMS
       - name: Upload generated evidence artifacts
         if: always()
         uses: actions/upload-artifact@v4

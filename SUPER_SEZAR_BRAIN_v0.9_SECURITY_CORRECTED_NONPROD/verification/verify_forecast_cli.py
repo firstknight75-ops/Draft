@@ -27,7 +27,7 @@ def verify():
                 input=json.dumps({"contract": "brain.cli/v1", "operation": operation, "input": payload}))
             return json.loads(result.stdout)["result"]
 
-        assert call("auditor", "health", {}, "--initialize")["schema"] == 9
+        assert call("auditor", "health", {}, "--initialize")["schema"] == 10
         rows = [{"company": "C", "product": "A", "day": f"2026-12-0{day}", "units": units}
                 for day, units in enumerate(("2", "4", "6", "8", "0"), 1)]
         intake = call("operator", "ingest", {"kind": "demand_actual", "source": "synthetic",
