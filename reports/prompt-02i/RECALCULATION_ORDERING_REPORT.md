@@ -22,7 +22,7 @@ The latest request is authoritative. If a reviewer issues a newer request, an ou
 
 ## Test
 
-`runtime/tests/test_02i_recalculation_ordering.py` creates a replacement snapshot before the review request, then attempts to record it afterward. The test asserts rejection and an unchanged audit checkpoint and review history.
+`runtime/tests/test_02i_recalculation_ordering.py` creates a replacement snapshot before the review request, then attempts to record it afterward. The tests assert rejection and an unchanged audit checkpoint and review history. A second test issues two successive recalculation requests and proves that an output created after the first request but before the second cannot satisfy the latest request; a newly generated output after the second request is accepted.
 
 The existing 02H end-to-end test also verifies that a newly generated same-scope output created after the request is accepted and replayed idempotently.
 

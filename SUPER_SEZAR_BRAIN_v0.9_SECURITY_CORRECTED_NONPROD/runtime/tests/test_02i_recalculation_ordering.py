@@ -63,5 +63,49 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertEqual([row["action"] for row in history], ["request_recalculation"])
 
 
+    def test_newer_recalculation_request_invalidates_output_from_earlier_request(self):
+        original = self.ingest()
+        original_snapshot = Intelligence(self.brain).performance(
+            "aud", "ACME", [original["id"]], ["site"])
+        conflict = self.ingest(revenue="120", source="challenger")
+        conflict_id = conflict["conflict_id"]
+        self.service.transition("rev", conflict_id, "review-1", "review", "Review source conflict",
+                                "AUTH-REVIEW", 0)
+        item = self.service.read("aud", conflict_id)
+        selected = item["submissions"][0]["submission_id"]
+        correction = self.service.transition(
+            "aud", conflict_id, "resolve-1", "supersede", "Select validated replacement",
+            "AUTH-SUPERSEDE", 1, effective_at=self.day + "T00:00:00Z", selection=selected)
+        correction_id = correction["correction_id"]
+        replacement_id = correction["replacement_id"]
+        object_id = original_snapshot["version"]
+
+        self.service.review_impact("rev", correction_id, "first-request", object_id,
+                                   "request_recalculation", "AUTH-REQUEST-1")
+        output_after_first_request = Intelligence(self.brain).performance(
+            "aud", "ACME", [replacement_id], ["site"])
+        self.service.review_impact("rev", correction_id, "second-request", object_id,
+                                   "request_recalculation", "AUTH-REQUEST-2")
+        before = checkpoint(self.brain, "aud")
+
+        with self.assertRaisesRegex(ValueError, "after the latest recalculation request"):
+            self.service.review_impact("rev", correction_id, "record-between-requests", object_id,
+                                       "record_recalculation", "AUTH-RECORD",
+                                       replacement_output_id=output_after_first_request["version"])
+
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+        history = self.service.impacts("aud", correction_id)["review_history"]
+        self.assertEqual([row["action"] for row in history],
+                         ["request_recalculation", "request_recalculation"])
+
+        output_after_second_request = Intelligence(self.brain).performance(
+            "aud", "ACME", [replacement_id], ["site"])
+        accepted = self.service.review_impact(
+            "rev", correction_id, "record-after-second-request", object_id,
+            "record_recalculation", "AUTH-RECORD-2",
+            replacement_output_id=output_after_second_request["version"])
+        self.assertEqual(accepted["replacement_output_id"], output_after_second_request["version"])
+
+
 if __name__ == "__main__":
     unittest.main()
