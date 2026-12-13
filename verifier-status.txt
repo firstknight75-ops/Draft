@@ -1,0 +1,7 @@
+verification/verify_runtime.py 0
+verification/verify_workflow_cli.py 0
+verification/verify_cli_learning.py 0
+verification/verify_forecast_cli.py 0
+verification/verify_signed_source_cli.py 0
+verification/verify_representative_integration.py 0
+verification/benchmark_v09.py 0
