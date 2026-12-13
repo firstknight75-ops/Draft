@@ -39,9 +39,20 @@ jobs:
         run: python reports/prompt-02g/route_inventory.py
       - name: Test operational route catalog
         run: python -m unittest discover -s reports/prompt-02g/tests -p "test_*.py" -v
+      - name: Upload generated operational route catalog
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompt-02g-route-catalog
+          path: |
+            reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv
+            reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Verify committed operational route catalog
         run: |
           python reports/prompt-02g/route_inventory.py --check
+          git ls-files --error-unmatch reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
           git diff --exit-code -- reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
       - name: Install pinned runtime test dependencies
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
