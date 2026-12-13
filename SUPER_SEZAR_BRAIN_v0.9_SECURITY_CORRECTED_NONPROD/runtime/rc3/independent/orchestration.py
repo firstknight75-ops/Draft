@@ -2,6 +2,7 @@
 import json
 import sqlite3
 
+from rc3.util import now_iso
 from .data import fingerprint, stable
 from .workflow import DecisionWorkflow, TRANSITIONS
 
@@ -47,9 +48,11 @@ class WorkflowInbox:
                 if parent is None or parent["company"] != self.brain.company:
                     raise ValueError("enqueue the causal predecessor first")
             conn.execute(
-                "INSERT INTO workflow_inbox(event_id,actor,company,predecessor_id,priority,request,digest,state)"
-                " VALUES(?,?,?,?,?,?,?,'QUEUED')",
-                (event_id, actor, self.brain.company, predecessor_id, PRIORITY.get(action, 2), stable(request), digest))
+                "INSERT INTO workflow_inbox(event_id,actor,company,predecessor_id,priority,request,digest,state,"
+                "event_type,schema_version,idempotency_key,correlation_id,causation_id,created_at)"
+                " VALUES(?,?,?,?,?,?,?,'QUEUED','DecisionWorkflowAction',1,?,?,?,?)",
+                (event_id, actor, self.brain.company, predecessor_id, PRIORITY.get(action, 2), stable(request),
+                 digest, event_id, workflow_id, predecessor_id, now_iso()))
             self.brain.event(conn, actor, "inbox_enqueue", event_id, {"predecessor_id": predecessor_id})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
 
@@ -83,14 +86,87 @@ class WorkflowInbox:
                     state = "COMPLETED"
                 finally:
                     conn.execute("RELEASE inbox_work")
-            conn.execute("UPDATE workflow_inbox SET state=?,receipt=?,reason=? WHERE event_id=?",
-                         (state, stable(receipt) if receipt else None, reason, row["event_id"]))
+            conn.execute("UPDATE workflow_inbox SET state=?,receipt=?,reason=?,attempts=attempts+1,"
+                         "started_at=?,processed_at=? WHERE event_id=?",
+                         (state, stable(receipt) if receipt else None, reason, now_iso(), now_iso(), row["event_id"]))
             self.brain.event(conn, actor, "inbox_processed", row["event_id"],
                              {"sequence": row["sequence"], "state": state})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (row["event_id"],)).fetchone())
 
+
+    def status(self, actor, event_id):
+        self.brain.require(actor, "operator", "reviewer", "auditor")
+        row = self.brain.db.one("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,))
+        if row is None or row["company"] != self.brain.company:
+            raise ValueError("unknown event in this company")
+        if self.brain.principals.get(actor) == "operator" and row["actor"] != actor:
+            raise PermissionError("operators may read only their own events")
+        return self._result(row)
+
+    def history(self, actor, workflow_id=None):
+        self.brain.require(actor, "operator", "reviewer", "auditor")
+        if workflow_id is not None and (not isinstance(workflow_id, str) or not workflow_id.strip()):
+            raise ValueError("invalid workflow identifier")
+        rows = self.brain.db.all("SELECT * FROM workflow_inbox WHERE company=? ORDER BY sequence",
+                                 (self.brain.company,))
+        result = []
+        for row in rows:
+            body = json.loads(row["request"])
+            if workflow_id is None or body.get("workflow_id") == workflow_id:
+                if self.brain.principals.get(actor) != "operator" or row["actor"] == actor:
+                    result.append(self._result(row))
+        return result
+
+    def retry(self, actor, event_id):
+        self.brain.require(actor, "auditor")
+        with self.brain.db.transaction() as conn:
+            row = conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone()
+            if row is None or row["company"] != self.brain.company:
+                raise ValueError("unknown event in this company")
+            if row["state"] not in ("FAILED", "BLOCKED"):
+                raise ValueError("only failed or blocked events can be retried")
+            if row["predecessor_id"]:
+                parent = conn.execute("SELECT state,company FROM workflow_inbox WHERE event_id=?",
+                                      (row["predecessor_id"],)).fetchone()
+                if parent is None or parent["company"] != self.brain.company or parent["state"] != "COMPLETED":
+                    raise ValueError("causal predecessor must be completed before retry")
+            conn.execute("UPDATE workflow_inbox SET state='QUEUED',receipt=NULL,reason=NULL WHERE event_id=?",
+                         (event_id,))
+            self.brain.event(conn, actor, "inbox_retry", event_id, {"previous_state": row["state"]})
+            return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
+
+    def cancel(self, actor, event_id):
+        self.brain.require(actor, "auditor")
+        with self.brain.db.transaction() as conn:
+            row = conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone()
+            if row is None or row["company"] != self.brain.company:
+                raise ValueError("unknown event in this company")
+            if row["state"] not in ("QUEUED", "WAITING_FOR_EVIDENCE", "WAITING_FOR_DEPENDENCY"):
+                raise ValueError("event is not cancellable in its current state")
+            conn.execute("UPDATE workflow_inbox SET state='CANCELLED',reason='CANCELLED_BY_AUDITOR' WHERE event_id=?",
+                         (event_id,))
+            self.brain.event(conn, actor, "inbox_cancel", event_id, {"previous_state": row["state"]})
+            return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
+
+    def replay(self, actor, event_id):
+        result = self.status(actor, event_id)
+        if result["state"] == "COMPLETED":
+            return {"event_id": event_id, "replayed": True, "receipt": result["receipt"]}
+        return {"event_id": event_id, "replayed": False, "state": result["state"], "reason": result["reason"]}
+
+    def pending(self, actor):
+        self.brain.require(actor, "reviewer", "auditor")
+        rows = self.brain.db.all(
+            "SELECT * FROM workflow_inbox WHERE company=? AND state IN "
+            "('QUEUED','RUNNING','WAITING_FOR_EVIDENCE','WAITING_FOR_DEPENDENCY') ORDER BY priority,sequence",
+            (self.brain.company,))
+        return [self._result(row) for row in rows]
+
     @staticmethod
     def _result(row):
-        return {"event_id": row["event_id"], "state": row["state"], "sequence": row["sequence"],
-                "priority": row["priority"], "reason": row["reason"],
-                "receipt": json.loads(row["receipt"]) if row["receipt"] else None}
+        return {"event_id": row["event_id"], "event_type": row["event_type"],
+                "schema_version": row["schema_version"], "state": row["state"],
+                "sequence": row["sequence"], "priority": row["priority"],
+                "attempts": row["attempts"], "created_at": row["created_at"],
+                "started_at": row["started_at"], "processed_at": row["processed_at"],
+                "reason": row["reason"], "receipt": json.loads(row["receipt"]) if row["receipt"] else None}

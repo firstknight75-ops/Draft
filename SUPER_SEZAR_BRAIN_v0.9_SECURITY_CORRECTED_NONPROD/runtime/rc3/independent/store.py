@@ -62,7 +62,8 @@ class Brain:
                                   5: SCHEMA.with_name("schema_v6.sql"),
                                   6: SCHEMA.with_name("schema_v7.sql"),
                                   7: SCHEMA.with_name("schema_v8.sql"),
-                                  8: SCHEMA.with_name("schema_v9.sql")}
+                                  8: SCHEMA.with_name("schema_v9.sql"),
+                                  9: SCHEMA.with_name("schema_v10.sql")}
                     while version in migrations:
                         self._apply_schema(connection, migrations[version])
                         if version == 8:
@@ -70,7 +71,7 @@ class Brain:
                         version = connection.execute("PRAGMA user_version").fetchone()[0]
             else:
                 version = self.db.one("PRAGMA user_version")[0]
-            if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9):
+            if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
                 raise ValueError(f"unsupported independent schema version: {version}")
             if require_signed_evidence and version < 5:
                 raise ValueError("upgrade to schema 5 before enforcing signed evidence")

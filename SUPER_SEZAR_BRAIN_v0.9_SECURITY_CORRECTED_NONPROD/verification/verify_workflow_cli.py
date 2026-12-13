@@ -42,7 +42,7 @@ def verify():
             return call(actor, "workflow_event", {"workflow_id": "D-1", "event_id": action,
                         "action": action, "expected_revision": revision, "payload": payload}, allow=allow)
 
-        assert call("auditor", "health", initialize=True)["schema"] == 9
+        assert call("auditor", "health", initialize=True)["schema"] == 10
         evidence = ingest("inventory", {"company": "A", "product": "P", "day": "2026-12-01",
                           "on_hand": "12", "average_daily_demand": "5",
                           "demand_sd_daily": "1", "lead_time_days": "3"})
@@ -78,6 +78,22 @@ def verify():
         assert "No approved cross-horizon precedence policy exists" in multi_explanation["cross_horizon_precedence_explanation"]
         assert all(item["rank"] is None for item in multi_explanation["alternatives"])
         assert multi_explanation["alternatives"][0]["ranks_by_horizon"] == {"2027": 1, "2030": 2}
+        queued = call("operator", "event_submit", {
+            "event_id": "Q-1", "workflow_id": "Q-1", "action": "draft",
+            "expected_revision": 0, "payload": {"kind": "inventory", "evidence_id": evidence}})
+        assert queued["state"] == "QUEUED"
+        assert call("operator", "event_status", {"event_id": "Q-1"})["event_id"] == "Q-1"
+        processed = call("auditor", "event_process")
+        assert processed["event_id"] == "Q-1" and processed["state"] == "COMPLETED"
+        replayed = call("operator", "event_replay", {"event_id": "Q-1"})
+        assert replayed["replayed"] is True and replayed["receipt"]["state"] == "DRAFT"
+        assert call("auditor", "event_history", {"workflow_id": "Q-1"})[0]["event_id"] == "Q-1"
+        call("operator", "event_submit", {
+            "event_id": "Q-2", "workflow_id": "Q-2", "action": "draft",
+            "expected_revision": 0, "payload": {"kind": "inventory", "evidence_id": evidence}})
+        assert call("auditor", "event_cancel", {"event_id": "Q-2"})["state"] == "CANCELLED"
+        assert call("auditor", "pending_intelligence") == []
+
         event("draft", 0, payload={"kind": "inventory", "evidence_id": evidence})
         event("evaluate", 1)
         recommendation = event("recommend", 2)
