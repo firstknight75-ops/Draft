@@ -1,0 +1,14 @@
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... FAIL
+
+======================================================================
+FAIL: test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/5d301be66586/work02i/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_02i_r_exact_inputs.py", line 187, in test_commit_failure_rolls_back_manifest_and_releases_connection
+    self.assertFalse(conn.in_transaction)
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 1 test in 0.009s
+
+FAILED (failures=1)

@@ -1,0 +1,114 @@
+{
+  "base": "de29cac50d9e4eba819c6841cb695df4397c7425",
+  "schema": 10,
+  "manifest_entries": 100,
+  "ci": "SEE_FINAL_REPORT",
+  "independent_review": "PENDING",
+  "checks": {
+    "02f": {
+      "log": "logs/02f.log",
+      "tests": 10,
+      "exit": 0
+    },
+    "02h": {
+      "log": "logs/02h.log",
+      "tests": 3,
+      "exit": 0
+    },
+    "02i_r_exact_inputs": {
+      "log": "logs/02i_r_exact_inputs.log",
+      "tests": 7,
+      "exit": 0
+    },
+    "02i_recalculation_ordering": {
+      "log": "logs/02i_recalculation_ordering.log",
+      "tests": 3,
+      "exit": 0
+    },
+    "adversarial-final": {
+      "log": "logs/adversarial-final.log",
+      "tests": 8,
+      "exit": 0
+    },
+    "before": {
+      "log": "logs/before.log",
+      "tests": 2,
+      "exit": 1
+    },
+    "commit-before": {
+      "log": "logs/commit-before.log",
+      "tests": 1,
+      "exit": null
+    },
+    "csv": {
+      "log": "logs/csv.log",
+      "tests": 5,
+      "exit": 0
+    },
+    "evidence-generate": {
+      "log": "logs/evidence-generate.log",
+      "tests": null,
+      "exit": 0
+    },
+    "evidence": {
+      "log": "logs/evidence.log",
+      "tests": null,
+      "exit": 0
+    },
+    "forecast_cli": {
+      "log": "logs/forecast_cli.log",
+      "tests": null,
+      "exit": 0
+    },
+    "full-final": {
+      "log": "logs/full-final.log",
+      "tests": 129,
+      "exit": 0
+    },
+    "full-verified": {
+      "log": "logs/full-verified.log",
+      "tests": 129,
+      "exit": 0
+    },
+    "full": {
+      "log": "logs/full.log",
+      "tests": 128,
+      "exit": 0
+    },
+    "manifest-final": {
+      "log": "logs/manifest-final.log",
+      "tests": null,
+      "exit": 0
+    },
+    "manifest": {
+      "log": "logs/manifest.log",
+      "tests": null,
+      "exit": 0
+    },
+    "route-tests": {
+      "log": "logs/route-tests.log",
+      "tests": 5,
+      "exit": 0
+    },
+    "routes-generate": {
+      "log": "logs/routes-generate.log",
+      "tests": null,
+      "exit": 0
+    },
+    "routes": {
+      "log": "logs/routes.log",
+      "tests": null,
+      "exit": 0
+    },
+    "signed_source_cli": {
+      "log": "logs/signed_source_cli.log",
+      "tests": null,
+      "exit": 0
+    },
+    "workflow_cli": {
+      "log": "logs/workflow_cli.log",
+      "tests": null,
+      "exit": 0
+    }
+  }
+}

@@ -8,11 +8,13 @@ on:
       - engineering/prompt-02g-operational-route-catalog
       - engineering/prompt-02h-recalculation-scope-integrity
       - engineering/prompt-02i-recalculation-ordering-closure
+      - engineering/prompt-02i-r-exact-input-integrity
     paths:
       - "reports/prompt-02e/**"
       - "reports/prompt-02g/**"
       - "reports/prompt-02h/**"
       - "reports/prompt-02i/**"
+      - "reports/prompt-02i-r/**"
       - ".github/workflows/**"
       - "reports/prompt-02d/**"
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"

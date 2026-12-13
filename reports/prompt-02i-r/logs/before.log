@@ -1,0 +1,17 @@
+test_extra_evidence_changes_calculation_population (__main__.Probes.test_extra_evidence_changes_calculation_population) ... FAIL
+test_legacy_request_reissue_produces_new_receipt (__main__.Probes.test_legacy_request_reissue_produces_new_receipt) ... ok
+
+======================================================================
+FAIL: test_extra_evidence_changes_calculation_population (__main__.Probes.test_extra_evidence_changes_calculation_population)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/test_02i_internal_audit.py", line 22, in test_extra_evidence_changes_calculation_population
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.025s
+
+FAILED (failures=1)
+exit=1

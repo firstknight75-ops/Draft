@@ -42,12 +42,11 @@ class Rc3Database:
             connection.execute("BEGIN IMMEDIATE")
             try:
                 yield connection
+                connection.execute("COMMIT")
             except BaseException:
                 if connection.in_transaction:
                     connection.execute("ROLLBACK")
                 raise
-            else:
-                connection.execute("COMMIT")
 
     def one(self, sql: str, params: tuple = ()) -> sqlite3.Row | None:
         return self.connection.execute(sql, params).fetchone()

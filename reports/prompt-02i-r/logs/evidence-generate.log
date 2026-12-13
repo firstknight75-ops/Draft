@@ -1,0 +1,27 @@
+python ../reports/prompt-02e/evidence.py
+{
+  "matrix": {
+    "combination_rows": 698,
+    "aggregate_rows": 100,
+    "applicable": 658,
+    "statuses": {
+      "PASS": 59,
+      "FAIL": 0,
+      "PARTIAL": 0,
+      "NOT_TESTED": 599,
+      "NOT_VERIFIED": 0,
+      "BLOCKED": 0,
+      "N/A": 40
+    },
+    "distinct_consumers": 32,
+    "applicable_consumers": 31,
+    "all_na_consumers": [
+      "C25"
+    ],
+    "fully_completed": 0,
+    "direct_success": 23
+  },
+  "inventory_records": 330,
+  "runtime_files": 32
+}
+exit=0

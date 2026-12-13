@@ -1,0 +1,13 @@
+python verification/verify_signed_source_cli.py
+{
+  "mode": "local signer and Brain subprocesses; synthetic files; no live provider",
+  "modified_csv_rejected": true,
+  "unlicensed_operation_refused": true,
+  "decision_with_signed_evidence": "9c6bd70d0459828de1ceb7a78aef0d3b471a18995c66d6ae04f5852e3bc1f435",
+  "erp_receipt": "a940437892fc2339294aded838cbd494fcef5434ac2a8a0278143ad30f5b0926",
+  "operations_receipt": "707f8a150cd2d507f297fb43f2ce153c686e8ce74a00a3738aa3ebb9c1a6ce61",
+  "forecast_version": "c3e027f2df4fff99e0f01c217c45a4e5e91ece4c613ebfa1220c33944c4bc83e",
+  "market_receipt": "d73fb718f15056890656a6320be6210014815fd21b1b2d0bc4034739f69ae201",
+  "market_change": "10"
+}
+exit=0

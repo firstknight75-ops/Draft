@@ -249,6 +249,101 @@ def calculation_scope(body, kind):
     return None
 
 
+def _calculation_inputs(body, kind):
+    scope = calculation_scope(body, kind)
+    if scope is None:
+        return None
+    if kind == "snapshot":
+        return {**scope, "inputs": body["inputs"]}
+    return {**scope, "history": body.get("history")}
+
+
+def _evidence_locations(value, path=()):
+    """Enumerate typed evidence fields by JSON path, including list indices."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            location = (*path, key)
+            if key == "evidence_id":
+                require_text(item)
+                yield location, item
+            elif key == "evidence_ids":
+                if not isinstance(item, list):
+                    raise ValueError("malformed calculation evidence list")
+                for index, identifier in enumerate(item):
+                    require_text(identifier)
+                    yield (*location, index), identifier
+                if len(set(item)) != len(item):
+                    raise ValueError("duplicate calculation evidence reference")
+            else:
+                yield from _evidence_locations(item, location)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _evidence_locations(item, (*path, index))
+
+
+def _input_manifest(body, kind, correction_id, object_id, impact):
+    inputs = _calculation_inputs(body, kind)
+    if inputs is None:
+        raise ValueError("unsupported recalculation input manifest")
+    if kind == "forecast":
+        history = inputs["history"]
+        if not isinstance(history, list):
+            raise ValueError("malformed forecast evidence history")
+        locations = [(("history", index), identifier) for index, identifier in enumerate(history)]
+        require_text(*history)
+        if len(set(history)) != len(history):
+            raise ValueError("duplicate forecast evidence reference")
+    else:
+        locations = list(_evidence_locations(inputs["inputs"], ("inputs",)))
+    predecessors = set(impact["original_evidence_ids"])
+    replacement = impact["replacement_id"]
+    substitutions = [{"path": list(path), "original": identifier, "replacement": replacement}
+                     for path, identifier in locations if identifier in predecessors]
+    if not replacement or not substitutions:
+        raise ValueError("recalculation requires explicit predecessor input locations and replacement evidence")
+    manifest = {
+        "company": impact["company"], "correction_id": correction_id, "object_id": object_id,
+        "kind": kind, "inputs": inputs, "predecessors": sorted(predecessors), "replacement": replacement,
+        "references": [{"path": list(path), "identifier": identifier} for path, identifier in locations],
+        "substitutions": substitutions,
+    }
+    _expected_inputs(manifest)
+    return manifest
+
+
+def _expected_inputs(manifest):
+    result = json.loads(stable(manifest["inputs"]))
+    seen = set()
+    for item in manifest["substitutions"]:
+        path = tuple(item["path"])
+        if not path or path in seen:
+            raise ValueError("ambiguous recalculation substitution path")
+        seen.add(path)
+        parent = result
+        for segment in path[:-1]:
+            parent = parent[segment]
+        if parent[path[-1]] != item["original"] or item["replacement"] != manifest["replacement"]:
+            raise ValueError("invalid recalculation substitution")
+        parent[path[-1]] = item["replacement"]
+    if manifest["kind"] == "snapshot":
+        inputs = result["inputs"]
+        if result["kind"] == "performance/v1":
+            # performance() persists this one collection as a sorted set.
+            inputs["evidence_ids"] = sorted(inputs["evidence_ids"])
+        list(_evidence_locations(inputs))
+    elif len(set(result["history"])) != len(result["history"]):
+        raise ValueError("duplicate expected forecast evidence reference")
+    return result
+
+
+def _manifest_matches(details, kind, body, correction_id):
+    manifest = details.get("input_manifest")
+    return (manifest is not None and fingerprint(manifest) == details.get("input_manifest_sha256")
+            and manifest["correction_id"] == correction_id and manifest["object_id"] == details["object_id"]
+            and manifest["kind"] == kind and manifest["replacement"] == details["replacement_evidence_id"]
+            and stable(_expected_inputs(manifest)) == stable(_calculation_inputs(body, kind)))
+
+
 def attest_recalculation(brain, conn, actor, kind, version, body):
     """Record actual calculation against pending requests without changing content IDs."""
     requests = conn.execute(
@@ -256,7 +351,6 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
         "AND json_extract(details, '$.action')='request_recalculation' ORDER BY sequence DESC"
     )
     seen = set()
-    scope = calculation_scope(body, kind)
     for row in requests:
         details = json.loads(row["details"])
         key = row["reference"], details["object_id"]
@@ -264,7 +358,7 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
             continue
         seen.add(key)
         replacement = details.get("replacement_evidence_id")
-        if not replacement or details.get("output_kind") != kind or details["scope"] != scope:
+        if not replacement or not _manifest_matches(details, kind, body, key[0]):
             continue
         if not any(item["object_id"] == version and item["kind"] == kind
                    for item in dependencies(conn, [replacement])):
@@ -274,7 +368,7 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
                    for event in events(conn, "recalculation_generated", version)):
             brain.event(conn, actor, "recalculation_generated", version, {
                 "request_sequence": request_sequence, "correction_id": key[0], "object_id": key[1],
-                "replacement_evidence_id": replacement,
+                "replacement_evidence_id": replacement, "input_manifest_sha256": details["input_manifest_sha256"],
             })
 
 
@@ -525,7 +619,8 @@ class Reconciliation:
         report = records[0]
         self.brain.check_company(report["company"])
         history = [{key: value for key, value in item.items() if key not in {
-            "replacement_evidence_id", "output_kind", "scope", "request_sequence", "generation_sequence"
+            "replacement_evidence_id", "output_kind", "scope", "request_sequence", "generation_sequence",
+            "input_manifest", "input_manifest_sha256"
         }} for item in bodies(conn, "evidence_impact_review", correction_id)]
         return {**report, "review_history": history}
 
@@ -537,7 +632,7 @@ class Reconciliation:
     @staticmethod
     def _latest_recalculation_request(conn, correction_id, object_id):
         return conn.execute(
-            "SELECT sequence FROM journal WHERE action='evidence_impact_review' AND reference=? "
+            "SELECT sequence, details FROM journal WHERE action='evidence_impact_review' AND reference=? "
             "AND json_extract(details, '$.object_id')=? "
             "AND json_extract(details, '$.action')='request_recalculation' ORDER BY sequence DESC LIMIT 1",
             (correction_id, object_id),
@@ -569,6 +664,9 @@ class Reconciliation:
                 latest = self._latest_recalculation_request(conn, correction_id, object_id)
                 if latest is None:
                     raise ValueError("existing replacement evidence and recorded request required")
+                request = json.loads(latest["details"])
+                if "input_manifest" not in request:
+                    raise ValueError("legacy recalculation request is unbound; reissue and calculate after the latest recalculation request")
                 require_current(conn, replacement)
                 require_objects_current(conn, replacement_output_id)
                 if replacement_output_id == object_id or not any(
@@ -584,9 +682,13 @@ class Reconciliation:
                 scope_matches = prior_scope is not None and prior_scope == newer_scope
                 if not scope_matches:
                     raise ValueError("replacement output must match calculation scope")
+                if not _manifest_matches(request, obj["kind"], newer, correction_id):
+                    raise ValueError("replacement output must match exact authorized calculation inputs")
                 generated = next((row for row in events(conn, "recalculation_generated", replacement_output_id)
                                   if row["sequence"] > latest["sequence"] and
-                                  json.loads(row["details"])["request_sequence"] == latest["sequence"]), None)
+                                  json.loads(row["details"]).get("request_sequence") == latest["sequence"] and
+                                  json.loads(row["details"]).get("input_manifest_sha256") ==
+                                  request["input_manifest_sha256"]), None)
                 if generated is None:
                     raise ValueError("replacement output must be generated after the latest recalculation request")
                 if any(item.get("request_sequence") == latest["sequence"]
@@ -600,8 +702,11 @@ class Reconciliation:
             if action == "request_recalculation":
                 table = {"snapshot": "intelligence_snapshots", "forecast": "forecast_versions"}[obj["kind"]]
                 body = json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (object_id,)).fetchone()[0])
+                if fingerprint(body) != object_id:
+                    raise ValueError("original calculation content does not match its identity")
+                manifest = _input_manifest(body, obj["kind"], correction_id, object_id, impact)
                 details.update(replacement_evidence_id=impact["replacement_id"], output_kind=obj["kind"],
-                               scope=calculation_scope(body, obj["kind"]))
+                               input_manifest=manifest, input_manifest_sha256=fingerprint(manifest))
             elif action == "record_recalculation":
                 details.update(request_sequence=latest["sequence"], generation_sequence=generated["sequence"])
             self.brain.event(conn, actor, "evidence_impact_review", correction_id, details)

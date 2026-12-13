@@ -1,0 +1,21 @@
+case,expected,actual,test,evidence
+root additional evidence,reject without attestation or receipt,PASS,test_additional_evidence_rejected_without_attestation_or_receipt,logs/adversarial-final.log
+nested object list and composite extra member,reject,PASS,test_nested_location_order_and_multiplicity additional,logs/adversarial-final.log
+delete untouched collection member,reject,PASS,test_nested_location_order_and_multiplicity removed unchanged,logs/adversarial-final.log
+missing authorized occurrence with replacement elsewhere,reject,PASS,test_nested_location_order_and_multiplicity removed replacement,logs/adversarial-final.log
+substitute unrelated ID,reject,PASS,test_nested_location_order_and_multiplicity unauthorized replacement,logs/adversarial-final.log
+move valid reference between alternatives,reject,PASS,test_nested_location_order_and_multiplicity moved reference,logs/adversarial-final.log
+reorder ordered evidence list,reject,PASS,test_nested_location_order_and_multiplicity reordered,logs/adversarial-final.log
+change non-evidence calculation input,reject,PASS,test_nested_location_order_and_multiplicity other input,logs/adversarial-final.log
+duplicate or malformed evidence field or new field,reject at public input validation,PASS,test_nested_location_order_and_multiplicity invalid and extra field,logs/adversarial-final.log
+exact multiple occurrences with unchanged unrelated reference,accept,PASS,test_nested_location_order_and_multiplicity exact,logs/adversarial-final.log
+old request with no manifest then reissue and actual recompute,old rejected and fresh accepted,PASS,test_legacy_request_requires_reissue_and_recalculation,logs/adversarial-final.log
+same request simultaneous receipt attempts,one successful receipt,PASS,test_simultaneous_registrations_accept_once,logs/adversarial-final.log
+new request while prior calculation holds writer lock,old generation rejected,PASS,test_newer_concurrent_request_invalidates_earlier_calculation,logs/02i_recalculation_ordering.log
+different manifests and concurrent unauthorized computation,wrong input rejected and each correct manifest accepted,PASS,test_competing_manifests_and_identical_content_under_two_writers,logs/adversarial-final.log
+identical content concurrent recalculation,one generation per request and content ID,PASS,test_competing_manifests_and_identical_content_under_two_writers,logs/adversarial-final.log
+manifest and receipt persistence failure,no audit changes and retry succeeds,PASS,test_manifest_and_receipt_write_failures_roll_back,logs/adversarial-final.log
+exact comparison exception,no receipt and retry succeeds,PASS,test_exact_comparison_failure_leaves_receipt_key_available,logs/adversarial-final.log
+generation write failure,output and journal roll back,PASS,test_generation_failure_rolls_back_output_and_allows_retry,logs/02i_recalculation_ordering.log
+deferred constraint failure at SQLite commit,rollback and retry on same connection,PASS,test_commit_failure_rolls_back_manifest_and_releases_connection,logs/adversarial-final.log
+different output replacement with no authorized replacement anywhere,reject by lineage,PASS,test_nested_location_order_and_multiplicity wrong replacement everywhere,logs/adversarial-final.log
