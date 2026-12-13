@@ -396,6 +396,32 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(result["receipt"]["rejection_reason"],
                          "insufficient commercial justification")
 
+    def test_policy_and_evidence_conflict_events_read_existing_governed_conflict(self):
+        mapping = {"company": "company", "product": "product", "day": "day",
+                   "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+                   "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"}
+        first = {"company": "A", "product": "P-CONFLICT", "day": "2026-12-01",
+                 "on_hand": "12", "average_daily_demand": "5",
+                 "demand_sd_daily": "1", "lead_time_days": "3"}
+        second = {**first, "on_hand": "99"}
+        self.brain.ingest("operator", "inventory", "source-one", [first], mapping, "2026-12-13")
+        self.brain.ingest("operator", "inventory", "source-two", [second], mapping, "2026-12-13")
+        from rc3.independent.reconciliation import Reconciliation
+        conflicts = Reconciliation(self.brain).list("reviewer")
+        self.assertTrue(conflicts)
+        conflict_id = conflicts[0]["conflict_id"]
+        for event_type, event_id in (("PolicyConflictDetected", "policy-conflict-event"),
+                                     ("EvidenceConflictDetected", "evidence-conflict-event")):
+            event = self.envelope(
+                event_id=event_id, event_type=event_type,
+                idempotency_key=event_id + "-key", actor_id="reviewer",
+                payload={"conflict_id": conflict_id, "reason": "conflicting source values"}
+            )
+            self.inbox.enqueue_typed("reviewer", event)
+            result = self.inbox.step("auditor")
+            self.assertEqual(result["state"], "COMPLETED")
+            self.assertEqual(result["receipt"]["conflict_id"], conflict_id)
+
     def test_forecast_requested_routes_to_real_forecast_engine(self):
         evidence = self.brain.ingest("operator", "demand_actual", "fixture", [
             {"company": "A", "product": "P-1", "day": "2026-12-01", "units": "2"},
