@@ -178,8 +178,8 @@ def build_catalog(package=PACKAGE, schema_override=None):
                 continue
             key_node = next(k for k in steps_node.value.keys if isinstance(k, ast.Constant) and k.value == action)
             cli_rows.append({
-                "route_id": f"management:{action}", "route_family": "DYNAMIC_ACTION",
-                "public_operation": "management_step", "action": action,
+                "route_id": f"management:{action}", "route_family": "INTERNAL_ACTION_REGISTRY",
+                "public_operation": "", "action": action,
                 "state": current or "NEW", "target_state": target, "required_role": role,
                 "route_handler": f"Management.apply -> getattr(self, {action!r}) -> Management.{action}",
                 "route_mechanism": "STEPS-registry + getattr",
@@ -187,7 +187,7 @@ def build_catalog(package=PACKAGE, schema_override=None):
                                     f"{management_apply.lineno};{handler.lineno}",
                 "transaction_boundary": "CALLER_CONNECTION_SUPPLIED; OUTER_TRANSACTION_NOT_CLASSIFIED",
                 "evidence_gate": "ACTION_SPECIFIC_REVIEW_REQUIRED", "authority": role,
-                "limitation": "Registry and target method proven; payload guards and caller transaction require review.",
+                "limitation": "Registry and target method proven; no CLI route to Management.apply is declared in invoke, so external operational reachability is not claimed.",
             })
 
     # Decision workflow transitions plus its two explicit non-registry actions.
@@ -296,6 +296,8 @@ def build_catalog(package=PACKAGE, schema_override=None):
         "cli_schema_operations": len(operations),
         "cli_operations_resolved": len([row for row in rows if row["route_family"] == "CLI"]),
         "dynamic_action_routes": len([row for row in rows if row["route_family"] == "DYNAMIC_ACTION"]),
+        "internal_registry_routes": len([row for row in rows if row["route_family"] == "INTERNAL_ACTION_REGISTRY"]),
+        "registry_action_routes": len([row for row in rows if row["route_family"] in {"DYNAMIC_ACTION", "INTERNAL_ACTION_REGISTRY"}]),
         "route_counts": counts,
         "unresolved": sorted(set(unresolved)),
         "scope": "Declared CLI operations and three literal action registries only.",
