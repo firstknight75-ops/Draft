@@ -1,0 +1,167 @@
+{
+ "original_attack_top_level": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "nested_correct_all_locations": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "nested_only_one_location": {
+  "accepted": false,
+  "stage": "calculation",
+  "error": "ValueError: evidence is not eligible: SUPERSEDED"
+ },
+ "nested_unauthorized_location": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "nested_moved_reference": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "nested_added_evidence": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "nested_removed_original": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "nested_removed_replacement": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "nested_duplicated": {
+  "accepted": false,
+  "stage": "calculation",
+  "error": "ValueError: distinct evidence identifiers are required"
+ },
+ "nested_type_changed": {
+  "accepted": false,
+  "stage": "receipt",
+  "new_proofs": 0,
+  "journal_unchanged": true,
+  "error": "ValueError: replacement output must match calculation scope"
+ },
+ "nested_reordered": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "nested_non_evidence_changed": {
+  "accepted": false,
+  "stage": "receipt",
+  "new_proofs": 0,
+  "journal_unchanged": true,
+  "error": "ValueError: replacement output must match calculation scope"
+ },
+ "nested_renamed_container": {
+  "accepted": false,
+  "stage": "receipt",
+  "new_proofs": 0,
+  "journal_unchanged": true,
+  "error": "ValueError: replacement output must match calculation scope"
+ },
+ "performance_sorted_two_evidence": {
+  "accepted": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "forecast_cases": {
+  "correct": {
+   "accepted": true,
+   "new_proofs": 1
+  },
+  "input_order_shuffled": {
+   "accepted": true,
+   "new_proofs": 1
+  },
+  "added_day": {
+   "accepted": false,
+   "stage": "receipt",
+   "new_proofs": 0,
+   "journal_unchanged": true,
+   "error": "ValueError: replacement output must match calculation scope"
+  },
+  "removed_day": {
+   "accepted": true,
+   "new_proofs": 1
+  },
+  "window": {
+   "accepted": false,
+   "stage": "receipt",
+   "new_proofs": 0,
+   "journal_unchanged": true,
+   "error": "ValueError: replacement output must match calculation scope"
+  },
+  "horizon": {
+   "accepted": false,
+   "stage": "receipt",
+   "new_proofs": 0,
+   "journal_unchanged": true,
+   "error": "ValueError: replacement output must match calculation scope"
+  }
+ },
+ "portfolio_and_schedule": {
+  "portfolio_extra": {
+   "accepted": true,
+   "new_proofs": 1
+  },
+  "portfolio_correct": {
+   "accepted": false,
+   "stage": "receipt",
+   "new_proofs": 1,
+   "journal_unchanged": true,
+   "error": "ValueError: latest recalculation request already recorded"
+  },
+  "schedule_extra": {
+   "accepted": true,
+   "new_proofs": 1
+  },
+  "schedule_correct": {
+   "accepted": false,
+   "stage": "receipt",
+   "new_proofs": 1,
+   "journal_unchanged": true,
+   "error": "ValueError: latest recalculation request already recorded"
+  }
+ },
+ "two_corrections_same_calculation": {
+  "correction_A_exact_manifest_inputs": {
+   "accepted": false,
+   "stage": "calculation",
+   "error": "ValueError: evidence is not eligible: SUPERSEDED"
+  },
+  "correction_A_fully_corrected_inputs": {
+   "accepted": true,
+   "new_proofs": 1
+  },
+  "correction_B_exact_manifest_inputs": {
+   "accepted": false,
+   "stage": "calculation",
+   "error": "ValueError: evidence is not eligible: SUPERSEDED"
+  },
+  "correction_B_fully_corrected_inputs": {
+   "accepted": true,
+   "new_proofs": 1
+  }
+ },
+ "generation_ordering": {
+  "precomputed_rejected": "replacement output must be generated after the latest recalculation request",
+  "older_proof_rejected": "replacement output must be generated after the latest recalculation request",
+  "after_recalc": "accepted",
+  "replay_same_key_returns_old_result_without_new_receipt": true,
+  "receipts": 1
+ },
+ "fault_injection": {
+  "probe_error": "OperationalError: cannot start a transaction within a transaction"
+ },
+ "reserved_name_edge": {
+  "request": "accepted"
+ }
+}

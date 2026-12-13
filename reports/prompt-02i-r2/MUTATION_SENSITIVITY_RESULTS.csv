@@ -1,0 +1,14 @@
+mutation,baseline,r2,detail
+M01_receipt_exact_compare,DETECTED,NOT_RUN,exact selector count 0
+M02_generation_exact_compare,DETECTED,NOT_RUN,exact selector count 0
+M03_manifest_sha_in_proof,NOT_DETECTED,NOT_DETECTED,OK
+M04_manifest_self_hash,NOT_DETECTED,NOT_DETECTED,OK
+M05_manifest_identity_binding,NOT_DETECTED,NOT_DETECTED,OK
+M06_legacy_guard,DETECTED,NOT_RUN,exact selector count 0
+M07_proof_request_sequence,NOT_DETECTED,NOT_RUN,exact selector count 0
+M08_single_receipt,DETECTED,DETECTED,FAILED (failures=2)
+M09_commit_inside_try,DETECTED,NOT_RUN,exact selector count 0
+M10_performance_sort,NOT_DETECTED,DETECTED,FAILED (failures=1)
+M11_manifest_duplicate_refs,NOT_DETECTED,NOT_DETECTED,OK
+M12_original_content_identity,NOT_DETECTED,NOT_DETECTED,OK
+M13_attest_latest_request_only,NOT_DETECTED,NOT_RUN,exact selector count 0

@@ -23,9 +23,9 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.service = Reconciliation(self.brain)
         self.day = "2026-12-12"
 
-    def ingest(self, *, revenue="100", source="original"):
+    def ingest(self, *, revenue="100", source="original", product="P"):
         row = {
-            "company": "ACME", "product": "P", "day": self.day, "site": "HQ",
+            "company": "ACME", "product": product, "day": self.day, "site": "HQ",
             "channel": "retail", "currency": "IQD", "units": "10", "planned_units": "15",
             "revenue": revenue, "planned_revenue": "150", "cost": "60", "planned_cost": "60",
         }
@@ -50,6 +50,80 @@ class RecalculationOrderingTests(unittest.TestCase):
         object_id = original_snapshot["version"]
 
         return correction_id, replacement_id, object_id
+
+    def test_multiple_corrections_require_a_fresh_complete_manifest(self):
+        originals = [self.ingest(product=product)["id"] for product in ("P", "Q")]
+        calculate = Intelligence(self.brain).performance
+        snapshot = calculate("aud", "ACME", originals, ["site"])["version"]
+
+        def correct(product):
+            conflict = self.ingest(product=product, revenue="120", source="challenger")["conflict_id"]
+            self.service.transition("rev", conflict, f"review-{product}", "review", "Reviewed", "AUTH", 0)
+            selected = self.service.read("aud", conflict)["submissions"][0]["submission_id"]
+            return self.service.transition("aud", conflict, f"resolve-{product}", "supersede",
+                                           "Validated", "AUTH", 1, effective_at=self.day + "T00:00:00Z",
+                                           selection=selected)
+
+        def request(correction, key):
+            return self.service.review_impact("rev", correction, key, snapshot, "request_recalculation", "AUTH")
+
+        def record(correction, key, version):
+            return self.service.review_impact("rev", correction, key, snapshot, "record_recalculation",
+                                              "AUTH", version)
+
+        first = correct("P")
+        request(first["correction_id"], "first-request")
+        second = correct("Q")
+        corrected = [first["replacement_id"], second["replacement_id"]]
+        stale = calculate("aud", "ACME", corrected, ["site"])["version"]
+        before = checkpoint(self.brain, "aud")
+        with self.assertRaisesRegex(ValueError, "exact authorized"):
+            record(first["correction_id"], "stale-receipt", stale)
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+
+        request(second["correction_id"], "second-request")
+        with self.assertRaisesRegex(ValueError, "after the latest"):
+            record(second["correction_id"], "fresh-receipt", stale)
+        with self.assertRaisesRegex(ValueError, "recorded request required"):
+            record(first["correction_id"], "stale-receipt", stale)
+        unrelated = self.ingest(product="R")["id"]
+        invalid = calculate("aud", "ACME", [*corrected, unrelated], ["site"])["version"]
+        before = checkpoint(self.brain, "aud")
+        with self.assertRaisesRegex(ValueError, "exact authorized"):
+            record(second["correction_id"], "extra-receipt", invalid)
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+
+        fresh = calculate("aud", "ACME", corrected, ["site"])["version"]
+        self.assertEqual(fresh, stale)
+        receipt = record(second["correction_id"], "fresh-receipt", fresh)
+        self.assertEqual(receipt["replacement_output_id"], fresh)
+        request(first["correction_id"], "third-request")
+        before = checkpoint(self.brain, "aud")
+        self.assertEqual(record(second["correction_id"], "fresh-receipt", fresh), receipt)
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+        with self.assertRaisesRegex(ValueError, "after the latest"):
+            record(first["correction_id"], "third-receipt", fresh)
+
+    def test_failed_commit_and_rollback_discard_connection_and_release_lock(self):
+        damaged = self.brain.db.connection
+        other = Brain(self.brain.db.path.parent, self.principals, company="ACME")
+        self.addCleanup(other.db.close)
+        other.db.connection
+        before = checkpoint(self.brain, "aud")
+        damaged.set_authorizer(lambda action, operation, *_:
+                               sqlite3.SQLITE_DENY if action == sqlite3.SQLITE_TRANSACTION
+                               and operation in {"COMMIT", "ROLLBACK"} else sqlite3.SQLITE_OK)
+        with self.assertRaises(sqlite3.DatabaseError) as caught:
+            with self.brain.db.transaction() as conn:
+                self.brain.event(conn, "aud", "rollback_probe", "test", {})
+        self.assertIn("Rollback failed", caught.exception.__notes__[0])
+        with self.assertRaises(sqlite3.ProgrammingError):
+            damaged.execute("SELECT 1")
+        self.assertIsNot(self.brain.db.connection, damaged)
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+        with other.db.transaction() as conn:
+            other.event(conn, "aud", "rollback_probe", "retry", {})
+        self.assertNotEqual(checkpoint(self.brain, "aud"), before)
 
     def test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation(self):
         correction_id, replacement_id, object_id = self.corrected_evidence()

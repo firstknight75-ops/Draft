@@ -1,0 +1,18 @@
+test_additional_evidence_rejected_without_attestation_or_receipt (test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt) ... ok
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... ok
+test_competing_manifests_and_identical_content_under_two_writers (test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers) ... ok
+test_exact_comparison_failure_leaves_receipt_key_available (test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available) ... ok
+test_legacy_request_requires_reissue_and_recalculation (test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation) ... ok
+test_manifest_and_receipt_write_failures_roll_back (test_02i_r_exact_inputs.ExactInputs.test_manifest_and_receipt_write_failures_roll_back) ... ok
+test_nested_location_order_and_multiplicity (test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) ... ok
+test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once) ... ok
+test_failed_commit_and_rollback_discard_connection_and_release_lock (test_02i_recalculation_ordering.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock) ... ok
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest) ... ok
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.211s
+
+OK

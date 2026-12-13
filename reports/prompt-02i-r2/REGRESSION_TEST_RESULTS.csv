@@ -1,0 +1,11 @@
+check,result,count,exit_code,evidence
+runtime,PASS,131,0,logs/runtime.log
+focused,PASS,13,0,logs/focused.log
+route_tests,PASS,5,0,logs/route-tests.log
+route_catalog,PASS,85,0,logs/route-check.log
+csv,PASS,5,0,logs/csv.log
+committed_evidence,PASS,,0,logs/committed-evidence.log
+cli_forecast,PASS,1,0,logs/forecast_cli.log
+cli_signed_source,PASS,1,0,logs/signed_source_cli.log
+cli_workflow,PASS,1,0,logs/workflow_cli.log
+manifest,PASS,100,0,logs/manifest.log

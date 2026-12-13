@@ -43,9 +43,17 @@ class Rc3Database:
             try:
                 yield connection
                 connection.execute("COMMIT")
-            except BaseException:
+            except BaseException as error:
                 if connection.in_transaction:
-                    connection.execute("ROLLBACK")
+                    try:
+                        connection.execute("ROLLBACK")
+                    except BaseException as cleanup:
+                        error.add_note(f"Rollback failed; discarded connection: {cleanup}")
+                        try:
+                            self.close()
+                        except BaseException as close_error:
+                            self._local.connection = None
+                            error.add_note(f"Connection close failed: {close_error}")
                 raise
 
     def one(self, sql: str, params: tuple = ()) -> sqlite3.Row | None:

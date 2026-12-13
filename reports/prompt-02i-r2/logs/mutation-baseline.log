@@ -1,0 +1,13 @@
+M01_receipt_exact_compare {'detected': True, 'tail': 'FAILED (failures=3)'}
+M02_generation_exact_compare {'detected': True, 'tail': 'FAILED (failures=9)'}
+M03_manifest_sha_in_proof {'detected': False, 'tail': 'OK'}
+M04_manifest_self_hash {'detected': False, 'tail': 'OK'}
+M05_manifest_identity_binding {'detected': False, 'tail': 'OK'}
+M06_legacy_guard {'detected': True, 'tail': 'FAILED (failures=1)'}
+M07_proof_request_sequence {'detected': False, 'tail': 'OK'}
+M08_single_receipt {'detected': True, 'tail': 'FAILED (failures=2)'}
+M09_commit_inside_try {'detected': True, 'tail': 'FAILED (failures=1)'}
+M10_performance_sort {'detected': False, 'tail': 'OK'}
+M11_manifest_duplicate_refs {'detected': False, 'tail': 'OK'}
+M12_original_content_identity {'detected': False, 'tail': 'OK'}
+M13_attest_latest_request_only {'detected': False, 'tail': 'OK'}

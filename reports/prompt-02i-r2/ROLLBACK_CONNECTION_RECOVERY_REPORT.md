@@ -1,0 +1,3 @@
+# Rollback connection recovery
+
+If SQLite refuses rollback, the application closes the affected connection, clears its thread-local handle and re-raises the original failure with cleanup details. The new regression denies COMMIT and ROLLBACK with a SQLite authorizer, verifies the original handle rejects further queries, compares the audit checkpoint, and verifies a write on an independent connection. Existing tests cover failure at commit with successful rollback and failures writing the manifest, generation proof and receipt. A standalone rollback failure after an application exception was not independently added.

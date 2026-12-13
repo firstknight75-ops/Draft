@@ -1,0 +1,13 @@
+case,status,evidence
+A,PASS,logs/reviewer-probes-final.json two_corrections_same_calculation
+B,NOT_TESTED,reverse correction creation order
+C,PASS,logs/focused.log test_multiple_corrections_require_a_fresh_complete_manifest
+D,PASS,logs/focused.log test_multiple_corrections_require_a_fresh_complete_manifest
+E,NOT_TESTED,independent multiple corrections across repeated structural positions
+F,NOT_TESTED,multiple predecessor IDs through authorized consumer path
+G,NOT_TESTED,successive correction on the same lineage
+H,NOT_TESTED,multiple supersession edges
+I,NOT_TESTED,active and rejected or cancelled corrections
+J,PASS,logs/reviewer-probes-final.json original_attack_top_level
+K,PASS,logs/focused.log cross-correction request and stale issuance assertions
+L,PASS,logs/focused.log old request rejected and historical receipt replay unchanged

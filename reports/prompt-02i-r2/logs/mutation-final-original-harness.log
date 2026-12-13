@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/tmp/tmp.1CRQ44PWlM/mutation_check.py", line 27, in <module>
+    t = (rt / f).read_text(); assert t.count(old) == 1, name
+                                     ^^^^^^^^^^^^^^^^^
+AssertionError: M01_receipt_exact_compare

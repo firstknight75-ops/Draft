@@ -1,0 +1,9 @@
+finding,status,evidence
+F-01,PARTIAL,performance tested; additional forecast and lineage scenarios open
+F-02,PARTIAL,combined commit and rollback failure reproduced; standalone rollback failure scenario open
+F-03,PARTIAL,see MUTATION_SENSITIVITY_RESULTS.csv
+F-04,PARTIAL,original reserved-name probe passed; additional schema variants open
+F-05,PARTIAL,manifest and proof binding implemented; adversarial identity matrix open
+F-06,PASS,focused historical replay after newer request assertion
+F-07,PASS,131 runtime tests recorded in same evidence set
+N-02,NOT_TESTED,multiple predecessor IDs in one authorized correction
