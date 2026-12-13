@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       committed_evidence_outcome: ${{ steps.committed_evidence.outcome }}
+      committed_route_outcome: ${{ steps.committed_route.outcome }}
       route_catalog_tests_outcome: ${{ steps.route_catalog_tests.outcome }}
       route_catalog_check_outcome: ${{ steps.route_catalog_check.outcome }}
       runtime_tests_outcome: ${{ steps.runtime_tests.outcome }}
@@ -135,8 +136,8 @@ jobs:
         if: always()
         shell: bash
         env:
-          COMMITTED_EVIDENCE_OUTCOME: ${{ steps.committed_evidence.conclusion }}
-          COMMITTED_ROUTE_OUTCOME: ${{ steps.committed_route.conclusion }}
+          COMMITTED_EVIDENCE_OUTCOME: ${{ steps.committed_evidence.outcome }}
+          COMMITTED_ROUTE_OUTCOME: ${{ steps.committed_route.outcome }}
         run: |
           if [ "$COMMITTED_EVIDENCE_OUTCOME" != "success" ]; then
             echo "::error::Committed 02E evidence was stale or missing."
@@ -179,7 +180,7 @@ jobs:
           git push origin HEAD:${GITHUB_REF_NAME}
 
   refresh-stale-02e-evidence:
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/engineering/prompt-02h-recalculation-scope-integrity' && needs.evidence-validation.result == 'failure' && needs.evidence-validation.outputs.committed_evidence_outcome == 'failure' && needs.evidence-validation.outputs.route_catalog_tests_outcome == 'success' && needs.evidence-validation.outputs.route_catalog_check_outcome == 'success' && needs.evidence-validation.outputs.runtime_tests_outcome == 'success' && needs.evidence-validation.outputs.cli_outcome == 'success' && needs.evidence-validation.outputs.csv_tests_outcome == 'success' && needs.evidence-validation.outputs.evidence_snapshot_outcome == 'success' && needs.evidence-validation.outputs.evidence_csv_files_outcome == 'success' && needs.evidence-validation.outputs.package_manifest_outcome == 'success'
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/engineering/prompt-02h-recalculation-scope-integrity' && needs.evidence-validation.result == 'failure' && needs.evidence-validation.outputs.committed_evidence_outcome == 'failure' && needs.evidence-validation.outputs.committed_route_outcome == 'success' && needs.evidence-validation.outputs.route_catalog_tests_outcome == 'success' && needs.evidence-validation.outputs.route_catalog_check_outcome == 'success' && needs.evidence-validation.outputs.runtime_tests_outcome == 'success' && needs.evidence-validation.outputs.cli_outcome == 'success' && needs.evidence-validation.outputs.csv_tests_outcome == 'success' && needs.evidence-validation.outputs.evidence_snapshot_outcome == 'success' && needs.evidence-validation.outputs.evidence_csv_files_outcome == 'success' && needs.evidence-validation.outputs.package_manifest_outcome == 'success'
     needs: evidence-validation
     runs-on: ubuntu-latest
     permissions:
