@@ -37,17 +37,32 @@ class TypedEventHandlers:
                     "conflict_id": conflict["conflict_id"], "state": conflict["state"],
                     "revision": conflict["revision"]}
         if kind == "DataRequired":
+            details = payload.get("details", {})
+            if not isinstance(details, dict):
+                raise ValueError("data requirement details must be an object")
+            dependent_id = details.get("dependent_event_id")
+            if dependent_id:
+                dependent = conn.execute(
+                    "SELECT company,state FROM workflow_inbox WHERE event_id=?", (dependent_id,)).fetchone()
+                if (dependent is None or dependent["company"] != row["company"]
+                        or dependent["state"] not in ("QUEUED", "WAITING_FOR_EVIDENCE")):
+                    raise ValueError("dependent event must be pending in the same company")
             conn.execute(
                 "INSERT INTO data_requirements(requirement_id,company,entity_type,entity_id,evidence_kind,"
                 "details,requested_by,requested_at,state) VALUES(?,?,?,?,?,?,?,?, 'OPEN')",
                 (payload["requirement_id"], row["company"], payload["entity_type"],
                  payload["entity_id"], payload["evidence_kind"],
-                 stable(payload.get("details", {})), actor, now_iso()))
+                 stable(details), actor, now_iso()))
+            if dependent_id:
+                conn.execute("UPDATE workflow_inbox SET state='WAITING_FOR_EVIDENCE',reason=? "
+                             "WHERE event_id=?",
+                             ("DATA_REQUIRED:" + payload["requirement_id"], dependent_id))
             self.brain.event(conn, actor, "data_required", payload["requirement_id"],
                              {"entity_type": payload["entity_type"], "entity_id": payload["entity_id"],
-                              "evidence_kind": payload["evidence_kind"]})
+                              "evidence_kind": payload["evidence_kind"],
+                              "dependent_event_id": dependent_id})
             return {"event_id": row["event_id"], "requirement_id": payload["requirement_id"],
-                    "state": "OPEN"}
+                    "dependent_event_id": dependent_id, "state": "OPEN"}
         if kind == "DataArrived":
             requirement = conn.execute(
                 "SELECT * FROM data_requirements WHERE requirement_id=? AND company=?",
@@ -68,13 +83,14 @@ class TypedEventHandlers:
                          "WHERE requirement_id=? AND state='OPEN'",
                          (payload["evidence_id"], payload["requirement_id"]))
             waiting = conn.execute(
-                "SELECT event_id,request FROM workflow_inbox WHERE company=? "
+                "SELECT event_id,request,reason FROM workflow_inbox WHERE company=? "
                 "AND state='WAITING_FOR_EVIDENCE'",
                 (row["company"],)).fetchall()
             awakened = []
             for candidate in waiting:
                 waiting_body = json.loads(candidate["request"])
-                if waiting_body.get("payload", {}).get("requirement_id") == payload["requirement_id"]:
+                if (candidate["reason"] == "DATA_REQUIRED:" + payload["requirement_id"]
+                        or waiting_body.get("payload", {}).get("requirement_id") == payload["requirement_id"]):
                     conn.execute("UPDATE workflow_inbox SET state='QUEUED',reason=NULL WHERE event_id=?",
                                  (candidate["event_id"],))
                     awakened.append(candidate["event_id"])
