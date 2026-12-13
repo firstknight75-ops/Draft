@@ -525,21 +525,6 @@ class Reconciliation:
                 replacement = impact["replacement_id"]
                 if not replacement:
                     raise ValueError("existing replacement evidence and recorded request required")
-                request_events = [
-                    row for row in events(conn, "evidence_impact_review", correction_id)
-                    if (details := json.loads(row["details"])).get("object_id") == object_id
-                    and details.get("action") == "request_recalculation"
-                ]
-                if not request_events:
-                    raise ValueError("existing replacement evidence and recorded request required")
-                latest_request_sequence = max(row["sequence"] for row in request_events)
-                output_event = conn.execute(
-                    "SELECT MAX(sequence) AS sequence FROM journal "
-                    "WHERE action='calculation_run' AND reference=?",
-                    (replacement_output_id,),
-                ).fetchone()
-                if output_event["sequence"] is None or output_event["sequence"] <= latest_request_sequence:
-                    raise ValueError("replacement output must be generated after the latest recalculation request")
                 require_current(conn, replacement)
                 require_objects_current(conn, replacement_output_id)
                 if replacement_output_id == object_id or not any(
@@ -555,6 +540,21 @@ class Reconciliation:
                 scope_matches = prior_scope is not None and prior_scope == newer_scope
                 if not scope_matches:
                     raise ValueError("replacement output must match calculation scope")
+                request_events = [
+                    row for row in events(conn, "evidence_impact_review", correction_id)
+                    if (details := json.loads(row["details"])).get("object_id") == object_id
+                    and details.get("action") == "request_recalculation"
+                ]
+                if not request_events:
+                    raise ValueError("existing replacement evidence and recorded request required")
+                latest_request_sequence = max(row["sequence"] for row in request_events)
+                output_event = conn.execute(
+                    "SELECT MAX(sequence) AS sequence FROM journal "
+                    "WHERE action='calculation_run' AND reference=?",
+                    (replacement_output_id,),
+                ).fetchone()
+                if output_event["sequence"] is None or output_event["sequence"] <= latest_request_sequence:
+                    raise ValueError("replacement output must be generated after the latest recalculation request")
             result = {"object_id": object_id, "action": action, "actor": actor,
                       "authorization_reference": authorization_reference, "recorded_at": clock(),
                       "replacement_output_id": replacement_output_id}
