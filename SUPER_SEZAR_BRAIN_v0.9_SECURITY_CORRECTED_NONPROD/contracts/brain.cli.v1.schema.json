@@ -60,6 +60,8 @@
             "event_worker_claim",
             "event_worker_process",
             "event_worker_recover",
+            "context_revision",
+            "dependency_inspect",
             "event_status",
             "event_retry",
             "event_cancel",
