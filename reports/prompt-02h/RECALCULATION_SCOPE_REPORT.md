@@ -2,7 +2,7 @@
 
 ## Disposition
 
-**IMPLEMENTED — PENDING CI VERIFICATION AND REVIEW**
+**IMPLEMENTED — CI VERIFIED — INDEPENDENT REVIEW REQUIRED**
 
 ## Defect addressed
 
@@ -51,7 +51,20 @@ A failed scope comparison raises before the review/audit event and request recei
 
 ## Verification status
 
-CI run for this branch is pending. No test count is claimed until the workflow completes.
+GitHub Actions: [Run 37 — 02E Evidence Persistence Validation](https://github.com/firstknight75-ops/Draft/actions/runs/49128536198)
+
+- Recalculation-scope tests are included in the full runtime suite.
+- Full runtime regression: **118/118 passed**.
+- Route-catalog tests: **5/5 passed**.
+- Deterministic CLI verification scripts: **3/3 passed**.
+- CSV persistence regression: **5/5 passed**.
+- 02E committed evidence pre-check: **PASS**.
+- 02E evidence regeneration and `evidence.py --check`: **PASS**.
+- Both required 02E CSV artifacts: present and non-empty.
+- Package `SHA256SUMS`: **98/98 entries verified**.
+- Evidence-validation and catalog-publication jobs: **SUCCESS**.
+
+The generated route catalog and evidence artifacts were committed to the branch after successful validation. A subsequent CI run is being added to enforce both committed-artifact pre-checks before regeneration.
 
 ## Scope limits
 
