@@ -5,8 +5,10 @@ on:
     branches:
       - fix/02e-csv-evidence-persistence
       - engineering/prompt-02f-recommendation-idempotency
+      - engineering/prompt-02g-operational-route-catalog
     paths:
       - "reports/prompt-02e/**"
+      - "reports/prompt-02g/**"
       - ".github/workflows/**"
       - "reports/prompt-02d/**"
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"
@@ -33,6 +35,23 @@ jobs:
       - name: Generate 02E evidence artifacts
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python ../reports/prompt-02e/evidence.py
+      - name: Generate operational route catalog
+        run: python reports/prompt-02g/route_inventory.py
+      - name: Test operational route catalog
+        run: python -m unittest discover -s reports/prompt-02g/tests -p "test_*.py" -v
+      - name: Upload generated operational route catalog
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompt-02g-route-catalog
+          path: |
+            reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv
+            reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Verify committed operational route catalog
+        run: |
+          python reports/prompt-02g/route_inventory.py --check
       - name: Install pinned runtime test dependencies
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m pip install -r verification/audit-test-requirements.lock.txt
@@ -98,3 +117,31 @@ jobs:
             echo "::error::Committed 02E evidence was stale or missing; generated artifacts are available for reconciliation."
             exit 1
           fi
+
+  publish-route-catalog:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/engineering/prompt-02g-operational-route-catalog'
+    needs: evidence-validation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout route catalog branch
+        uses: actions/checkout@v4
+        with:
+          ref: engineering/prompt-02g-operational-route-catalog
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate and commit deterministic route catalog
+        run: |
+          python reports/prompt-02g/route_inventory.py
+          git add reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
+          if git diff --cached --quiet; then
+            echo "Route catalog is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Commit generated Prompt 02G route catalog [skip ci]"
+          git push origin HEAD:engineering/prompt-02g-operational-route-catalog
