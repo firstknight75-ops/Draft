@@ -1,0 +1,72 @@
+from pathlib import Path
+import tempfile
+import unittest
+
+from rc3.independent.event_contracts import EVENTS, validate_envelope
+from rc3.independent.orchestration import WorkflowInbox
+from rc3.independent.store import Brain
+
+
+class TypedEventContractTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.brain = Brain(Path(temporary.name), {
+            "operator": "operator", "reviewer": "reviewer", "auditor": "auditor"
+        }, initialize=True, company="A")
+        self.addCleanup(self.brain.db.close)
+        self.inbox = WorkflowInbox(self.brain)
+
+    def envelope(self, **changes):
+        event = {
+            "event_id": "forecast-event-1",
+            "event_type": "ForecastRequested",
+            "schema_version": 1,
+            "company_id": "A",
+            "actor_id": "operator",
+            "idempotency_key": "forecast-request-1",
+            "correlation_id": "forecast-correlation-1",
+            "causation_id": None,
+            "entity_type": "product",
+            "entity_id": "P-1",
+            "entity_revision": 3,
+            "priority": 2,
+            "occurred_at": "2026-12-13T10:00:00Z",
+            "received_at": "2026-12-13T10:00:01Z",
+            "payload": {"evidence_ids": ["e1", "e2"], "window": 2, "horizon": 7}
+        }
+        event.update(changes)
+        return event
+
+    def test_registry_contains_all_thirteen_named_types(self):
+        self.assertEqual(len(EVENTS), 13)
+        self.assertIn("EvidenceConflictDetected", EVENTS)
+
+    def test_envelope_rejects_unknown_type_and_schema_version(self):
+        with self.assertRaisesRegex(ValueError, "unsupported event type"):
+            validate_envelope(self.envelope(event_type="Unknown"), "A", "operator", "operator")
+        with self.assertRaisesRegex(ValueError, "unsupported event schema version"):
+            validate_envelope(self.envelope(schema_version=2), "A", "operator", "operator")
+
+    def test_payload_and_company_scope_are_enforced(self):
+        with self.assertRaisesRegex(ValueError, "payload"):
+            validate_envelope(self.envelope(payload={"window": 2}), "A", "operator", "operator")
+        with self.assertRaises(PermissionError):
+            validate_envelope(self.envelope(company_id="B"), "A", "operator", "operator")
+
+    def test_independent_idempotency_key_returns_original_receipt(self):
+        first = self.inbox.enqueue_typed("operator", self.envelope())
+        second = self.inbox.enqueue_typed("operator", self.envelope(event_id="forecast-event-2"))
+        self.assertEqual(first["event_id"], second["event_id"])
+        self.assertEqual(first["event_id"], "forecast-event-1")
+        with self.assertRaisesRegex(ValueError, "different event content"):
+            self.inbox.enqueue_typed("operator", self.envelope(
+                event_id="forecast-event-3",
+                payload={"evidence_ids": ["e1", "e2"], "window": 3, "horizon": 7}
+            ))
+
+    def test_typed_event_is_not_misrouted_to_decision_workflow(self):
+        self.inbox.enqueue_typed("operator", self.envelope())
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "BLOCKED")
+        self.assertEqual(result["reason"], "TYPED_HANDLER_NOT_YET_REGISTERED")
