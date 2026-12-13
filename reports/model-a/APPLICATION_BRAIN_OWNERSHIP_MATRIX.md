@@ -1,6 +1,6 @@
 # Application and Brain ownership matrix
 
-This matrix records the product boundary established by Model A. Customer ownership or control is subject to the applicable agreement. Technical hosting, backup custody and ownership are distinct.
+This matrix records the product boundary established by Model A. Customer ownership or control is subject to the applicable agreement. Technical hosting, backup custody and ownership are distinct. This explanatory document is neither a legally executed IP ownership agreement nor a substitute for contractual terms. The developer retains the original Brain IP. Subject to contract, the client controls its application-specific data, outputs and configuration. Common development source authorizes no shared runtime, customer data, learning or operational state.
 
 | Asset or responsibility | IP owner | Customer or external application | Repository evidence and boundary |
 |---|---|---|---|

@@ -15,4 +15,8 @@ The controlling source is `provenance/SUPER_SEZAR_MASTER_UNIFIED_BRAIN_SPECIFICA
 
 No clause reviewed requires a shared operational Brain across external applications. Ambiguities around a common service interface, organizational/company isolation or a common code base are resolved by different deployment identities and state boundaries. Existing multi-company logic, if present in historical candidates, is preserved. No current source is changed to remove it.
 
-File references for Python modules are under `runtime/rc3/independent/`. Historical Gate A discrepancies still bind candidate reconciliation. A passing local SQLite smoke check does not close UIA's second-adapter, signed release or independent deployment acceptance gates.
+File references for Python modules are under `runtime/rc3/independent/`. Historical Gate A discrepancies still bind candidate reconciliation. The historical local SQLite observation does not close UIA's second-adapter, signed release or independent deployment acceptance gates.
+
+## CLI/JSON and service readiness
+
+Source inspection at corrected v0.9 commit `ad444cd3378f4f349fbf699ef21a98f5937bed99` on 13 December 2026 identifies executable local JSON CLI handling in `runtime/rc3/independent/__main__.py:144–190` and the declaration in `contracts/brain.cli.v1.schema.json`. UIA §3.1 and §6 describe service boundaries and contracts. A UI-free Brain can expose a programmatic interface. Service-level behavior remains unverified. The [API readiness register](corrections/API_AND_RELEASE_READINESS_GAPS.md) describes remaining identity, schema, security, error, version, audit, replay and lifecycle requirements.

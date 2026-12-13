@@ -1,10 +1,10 @@
 # SUPER SEZAR BRAIN — phase plan with Model A
 
-**Current decision.** Continue Phase A as read-only reconciliation. It has already begun and remains `PARTIAL`. The corrected v0.9 is a verified reference source. Model A does not close the custody, dependency/license, manifest or clean-test discrepancies in `PHASE_A_OPEN_DISCREPANCIES.md` A-01–A-08 and does not approve switching to R2. Use UIA v1.0 §7 gates in their existing order.
+**Current decision.** This is a reference plan under Prompt 00 documentation review. Phase A and Prompt 01 require separate, explicit owner authorization. Historical discrepancy IDs A-01 through A-08 are cataloged in the [missing evidence register](corrections/MISSING_EVIDENCE_REGISTER.csv).
 
 | Gate | Model A addition to existing criteria | Evidence to close | Current authorization |
 |---|---|---|---|
-| A Source inventory | Record baseline digest, pinned tree, preservation ledger and application-instance implications of every material candidate | Existing Phase A reports, exact artifact licenses, manifest disposition and closure evidence; present Model A register and source check | Read-only continuation |
+| A Source inventory | Record baseline digest, pinned tree, preservation ledger and application-instance implications of every material candidate | Existing Phase A reports, exact artifact licenses, manifest disposition and closure evidence; present Model A register and source check | Await explicit owner approval |
 | B Reconciliation | Per domain and component, decide preserve, configure, or propose a change. Reject shared runtime/state as a product deployment option. | D01–D14 crosswalk, R2 comparison and source authority record, documented component boundary alternatives | Await explicit start |
 | C Contracts and scope | Define deployment identity, directory/database ownership, API and CLI authority, onboarding, secrets, backup/restore, local offline failure and hybrid-renewal policies. Limit workflow UI to the external app. | Approved contracts, per-instance and per-company matrix, disclosed license-expiry behavior and no remote destructive mechanism | Future gate |
 | D Component acceptance | Verify selected components and adapter behavior in disposable environments without substituting module presence for acceptance. | Existing regressions and explicit MA-01–MA-09 tests. Demonstrate two same-company apps with independent state. Qualify chosen inputs, hardware/platform and recovery tooling. | Future gate |
@@ -14,4 +14,4 @@
 
 ## Evidence needed to prevent scope drift
 
-MA-T01 in MODEL_A_ARCHITECTURE_CONFIRMATION.md establishes only local separate databases, audit identities and backup location. MA-01–MA-09 in DEPLOYMENT_AND_PROTECTION_GAP_REPORT.md define what needs to be demonstrated for the deployment architecture. The current CLI manifest and migrations are preserved. New source, build, release, deletion or branch changes require separate authorization. Phase B has not started.
+MA-T01 is a historical local observation with raw output unavailable in the reviewed repository. The [deployment evidence matrix](corrections/DEPLOYMENT_ISOLATION_EVIDENCE_MATRIX.csv) defines the verification still needed. This plan authorizes documentation review only.
