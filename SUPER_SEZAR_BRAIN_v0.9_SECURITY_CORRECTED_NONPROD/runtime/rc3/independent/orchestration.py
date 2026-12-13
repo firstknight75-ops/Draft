@@ -5,6 +5,7 @@ import sqlite3
 from rc3.util import now_iso
 from .data import fingerprint, stable
 from .workflow import DecisionWorkflow, TRANSITIONS
+from .event_contracts import validate_envelope
 
 ACTIONS = {action: role for action, (_, _, role) in TRANSITIONS.items()}
 ACTIONS.update({"draft": "operator", "supersede": "reviewer"})
@@ -56,6 +57,52 @@ class WorkflowInbox:
             self.brain.event(conn, actor, "inbox_enqueue", event_id, {"predecessor_id": predecessor_id})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
 
+    def enqueue_typed(self, actor, envelope):
+        """Validate and durably enqueue a versioned event without executing it."""
+        if self.brain.company is None:
+            raise PermissionError("the inbox requires company-bound deployment")
+        role = self.brain.principals.get(actor)
+        digest = validate_envelope(envelope, self.brain.company, actor, role)
+        event_id = envelope["event_id"]
+        idem = envelope["idempotency_key"]
+        predecessor_id = envelope.get("causation_id")
+        correlation_id = envelope.get("correlation_id")
+        if predecessor_id is not None and (not isinstance(predecessor_id, str) or not predecessor_id.strip()):
+            raise ValueError("invalid causal predecessor")
+        priority = envelope.get("priority", 2)
+        with self.brain.db.transaction() as conn:
+            prior = conn.execute(
+                "SELECT * FROM workflow_inbox WHERE idempotency_key=?", (idem,)
+            ).fetchone()
+            if prior is not None:
+                if prior["company"] != self.brain.company or prior["digest"] != digest:
+                    raise ValueError("idempotency key already used for different event content")
+                return self._result(prior)
+            duplicate = conn.execute(
+                "SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)
+            ).fetchone()
+            if duplicate is not None:
+                raise ValueError("event identifier already in use")
+            if predecessor_id:
+                parent = conn.execute(
+                    "SELECT company FROM workflow_inbox WHERE event_id=?", (predecessor_id,)
+                ).fetchone()
+                if parent is None or parent["company"] != self.brain.company:
+                    raise ValueError("enqueue the causal predecessor first")
+            conn.execute(
+                "INSERT INTO workflow_inbox(event_id,actor,company,predecessor_id,priority,request,digest,state,"
+                "event_type,schema_version,idempotency_key,correlation_id,causation_id,created_at) "
+                "VALUES(?,?,?,?,?,?,?,'QUEUED',?,?,?,?,?,?)",
+                (event_id, actor, self.brain.company, predecessor_id, priority, stable(envelope),
+                 digest, envelope["event_type"], envelope["schema_version"], idem,
+                 correlation_id, predecessor_id, envelope.get("received_at") or now_iso()))
+            self.brain.event(conn, actor, "typed_event_enqueue", event_id,
+                             {"event_type": envelope["event_type"], "correlation_id": correlation_id,
+                              "causation_id": predecessor_id, "idempotency_key": idem})
+            return self._result(conn.execute(
+                "SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)
+            ).fetchone())
+
     def step(self, actor):
         self.brain.require(actor, "auditor")
         if self.brain.company is None:
@@ -73,7 +120,9 @@ class WorkflowInbox:
             if fingerprint([row["company"], row["actor"], row["predecessor_id"], body]) != row["digest"]:
                 raise ValueError("event integrity check failed")
             receipt, reason = None, None
-            if row["predecessor_id"] and row["prior_state"] != "COMPLETED":
+            if row["event_type"] != "DecisionWorkflowAction":
+                state, reason = "BLOCKED", "TYPED_HANDLER_NOT_YET_REGISTERED"
+            elif row["predecessor_id"] and row["prior_state"] != "COMPLETED":
                 state, reason = "BLOCKED", "PREDECESSOR_FAILED"
             else:
                 conn.execute("SAVEPOINT inbox_work")
