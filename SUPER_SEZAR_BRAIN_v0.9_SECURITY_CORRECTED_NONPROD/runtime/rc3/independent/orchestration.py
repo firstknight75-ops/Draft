@@ -238,7 +238,7 @@ class WorkflowInbox:
                 "UPDATE workflow_inbox SET state='RUNNING',worker_id=?,attempt_id=?,lease_token=?,"
                 "lease_expires_at=?,attempts=attempts+1,started_at=?,reason=NULL "
                 "WHERE event_id=? AND company=? AND state='QUEUED'",
-                (worker_id, attempt_id, lease_token, expires, now_text, row["event_id"]))
+                (worker_id, attempt_id, lease_token, expires, now_text, row["event_id"], self.brain.company))
             if updated.rowcount != 1:
                 return {"state": "IDLE"}
             self.brain.event(conn, actor, "inbox_worker_claim", row["event_id"],
