@@ -37,10 +37,17 @@ class TypedEventHandlers:
                     "conflict_id": conflict["conflict_id"], "state": conflict["state"],
                     "revision": conflict["revision"]}
         if kind == "DataRequired":
+            for field in ("requirement_id", "entity_type", "entity_id", "evidence_kind"):
+                value = payload[field]
+                if not isinstance(value, str) or not value.strip() or len(value) > 128:
+                    raise ValueError("invalid data requirement identifier")
             details = payload.get("details", {})
             if not isinstance(details, dict):
                 raise ValueError("data requirement details must be an object")
             dependent_id = details.get("dependent_event_id")
+            if dependent_id is not None and (
+                    not isinstance(dependent_id, str) or not dependent_id.strip() or len(dependent_id) > 128):
+                raise ValueError("invalid dependent event identifier")
             if dependent_id:
                 if dependent_id == row["event_id"]:
                     raise ValueError("data requirement event cannot wait on itself")
