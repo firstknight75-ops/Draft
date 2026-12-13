@@ -221,6 +221,34 @@ def require_text(*values):
         raise ValueError("nonempty bounded text required")
 
 
+def _without_evidence_references(value):
+    if isinstance(value, dict):
+        return {key: _without_evidence_references(item) for key, item in value.items()
+                if key not in {"evidence_id", "evidence_ids"}}
+    if isinstance(value, list):
+        return [_without_evidence_references(item) for item in value]
+    return value
+
+
+def calculation_scope(body, kind):
+    """Return immutable calculation inputs while excluding replaceable evidence identities."""
+    if kind == "snapshot":
+        inputs = body.get("inputs")
+        if not isinstance(inputs, dict):
+            return None
+        return {"company": body.get("company"), "kind": body.get("kind"),
+                "inputs": _without_evidence_references(inputs)}
+    if kind == "forecast":
+        forecast = body.get("forecast")
+        if not isinstance(forecast, list) or any(not isinstance(row, dict) or not isinstance(row.get("day"), str)
+                                                 for row in forecast):
+            return None
+        return {key: body.get(key) for key in (
+            "subject", "series_kind", "training_end", "window", "model", "model_publication"
+        )} | {"forecast_days": [row["day"] for row in forecast]}
+    return None
+
+
 class Reconciliation:
     def __init__(self, brain):
         self.brain = brain
@@ -508,13 +536,9 @@ class Reconciliation:
                 table = {"snapshot": "intelligence_snapshots", "forecast": "forecast_versions"}[obj["kind"]]
                 prior, newer = [json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (key,)).fetchone()[0])
                                 for key in (object_id, replacement_output_id)]
-                fields = ("company", "kind") if obj["kind"] == "snapshot" else (
-                    "subject", "series_kind", "training_end", "window", "model")
-                scope_matches = all(prior.get(k) == newer.get(k) for k in fields)
-                if obj["kind"] == "forecast":
-                    prior_days = [day["day"] for day in prior["forecast"]]
-                    newer_days = [day["day"] for day in newer["forecast"]]
-                    scope_matches = scope_matches and prior_days == newer_days
+                prior_scope = calculation_scope(prior, obj["kind"])
+                newer_scope = calculation_scope(newer, obj["kind"])
+                scope_matches = prior_scope is not None and prior_scope == newer_scope
                 if not scope_matches:
                     raise ValueError("replacement output must match calculation scope")
             result = {"object_id": object_id, "action": action, "actor": actor,

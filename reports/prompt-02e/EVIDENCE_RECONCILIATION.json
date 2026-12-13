@@ -21,8 +21,8 @@
     "direct_success": 23
   },
   "inventory": {
-    "INTERNAL_CANDIDATE": 73,
-    "PUBLIC_NAMED_CANDIDATE": 165,
+    "INTERNAL_CANDIDATE": 74,
+    "PUBLIC_NAMED_CANDIDATE": 166,
     "CLI_DECLARED": 55,
     "DYNAMIC_ACTION": 28
   }
