@@ -1,0 +1,6 @@
+case,result,evidence
+public correction of two distinct predecessors in one strategy collection,PASS,logs/focused.log synthetic earlier-admission setup; public transition and receipt
+public repeated replacement identifier rejected,PASS,logs/focused.log same strategy test
+public mix of replacement and retired predecessor rejected,PASS,logs/focused.log same strategy test
+same-collection multi-predecessor performance and forecast,NOT TESTED,normal calculation paths prohibit repeated observations for the same entity; compatibility scenarios not demonstrated
+missing and foreign predecessor public input matrix,NOT TESTED,no complete public correction fixture executed

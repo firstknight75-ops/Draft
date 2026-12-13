@@ -1,0 +1,58 @@
+{
+  "fixture": "synthetic",
+  "forecast": {
+    "version": "0e87a4e9c13db7ac368609dfed4f0652d66c98b906c9322790c9edda25ed7c06",
+    "model": "moving-average-daily/v1",
+    "status": "FORECAST",
+    "subject": [
+      "C",
+      "A"
+    ],
+    "training_end": "2026-12-03",
+    "window": 2,
+    "history": [
+      "41f6446aba8ce9fe0f58ee392178b0754d2df1eda65c47a25c28d4e1159b01b5",
+      "8744a82b51c6f11e36794d66ccfd7c87ae69b3512e5dbebd5b6b5d812851aebb",
+      "bfc62c8dbbc3ec7a51e53b5133592a242e0833cb7769cd2f2a829001434758d0"
+    ],
+    "limitations": [
+      "constant projected level",
+      "no causal or seasonal adjustment",
+      "backtest is one step ahead",
+      "zero actuals excluded from MAPE"
+    ],
+    "backtest": {
+      "count": 1,
+      "mae": "3",
+      "rmse": "3",
+      "mape_percent": "50.0",
+      "mape_count": 1
+    },
+    "forecast": [
+      {
+        "day": "2026-12-04",
+        "units": "5"
+      },
+      {
+        "day": "2026-12-05",
+        "units": "5"
+      }
+    ]
+  },
+  "actual_comparison": {
+    "version": "0e87a4e9c13db7ac368609dfed4f0652d66c98b906c9322790c9edda25ed7c06",
+    "actual_evidence_ids": [
+      "b59d7f46f7f0f3717abbe0ec3c1aed11f915f798b39822b47cabdde277d6495c",
+      "e45677834434c27d02d5d39dc1c943771241e5d61eff049665c99f59c37db680"
+    ],
+    "unmatched_forecast_days": 0,
+    "metrics": {
+      "count": 2,
+      "mae": "4",
+      "rmse": "4.123105625617660549821409855974077025147199225373620434398633573",
+      "mape_percent": "37.500",
+      "mape_count": 1
+    }
+  },
+  "same_version_on_reordered_evidence": true
+}

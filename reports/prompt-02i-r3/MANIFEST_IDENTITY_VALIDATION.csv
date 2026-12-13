@@ -1,0 +1,5 @@
+case,result,evidence
+extra evidence blocked without attestation or receipt,PASS,logs/focused.log test_additional_evidence_rejected_without_attestation_or_receipt
+nested order or multiplicity mismatches,PASS,logs/focused.log test_nested_location_order_and_multiplicity
+stale manifest and immutable receipt replay,PASS,logs/focused.log test_multiple_corrections_require_a_fresh_complete_manifest
+cross-request company and content identity crafted mismatch matrix,NOT TESTED,original mutation selector reconciliation does not provide behavioral closure

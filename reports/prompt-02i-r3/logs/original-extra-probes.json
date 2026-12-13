@@ -1,0 +1,23 @@
+{
+ "forecast_two_corrections_first_exact": {
+  "accepted": false,
+  "stage": "calculation",
+  "error": "ValueError: evidence is not eligible: SUPERSEDED"
+ },
+ "forecast_two_corrections_first_both_corrected": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "forecast_two_corrections_second_exact": {
+  "accepted": false,
+  "stage": "calculation",
+  "error": "ValueError: evidence is not eligible: SUPERSEDED"
+ },
+ "forecast_two_corrections_second_both_corrected": {
+  "accepted": true,
+  "new_proofs": 1
+ },
+ "journal_update": "append-only journal",
+ "journal_delete": "append-only journal",
+ "user_version": 10
+}

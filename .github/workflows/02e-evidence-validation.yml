@@ -10,6 +10,7 @@ on:
       - engineering/prompt-02i-recalculation-ordering-closure
       - engineering/prompt-02i-r-exact-input-integrity
       - engineering/prompt-02i-r2-correction-lineage
+      - engineering/prompt-02i-r3-design-and-test-closure
     paths:
       - "reports/prompt-02e/**"
       - "reports/prompt-02g/**"
@@ -17,6 +18,7 @@ on:
       - "reports/prompt-02i/**"
       - "reports/prompt-02i-r/**"
       - "reports/prompt-02i-r2/**"
+      - "reports/prompt-02i-r3/**"
       - ".github/workflows/**"
       - "reports/prompt-02d/**"
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"

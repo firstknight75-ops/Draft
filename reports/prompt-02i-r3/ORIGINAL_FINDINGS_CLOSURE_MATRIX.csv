@@ -1,0 +1,11 @@
+finding,status,evidence,limitation
+F-01,PARTIAL,logs/focused.log,Three-step chain and strategy coalescence verified; latest active view and all calculation variants remain open
+F-02,PARTIAL,logs/focused.log,SQLite rollback plus close-wrapper failure tested; native fallback close failure not injected
+F-03,PARTIAL,M01_M13_MUTATION_VALIDATION.csv,Original definitions recovered; selector failures and survivors remain
+F-04,PARTIAL,logs/original-review-probes.json,Original scoped business key probes; full objective and schedule matrix open
+F-05,PARTIAL,logs/original-extra-probes.json,UPDATE and DELETE blocked; identity mismatch matrix remains incomplete
+F-06,PASS,logs/focused.log,Old receipt replay after newer request returns original result and no journal write
+F-07,PASS,logs/exact-inputs-recount.log,Earlier log has eight result lines and footer seven; cause not established
+N-01,NOT TESTED,REGRESSION_AND_COMPATIBILITY_REPORT.md,Authentic historical fixture unavailable
+N-02,PARTIAL,MULTI_PREDECESSOR_PUBLIC_INTERFACE_TESTS.csv,Public strategy flow verified from synthetic admitted rows only
+N-03,PARTIAL,CI_AND_ENVIRONMENT_VERIFICATION.md,CI run and raw logs reported separately when available

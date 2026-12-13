@@ -1,0 +1,10 @@
+test_all_three_action_registries_resolve_to_existing_handlers (test_route_inventory.OperationalRouteInventoryTests.test_all_three_action_registries_resolve_to_existing_handlers) ... ok
+test_catalog_artifacts_are_deterministic (test_route_inventory.OperationalRouteInventoryTests.test_catalog_artifacts_are_deterministic) ... ok
+test_every_cli_schema_operation_has_one_resolved_dispatch_route (test_route_inventory.OperationalRouteInventoryTests.test_every_cli_schema_operation_has_one_resolved_dispatch_route) ... ok
+test_transaction_claims_are_limited_to_proven_wrappers (test_route_inventory.OperationalRouteInventoryTests.test_transaction_claims_are_limited_to_proven_wrappers) ... ok
+test_unmapped_new_cli_operation_is_reported_not_silently_accepted (test_route_inventory.OperationalRouteInventoryTests.test_unmapped_new_cli_operation_is_reported_not_silently_accepted) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.204s
+
+OK

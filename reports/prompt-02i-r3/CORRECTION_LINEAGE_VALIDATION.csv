@@ -1,0 +1,6 @@
+case,result,evidence
+three sequential corrections preserve original and intermediate calculation identities,PASS,logs/focused.log test_three_successive_corrections_trace_original_and_accepted_versions
+two independent corrected performance inputs and stale request rejection,PASS,logs/focused.log test_multiple_corrections_require_a_fresh_complete_manifest
+two corrected forecast inputs and both trigger corrections,PASS,logs/focused.log test_two_forecast_corrections_preserve_all_calendar_inputs
+ascending order forecast corrections,PASS,logs/original-extra-probes.json
+explicit latest active version projection,NOT TESTED,R3 exposes affected calculation IDs and registered links

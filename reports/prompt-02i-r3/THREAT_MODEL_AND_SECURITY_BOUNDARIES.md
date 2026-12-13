@@ -1,0 +1,7 @@
+# Security boundaries
+
+Application callers use actor and company scoping, governed correction journal records, exact manifests and content-addressed object identity. The original SQL UPDATE and DELETE probes on an existing journal were blocked by append-only triggers (logs/original-extra-probes.json). This test exercises the shipped schema with triggers installed.
+
+M03 binds a proof to the stored manifest hash. M04 validates the manifest's own hash. M05 checks correction and calculation binding before expected input reconstruction. M07 binds proof to the latest request sequence, alongside proof ordering and receipt guards. Forged application-generated records or modification of trusted journal/schema require privileged storage or an internal persistence fault. Arbitrary OS/database administrators can alter the database or remove triggers. Retain each guard as defense in depth. Mutation results do not establish redundancy or exploitability through supported application interfaces.
+
+M10 exercises the ordering of performance evidence, which is a sorted set of distinct identities. M11 concerns duplicate source references, distinct from converging authorized corrections. M12 concerns stored original body integrity, verified before relying on it. M13 concerns superseded request attestations. See the original-selector matrix for exact executed and unexecuted outcomes. The corresponding reconstructed R2-IR probes were unavailable, so their results were not carried forward.

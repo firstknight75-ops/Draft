@@ -4,10 +4,13 @@ import sqlite3
 import tempfile
 from threading import Event
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
+from rc3.independent.data import fingerprint, stable
+from rc3.independent.forecast import Forecasts
 from rc3.independent.reconciliation import Reconciliation
 from rc3.independent.store import Brain
 
@@ -50,6 +53,113 @@ class RecalculationOrderingTests(unittest.TestCase):
         object_id = original_snapshot["version"]
 
         return correction_id, replacement_id, object_id
+
+    def test_three_successive_corrections_trace_original_and_accepted_versions(self):
+        calculate = Intelligence(self.brain).performance
+        original = self.ingest()["id"]
+        originals = [calculate("aud", "ACME", [original], ["site"])["version"]]
+        evidence = original
+        for step in range(1, 4):
+            conflict = self.ingest(revenue=str(100 + step), source=f"source-{step}")["conflict_id"]
+            self.service.transition("rev", conflict, f"review-{step}", "review", "Reviewed", "AUTH", 0)
+            selection = self.service.read("aud", conflict)["submissions"][0]["submission_id"]
+            correction = self.service.transition("aud", conflict, f"fix-{step}", "supersede", "Corrected",
+                                                 "AUTH", 1, effective_at=self.day + "T00:00:00Z",
+                                                 selection=selection)
+            key = correction["correction_id"]
+            report = self.service.impacts("aud", key)
+            objects = {obj["object_id"]: obj for obj in report["objects"]}
+            self.assertTrue(all(identifier in objects for identifier in originals))
+            root = objects[originals[0]]["lineage_references"][0]
+            self.assertEqual(root["evidence_id"], original)
+            self.assertEqual(len(root["edges"]), step)
+            self.assertEqual(root["edges"][-1]["predecessor"], evidence)
+            self.assertEqual(len(report["calculation_transitions"]), step - 1)
+            self.service.review_impact("rev", key, f"request-{step}", originals[-1],
+                                       "request_recalculation", "AUTH")
+            evidence = correction["replacement_id"]
+            output = calculate("aud", "ACME", [evidence], ["site"])["version"]
+            self.service.review_impact("rev", key, f"receipt-{step}", originals[-1],
+                                       "record_recalculation", "AUTH", output)
+            originals.append(output)
+
+    def test_public_multi_predecessor_strategy_correction_coalesces_exactly(self):
+        first = self.ingest()
+        # A synthetic earlier admission of the same business observation. The current
+        # ingest API deliberately deduplicates this, so seed only the legacy precondition.
+        second = {key: value for key, value in first.items() if key != "id"}
+        second["source"] = "earlier-admission"
+        second_id = fingerprint({"kind": "performance", "record": second})
+        with self.brain.db.transaction() as conn:
+            conn.execute("INSERT INTO evidence VALUES (?,?,?)",
+                         (second_id, "performance", stable({**second, "id": second_id})))
+            self.brain.event(conn, "op", "ingest", second_id, {"kind": "performance"})
+        engine = Intelligence(self.brain)
+        objective = {"m": {"unit": "IQD", "horizon": "day", "direction": "maximize",
+                           "reference": "0", "scale": "1", "weight": "1", "priority": 0,
+                           "minimum": None, "maximum": None}}
+
+        def calculate(ids):
+            return engine.evaluate("aud", "ACME", objective, {
+                "evidence_id": {"effects": {"m": "1"}, "evidence_ids": ids, "assumptions": ["x"]},
+                "b": {"effects": {"m": "2"}, "evidence_ids": ids, "assumptions": ["y"]},
+            })["version"]
+
+        original = calculate([first["id"], second_id])
+        conflict = self.ingest(revenue="120", source="replacement")["conflict_id"]
+        self.service.transition("rev", conflict, "review", "review", "Reviewed", "AUTH", 0)
+        view = self.service.read("aud", conflict)
+        self.assertCountEqual(view["existing_evidence"], [first["id"], second_id])
+        correction = self.service.transition("aud", conflict, "fix", "supersede", "Corrected", "AUTH", 1,
+                                             effective_at=self.day + "T00:00:00Z",
+                                             selection=view["submissions"][0]["submission_id"])
+        key, replacement = correction["correction_id"], correction["replacement_id"]
+        self.service.review_impact("rev", key, "request", original, "request_recalculation", "AUTH")
+        before = checkpoint(self.brain, "aud")
+        with self.assertRaises(ValueError):
+            calculate([replacement, replacement])
+        with self.assertRaises(ValueError):
+            calculate([replacement, second_id])
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+        output = calculate([replacement])
+        receipt = self.service.review_impact("rev", key, "receipt", original, "record_recalculation",
+                                             "AUTH", output)
+        self.assertEqual(receipt["replacement_output_id"], output)
+
+    def test_two_forecast_corrections_preserve_all_calendar_inputs(self):
+        forecast = Forecasts(self.brain)
+
+        def ingest(day, units, source):
+            row = {"company": "ACME", "product": "F", "day": day, "units": units}
+            return self.brain.ingest("op", "demand_actual", source, [row], {k: k for k in row},
+                                     "2026-12-13")["records"][0]
+
+        days = [f"2026-12-{index:02d}" for index in range(1, 6)]
+        history = [ingest(day, "10", "original")["id"] for day in days]
+        current = list(history)
+        original = forecast.create("op", history, 2, 3)["version"]
+        corrections = []
+        for index in (3, 1):
+            conflict = ingest(days[index], "20", "challenger")["conflict_id"]
+            self.service.transition("rev", conflict, f"review-{index}", "review", "Reviewed", "AUTH", 0)
+            selection = self.service.read("aud", conflict)["submissions"][0]["submission_id"]
+            correction = self.service.transition("aud", conflict, f"fix-{index}", "supersede",
+                                                 "Corrected", "AUTH", 1, days[index] + "T00:00:00Z", selection)
+            current[index] = correction["replacement_id"]
+            corrections.append(correction["correction_id"])
+        for step, correction in enumerate(corrections):
+            self.service.review_impact("rev", correction, f"request-{step}", original,
+                                       "request_recalculation", "AUTH")
+            mixed = current.copy()
+            mixed[1] = history[1]
+            before = checkpoint(self.brain, "aud")
+            with self.assertRaisesRegex(ValueError, "SUPERSEDED"):
+                forecast.create("op", mixed, 2, 3)
+            self.assertEqual(checkpoint(self.brain, "aud"), before)
+            output = forecast.create("op", current, 2, 3)
+            self.assertEqual(output["history"], current)
+            self.service.review_impact("rev", correction, f"receipt-{step}", original,
+                                       "record_recalculation", "AUTH", output["version"])
 
     def test_multiple_corrections_require_a_fresh_complete_manifest(self):
         originals = [self.ingest(product=product)["id"] for product in ("P", "Q")]
@@ -103,6 +213,26 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertEqual(checkpoint(self.brain, "aud"), before)
         with self.assertRaisesRegex(ValueError, "after the latest"):
             record(first["correction_id"], "third-receipt", fresh)
+
+    def test_close_wrapper_failure_falls_back_to_closing_sqlite_handle(self):
+        damaged = self.brain.db.connection
+        before = checkpoint(self.brain, "aud")
+        damaged.set_authorizer(lambda action, operation, *_:
+                               sqlite3.SQLITE_DENY if action == sqlite3.SQLITE_TRANSACTION
+                               and operation == "ROLLBACK" else sqlite3.SQLITE_OK)
+        with patch.object(self.brain.db, "close", side_effect=OSError("close wrapper failure")):
+            with self.assertRaisesRegex(ValueError, "abort write") as caught:
+                with self.brain.db.transaction() as conn:
+                    self.brain.event(conn, "aud", "rollback_probe", "test", {})
+                    raise ValueError("abort write")
+        self.assertIn("Connection close failed", " ".join(caught.exception.__notes__))
+        with self.assertRaises(sqlite3.ProgrammingError):
+            damaged.execute("SELECT 1")
+        other = Brain(self.brain.db.path.parent, self.principals, company="ACME")
+        self.addCleanup(other.db.close)
+        self.assertEqual(checkpoint(other, "aud"), before)
+        with other.db.transaction() as conn:
+            self.assertTrue(conn.in_transaction)
 
     def test_failed_commit_and_rollback_discard_connection_and_release_lock(self):
         damaged = self.brain.db.connection

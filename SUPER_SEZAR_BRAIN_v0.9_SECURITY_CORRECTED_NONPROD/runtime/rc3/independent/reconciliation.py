@@ -307,6 +307,42 @@ def _effective_lineage(conn, locations, company):
     return [resolve(identifier) for _, identifier in locations]
 
 
+def _affected_calculations(conn, predecessors, company):
+    """Find historical calculation versions through typed evidence references."""
+    ancestors = set(predecessors)
+    for row in reversed(list(events(conn, "evidence_correction"))):
+        edge = json.loads(row["details"])
+        if edge["replacement_id"] in ancestors:
+            ancestors.update(edge["predecessor_ids"])
+    locations = [((), identifier) for identifier in sorted(ancestors)]
+    resolutions = _effective_lineage(conn, locations, company)
+    relevant = {identifier: chain for (_, identifier), (_, chain) in zip(locations, resolutions)
+                if any(edge["predecessor"] in predecessors for edge in chain)}
+    calculations = {}
+    for obj in dependencies(conn, relevant):
+        table = {"snapshot": "intelligence_snapshots", "forecast": "forecast_versions"}.get(obj["kind"])
+        if table is None:
+            continue
+        identifier = obj["object_id"]
+        body = json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (identifier,)).fetchone()[0])
+        if fingerprint(body) != identifier:
+            raise ValueError("affected calculation content does not match its identity")
+        inputs = _calculation_inputs(body, obj["kind"])
+        if inputs is None:
+            continue
+        if obj["kind"] == "forecast":
+            references = [(("history", index), eid) for index, eid in enumerate(inputs["history"])]
+        else:
+            if inputs["company"] != company:
+                continue
+            references = _evidence_locations(inputs["inputs"], inputs["kind"])
+        bound = [{"path": list(path), "evidence_id": eid, "edges": relevant[eid]}
+                 for path, eid in references if eid in relevant]
+        if bound:
+            calculations[identifier] = {**obj, "lineage_references": bound}
+    return calculations
+
+
 def _input_manifest(conn, body, kind, correction_id, object_id, impact):
     inputs = _calculation_inputs(body, kind)
     if inputs is None:
@@ -343,6 +379,7 @@ def _input_manifest(conn, body, kind, correction_id, object_id, impact):
 def _expected_inputs(manifest):
     result = json.loads(stable(manifest["inputs"]))
     seen = set()
+    replacements = {}
     for item in manifest["substitutions"]:
         path = tuple(item["path"])
         if not path or path in seen:
@@ -354,6 +391,21 @@ def _expected_inputs(manifest):
         if parent[path[-1]] != item["original"] or item["replacement"] != item["lineage"][-1]["replacement"]:
             raise ValueError("invalid recalculation substitution")
         parent[path[-1]] = item["replacement"]
+        replacements.setdefault(path[:-1], []).append((parent, path[-1], item))
+    for members in replacements.values():
+        aliases = {}
+        removals = []
+        for parent, index, item in members:
+            terminal = item["replacement"]
+            edge = item["lineage"][-1]["correction_id"]
+            if terminal in aliases:
+                if edge != aliases[terminal]:
+                    raise ValueError("ambiguous merged evidence reference")
+                removals.append(index)
+            else:
+                aliases[terminal] = edge
+        for index in sorted(removals, reverse=True):
+            del parent[index]
     if manifest["kind"] == "snapshot":
         inputs = result["inputs"]
         if result["kind"] == "performance/v1":
@@ -613,6 +665,8 @@ class Reconciliation:
     def _correct(self, conn, actor, item, action, result):
         from .authority import require_authority
         old = item["existing_evidence"]
+        if len(set(old)) != len(old):
+            raise ValueError("duplicate predecessor evidence reference")
         retired = {key for row in item["submissions"] for key in row.get("retired", ())}
         effective = utc(result["effective_at"])
         for entry in bodies(conn, "evidence_correction"):
@@ -651,8 +705,11 @@ class Reconciliation:
                   "authorization_reference": result["authorization_reference"],
                   "correction_reason": result["rationale"], "disposition": result["state"]}
         self.brain.event(conn, actor, "evidence_correction", correction, detail)
+        affected = {obj["object_id"]: obj for obj in dependencies(conn, old)}
+        if new and old:
+            affected.update(_affected_calculations(conn, set(old), item["company"]))
         objects = []
-        for obj in dependencies(conn, old):
+        for _, obj in sorted(affected.items()):
             kind = obj["kind"]
             recalc = kind in {"snapshot", "forecast"}
             classification = ("RECALCULATION_REQUIRED" if recalc else "HUMAN_RECONSIDERATION"
@@ -675,7 +732,18 @@ class Reconciliation:
             "replacement_evidence_id", "output_kind", "scope", "request_sequence", "generation_sequence",
             "input_manifest", "input_manifest_sha256"
         }} for item in bodies(conn, "evidence_impact_review", correction_id)]
-        return {**report, "review_history": history}
+        calculation_ids = {obj["object_id"] for obj in report["objects"] if obj.get("lineage_references")}
+        transitions = []
+        for row in events(conn, "evidence_impact_review") if calculation_ids else ():
+            item = json.loads(row["details"])
+            if (item["action"] == "record_recalculation" and item["object_id"] in calculation_ids
+                    and item["replacement_output_id"] in calculation_ids):
+                transitions.append({
+                    "original_id": item["object_id"], "replacement_id": item["replacement_output_id"],
+                    "correction_id": row["reference"], "request_sequence": item.get("request_sequence"),
+                    "receipt_sequence": row["sequence"],
+                })
+        return {**report, "review_history": history, "calculation_transitions": transitions}
 
     def impacts(self, actor, correction_id):
         self._scope(actor, "operator", "reviewer", "auditor")

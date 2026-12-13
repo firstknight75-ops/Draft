@@ -54,6 +54,10 @@ class Rc3Database:
                         except BaseException as close_error:
                             self._local.connection = None
                             error.add_note(f"Connection close failed: {close_error}")
+                            try:
+                                connection.close()
+                            except BaseException as fallback_error:
+                                error.add_note(f"Direct connection close failed: {fallback_error}")
                 raise
 
     def one(self, sql: str, params: tuple = ()) -> sqlite3.Row | None:

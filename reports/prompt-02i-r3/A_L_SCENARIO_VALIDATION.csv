@@ -1,0 +1,13 @@
+scenario,requirement,result,evidence
+A,تصحيح A ثم تصحيح B قبل إعادة الحساب.,PASS,logs/original-extra-probes.json
+B,تصحيح B ثم تصحيح A قبل إعادة الحساب.,PASS,logs/focused.log forecast correction order
+C,"إنشاء طلب A، ثم حدوث تصحيح B، ثم محاولة استخدام طلب A.",PASS,logs/focused.log stale receipt rejection
+D,إعادة إصدار الطلب بعد اكتمال التصحيحين.,PASS,logs/focused.log receipt after fresh request
+E,تصحيح دليلين مع وجود عدة مواضع مرجعية لكل دليل.,NOT TESTED,independent corrections with repeated typed slots not directly exercised together
+F,وجود أكثر من predecessor في طلب واحد.,PARTIAL,logs/focused.log public strategy case only
+G,"تصحيح predecessor واحد إلى replacement، ثم تصحيح replacement مرة أخرى.",PASS,logs/focused.log three successive corrections
+H,تصحيح أحد الأدلة مرتين عبر سلسلة supersession.,PASS,logs/focused.log three successive corrections
+I,وجود تصحيح ساري وآخر مرفوض أو ملغى.,NOT TESTED,combined disposition scenario not run
+J,وجود دليل غير مرتبط بالحساب ويحاول المستخدم إضافته إلى مجموعة الأدلة.,PASS,logs/focused.log additional evidence rejected
+K,وجود أكثر من correction request لنفس الحساب بترتيب متداخل.,PASS,logs/focused.log interleaved requests
+L,إعادة محاولة طلب قديم بعد إنشاء طلب أحدث.,PASS,logs/focused.log stale request rejected; original receipt replay preserved

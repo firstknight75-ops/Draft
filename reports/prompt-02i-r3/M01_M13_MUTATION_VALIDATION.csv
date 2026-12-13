@@ -1,0 +1,226 @@
+id,origin,file,original_selector,original_replacement,selector_matches,status,exit_code,test_evidence
+M01_receipt_exact_compare,original,rc3/independent/reconciliation.py,"if not _manifest_matches(request, obj[""kind""], newer, correction_id):",if False:,0,NOT EXECUTED,,Original selector is not unique in this source
+M02_generation_exact_compare,original,rc3/independent/reconciliation.py,"if not replacement or not _manifest_matches(details, kind, body, key[0]):",if not replacement:,0,NOT EXECUTED,,Original selector is not unique in this source
+M03_manifest_sha_in_proof,original,rc3/independent/reconciliation.py,"json.loads(row[""details""]).get(""input_manifest_sha256"") ==
+                                  request[""input_manifest_sha256""]), None)","True), None)",1,NOT DETECTED,0,"test_forecast_scope_includes_model_publication_and_exact_horizon (test_02h_recalculation_scope.RecalculationScopeTests.test_forecast_scope_includes_model_publication_and_exact_horizon) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_close_wrapper_failure_falls_back_to_closing_sqlite_handle (test_02i_recalculation_ordering.RecalculationOrderingTests.test_close_wrapper_failure_falls_back_to_closing_sqlite_handle) ... ok
+test_failed_commit_and_rollback_discard_connection_and_release_lock (test_02i_recalculation_ordering.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock) ... ok
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest) ... ok
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ok
+test_public_multi_predecessor_strategy_correction_coalesces_exactly (test_02i_recalculation_ordering.RecalculationOrderingTests.test_public_multi_predecessor_strategy_correction_coalesces_exactly) ... ok
+test_three_successive_corrections_trace_original_and_accepted_versions (test_02i_recalculation_ordering.RecalculationOrderingTests.test_three_successive_corrections_trace_original_and_accepted_versions) ... ok
+test_two_forecast_corrections_preserve_all_calendar_inputs (test_02i_recalculation_ordering.RecalculationOrderingTests.test_two_forecast_corrections_preserve_all_calendar_inputs) ... ok
+test_additional_evidence_rejected_without_attestation_or_receipt (test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt) ... ok
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... ok
+test_competing_manifests_and_identical_content_under_two_writers (test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers) ... ok
+test_exact_comparison_failure_leaves_receipt_key_available (test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available) ... ok
+test_legacy_request_requires_reissue_and_recalculation (test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation) ... ok
+test_manifest_and_receipt_write_failures_roll_back (test_02i_r_exact_inputs.ExactInputs.test_manifest_and_receipt_write_failures_roll_back) ... ok
+test_nested_location_order_and_multiplicity (test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) ... ok
+test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.326s
+
+OK"
+M04_manifest_self_hash,original,rc3/independent/reconciliation.py,"fingerprint(manifest) == details.get(""input_manifest_sha256"")",True,1,NOT DETECTED,0,"test_forecast_scope_includes_model_publication_and_exact_horizon (test_02h_recalculation_scope.RecalculationScopeTests.test_forecast_scope_includes_model_publication_and_exact_horizon) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_close_wrapper_failure_falls_back_to_closing_sqlite_handle (test_02i_recalculation_ordering.RecalculationOrderingTests.test_close_wrapper_failure_falls_back_to_closing_sqlite_handle) ... ok
+test_failed_commit_and_rollback_discard_connection_and_release_lock (test_02i_recalculation_ordering.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock) ... ok
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest) ... ok
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ok
+test_public_multi_predecessor_strategy_correction_coalesces_exactly (test_02i_recalculation_ordering.RecalculationOrderingTests.test_public_multi_predecessor_strategy_correction_coalesces_exactly) ... ok
+test_three_successive_corrections_trace_original_and_accepted_versions (test_02i_recalculation_ordering.RecalculationOrderingTests.test_three_successive_corrections_trace_original_and_accepted_versions) ... ok
+test_two_forecast_corrections_preserve_all_calendar_inputs (test_02i_recalculation_ordering.RecalculationOrderingTests.test_two_forecast_corrections_preserve_all_calendar_inputs) ... ok
+test_additional_evidence_rejected_without_attestation_or_receipt (test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt) ... ok
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... ok
+test_competing_manifests_and_identical_content_under_two_writers (test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers) ... ok
+test_exact_comparison_failure_leaves_receipt_key_available (test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available) ... ok
+test_legacy_request_requires_reissue_and_recalculation (test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation) ... ok
+test_manifest_and_receipt_write_failures_roll_back (test_02i_r_exact_inputs.ExactInputs.test_manifest_and_receipt_write_failures_roll_back) ... ok
+test_nested_location_order_and_multiplicity (test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) ... ok
+test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.297s
+
+OK"
+M05_manifest_identity_binding,original,rc3/independent/reconciliation.py,"and manifest[""correction_id""] == correction_id and manifest[""object_id""] == details[""object_id""]",,1,NOT DETECTED,0,"test_forecast_scope_includes_model_publication_and_exact_horizon (test_02h_recalculation_scope.RecalculationScopeTests.test_forecast_scope_includes_model_publication_and_exact_horizon) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_close_wrapper_failure_falls_back_to_closing_sqlite_handle (test_02i_recalculation_ordering.RecalculationOrderingTests.test_close_wrapper_failure_falls_back_to_closing_sqlite_handle) ... ok
+test_failed_commit_and_rollback_discard_connection_and_release_lock (test_02i_recalculation_ordering.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock) ... ok
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest) ... ok
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ok
+test_public_multi_predecessor_strategy_correction_coalesces_exactly (test_02i_recalculation_ordering.RecalculationOrderingTests.test_public_multi_predecessor_strategy_correction_coalesces_exactly) ... ok
+test_three_successive_corrections_trace_original_and_accepted_versions (test_02i_recalculation_ordering.RecalculationOrderingTests.test_three_successive_corrections_trace_original_and_accepted_versions) ... ok
+test_two_forecast_corrections_preserve_all_calendar_inputs (test_02i_recalculation_ordering.RecalculationOrderingTests.test_two_forecast_corrections_preserve_all_calendar_inputs) ... ok
+test_additional_evidence_rejected_without_attestation_or_receipt (test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt) ... ok
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... ok
+test_competing_manifests_and_identical_content_under_two_writers (test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers) ... ok
+test_exact_comparison_failure_leaves_receipt_key_available (test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available) ... ok
+test_legacy_request_requires_reissue_and_recalculation (test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation) ... ok
+test_manifest_and_receipt_write_failures_roll_back (test_02i_r_exact_inputs.ExactInputs.test_manifest_and_receipt_write_failures_roll_back) ... ok
+test_nested_location_order_and_multiplicity (test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) ... ok
+test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.266s
+
+OK"
+M06_legacy_guard,original,rc3/independent/reconciliation.py,"if ""input_manifest"" not in request:",if False:,0,NOT EXECUTED,,Original selector is not unique in this source
+M07_proof_request_sequence,original,rc3/independent/reconciliation.py,"json.loads(row[""details""]).get(""request_sequence"") == latest[""sequence""] and",True and,0,NOT EXECUTED,,Original selector is not unique in this source
+M08_single_receipt,original,rc3/independent/reconciliation.py,"raise ValueError(""latest recalculation request already recorded"")",pass,1,DETECTED,1,"test_forecast_scope_includes_model_publication_and_exact_horizon (test_02h_recalculation_scope.RecalculationScopeTests.test_forecast_scope_includes_model_publication_and_exact_horizon) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_close_wrapper_failure_falls_back_to_closing_sqlite_handle (test_02i_recalculation_ordering.RecalculationOrderingTests.test_close_wrapper_failure_falls_back_to_closing_sqlite_handle) ... ok
+test_failed_commit_and_rollback_discard_connection_and_release_lock (test_02i_recalculation_ordering.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock) ... ok
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest) ... ok
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... FAIL
+test_public_multi_predecessor_strategy_correction_coalesces_exactly (test_02i_recalculation_ordering.RecalculationOrderingTests.test_public_multi_predecessor_strategy_correction_coalesces_exactly) ... ok
+test_three_successive_corrections_trace_original_and_accepted_versions (test_02i_recalculation_ordering.RecalculationOrderingTests.test_three_successive_corrections_trace_original_and_accepted_versions) ... ok
+test_two_forecast_corrections_preserve_all_calendar_inputs (test_02i_recalculation_ordering.RecalculationOrderingTests.test_two_forecast_corrections_preserve_all_calendar_inputs) ... ok
+test_additional_evidence_rejected_without_attestation_or_receipt (test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt) ... ok
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... ok
+test_competing_manifests_and_identical_content_under_two_writers (test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers) ... ok
+test_exact_comparison_failure_leaves_receipt_key_available (test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available) ... ok
+test_legacy_request_requires_reissue_and_recalculation (test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation) ... ok
+test_manifest_and_receipt_write_failures_roll_back (test_02i_r_exact_inputs.ExactInputs.test_manifest_and_receipt_write_failures_roll_back) ... ok
+test_nested_location_order_and_multiplicity (test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) ... ok
+test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once) ... FAIL
+
+======================================================================
+FAIL: test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpm4vjr251/runtime/tests/test_02i_recalculation_ordering.py"", line 288, in test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation
+    with self.assertRaisesRegex(ValueError, ""already recorded""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpm4vjr251/runtime/tests/test_02i_r_exact_inputs.py"", line 147, in test_simultaneous_registrations_accept_once
+    self.assertEqual(sum(isinstance(row, dict) for row in results), 1)
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.306s
+
+FAILED (failures=2)"
+M09_commit_inside_try,original,rc3/db.py,"                connection.execute(""COMMIT"")
+            except BaseException:
+                if connection.in_transaction:
+                    connection.execute(""ROLLBACK"")
+                raise
+","            except BaseException:
+                if connection.in_transaction:
+                    connection.execute(""ROLLBACK"")
+                raise
+            else:
+                connection.execute(""COMMIT"")
+",0,NOT EXECUTED,,Original selector is not unique in this source
+M10_performance_sort,original,rc3/independent/reconciliation.py,"inputs[""evidence_ids""] = sorted(inputs[""evidence_ids""])",pass,1,DETECTED,1,"test_forecast_scope_includes_model_publication_and_exact_horizon (test_02h_recalculation_scope.RecalculationScopeTests.test_forecast_scope_includes_model_publication_and_exact_horizon) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_close_wrapper_failure_falls_back_to_closing_sqlite_handle (test_02i_recalculation_ordering.RecalculationOrderingTests.test_close_wrapper_failure_falls_back_to_closing_sqlite_handle) ... ok
+test_failed_commit_and_rollback_discard_connection_and_release_lock (test_02i_recalculation_ordering.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock) ... ok
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest) ... FAIL
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ok
+test_public_multi_predecessor_strategy_correction_coalesces_exactly (test_02i_recalculation_ordering.RecalculationOrderingTests.test_public_multi_predecessor_strategy_correction_coalesces_exactly) ... ok
+test_three_successive_corrections_trace_original_and_accepted_versions (test_02i_recalculation_ordering.RecalculationOrderingTests.test_three_successive_corrections_trace_original_and_accepted_versions) ... ok
+test_two_forecast_corrections_preserve_all_calendar_inputs (test_02i_recalculation_ordering.RecalculationOrderingTests.test_two_forecast_corrections_preserve_all_calendar_inputs) ... ok
+test_additional_evidence_rejected_without_attestation_or_receipt (test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt) ... ok
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... ok
+test_competing_manifests_and_identical_content_under_two_writers (test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers) ... ok
+test_exact_comparison_failure_leaves_receipt_key_available (test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available) ... ok
+test_legacy_request_requires_reissue_and_recalculation (test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation) ... ok
+test_manifest_and_receipt_write_failures_roll_back (test_02i_r_exact_inputs.ExactInputs.test_manifest_and_receipt_write_failures_roll_back) ... ok
+test_nested_location_order_and_multiplicity (test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) ... ok
+test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once) ... ok
+
+======================================================================
+FAIL: test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest)
+----------------------------------------------------------------------
+ValueError: replacement output must match exact authorized calculation inputs
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""/tmp/tmpc3yy7b7j/runtime/tests/test_02i_recalculation_ordering.py"", line 195, in test_multiple_corrections_require_a_fresh_complete_manifest
+    with self.assertRaisesRegex(ValueError, ""after the latest""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ""after the latest"" does not match ""replacement output must match exact authorized calculation inputs""
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.314s
+
+FAILED (failures=1)"
+M11_manifest_duplicate_refs,original,rc3/independent/reconciliation.py,"raise ValueError(""duplicate calculation evidence reference"")",pass,1,NOT DETECTED,0,"test_forecast_scope_includes_model_publication_and_exact_horizon (test_02h_recalculation_scope.RecalculationScopeTests.test_forecast_scope_includes_model_publication_and_exact_horizon) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_close_wrapper_failure_falls_back_to_closing_sqlite_handle (test_02i_recalculation_ordering.RecalculationOrderingTests.test_close_wrapper_failure_falls_back_to_closing_sqlite_handle) ... ok
+test_failed_commit_and_rollback_discard_connection_and_release_lock (test_02i_recalculation_ordering.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock) ... ok
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest) ... ok
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ok
+test_public_multi_predecessor_strategy_correction_coalesces_exactly (test_02i_recalculation_ordering.RecalculationOrderingTests.test_public_multi_predecessor_strategy_correction_coalesces_exactly) ... ok
+test_three_successive_corrections_trace_original_and_accepted_versions (test_02i_recalculation_ordering.RecalculationOrderingTests.test_three_successive_corrections_trace_original_and_accepted_versions) ... ok
+test_two_forecast_corrections_preserve_all_calendar_inputs (test_02i_recalculation_ordering.RecalculationOrderingTests.test_two_forecast_corrections_preserve_all_calendar_inputs) ... ok
+test_additional_evidence_rejected_without_attestation_or_receipt (test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt) ... ok
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... ok
+test_competing_manifests_and_identical_content_under_two_writers (test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers) ... ok
+test_exact_comparison_failure_leaves_receipt_key_available (test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available) ... ok
+test_legacy_request_requires_reissue_and_recalculation (test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation) ... ok
+test_manifest_and_receipt_write_failures_roll_back (test_02i_r_exact_inputs.ExactInputs.test_manifest_and_receipt_write_failures_roll_back) ... ok
+test_nested_location_order_and_multiplicity (test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) ... ok
+test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.303s
+
+OK"
+M12_original_content_identity,original,rc3/independent/reconciliation.py,"raise ValueError(""original calculation content does not match its identity"")",pass,1,NOT DETECTED,0,"test_forecast_scope_includes_model_publication_and_exact_horizon (test_02h_recalculation_scope.RecalculationScopeTests.test_forecast_scope_includes_model_publication_and_exact_horizon) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_close_wrapper_failure_falls_back_to_closing_sqlite_handle (test_02i_recalculation_ordering.RecalculationOrderingTests.test_close_wrapper_failure_falls_back_to_closing_sqlite_handle) ... ok
+test_failed_commit_and_rollback_discard_connection_and_release_lock (test_02i_recalculation_ordering.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock) ... ok
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_multiple_corrections_require_a_fresh_complete_manifest (test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest) ... ok
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ok
+test_public_multi_predecessor_strategy_correction_coalesces_exactly (test_02i_recalculation_ordering.RecalculationOrderingTests.test_public_multi_predecessor_strategy_correction_coalesces_exactly) ... ok
+test_three_successive_corrections_trace_original_and_accepted_versions (test_02i_recalculation_ordering.RecalculationOrderingTests.test_three_successive_corrections_trace_original_and_accepted_versions) ... ok
+test_two_forecast_corrections_preserve_all_calendar_inputs (test_02i_recalculation_ordering.RecalculationOrderingTests.test_two_forecast_corrections_preserve_all_calendar_inputs) ... ok
+test_additional_evidence_rejected_without_attestation_or_receipt (test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt) ... ok
+test_commit_failure_rolls_back_manifest_and_releases_connection (test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection) ... ok
+test_competing_manifests_and_identical_content_under_two_writers (test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers) ... ok
+test_exact_comparison_failure_leaves_receipt_key_available (test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available) ... ok
+test_legacy_request_requires_reissue_and_recalculation (test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation) ... ok
+test_manifest_and_receipt_write_failures_roll_back (test_02i_r_exact_inputs.ExactInputs.test_manifest_and_receipt_write_failures_roll_back) ... ok
+test_nested_location_order_and_multiplicity (test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) ... ok
+test_simultaneous_registrations_accept_once (test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.309s
+
+OK"
+M13_attest_latest_request_only,original,rc3/independent/reconciliation.py,"        if key in seen:
+            continue
+",,0,NOT EXECUTED,,Original selector is not unique in this source

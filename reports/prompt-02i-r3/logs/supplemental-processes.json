@@ -1,0 +1,8 @@
+{
+  "workers": [
+    7,
+    8
+  ],
+  "receipt_writes": 1,
+  "identical_replays": true
+}
