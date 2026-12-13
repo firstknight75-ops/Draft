@@ -1,0 +1,5 @@
+{
+  "company": "example-company",
+  "require_mfa": false,
+  "require_signed_evidence": false
+}
