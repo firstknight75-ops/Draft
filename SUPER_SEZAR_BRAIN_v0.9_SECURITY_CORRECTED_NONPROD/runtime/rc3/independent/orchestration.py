@@ -7,6 +7,7 @@ from .data import fingerprint, stable
 from .workflow import DecisionWorkflow, TRANSITIONS
 from .event_contracts import validate_envelope
 from .forecast import Forecasts
+from .typed_handlers import TypedEventHandlers
 
 ACTIONS = {action: role for action, (_, _, role) in TRANSITIONS.items()}
 ACTIONS.update({"draft": "operator", "supersede": "reviewer"})
@@ -142,16 +143,10 @@ class WorkflowInbox:
             receipt, reason = None, None
             if row["predecessor_id"] and row["prior_state"] != "COMPLETED":
                 state, reason = "BLOCKED", "PREDECESSOR_FAILED"
-            elif row["event_type"] == "ForecastRequested":
+            elif row["event_type"] != "DecisionWorkflowAction":
                 conn.execute("SAVEPOINT inbox_work")
                 try:
-                    payload = body["payload"]
-                    receipt = Forecasts(self.brain)._create(
-                        conn, row["actor"], payload["evidence_ids"], payload["window"],
-                        payload["horizon"], payload.get("model", "moving-average-daily/v1"),
-                        payload.get("kind", "demand_actual"))
-                    receipt = {"event_id": row["event_id"], "event_type": row["event_type"],
-                               "forecast_version": receipt["version"], "result": receipt}
+                    receipt = TypedEventHandlers(self.brain).execute(conn, row, body)
                 except (ValueError, PermissionError, TypeError, KeyError, sqlite3.IntegrityError) as exc:
                     conn.execute("ROLLBACK TO inbox_work")
                     state, reason = "FAILED", str(exc)
@@ -159,8 +154,6 @@ class WorkflowInbox:
                     state = "COMPLETED"
                 finally:
                     conn.execute("RELEASE inbox_work")
-            elif row["event_type"] != "DecisionWorkflowAction":
-                state, reason = "BLOCKED", "TYPED_HANDLER_NOT_YET_REGISTERED"
             else:
                 conn.execute("SAVEPOINT inbox_work")
                 try:
