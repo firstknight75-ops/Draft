@@ -65,7 +65,7 @@ class TypedEventContractTests(unittest.TestCase):
                 payload={"evidence_ids": ["e1", "e2"], "window": 3, "horizon": 7}
             ))
 
-    def test_unimplemented_typed_event_is_not_misrouted_to_decision_workflow(self):
+    def test_case_submitted_routes_to_cases_engine_and_rejects_unknown_decision(self):
         event = self.envelope(
             event_id="case-event-1",
             event_type="CaseSubmitted",
@@ -75,8 +75,58 @@ class TypedEventContractTests(unittest.TestCase):
         )
         self.inbox.enqueue_typed("operator", event)
         result = self.inbox.step("auditor")
-        self.assertEqual(result["state"], "BLOCKED")
-        self.assertEqual(result["reason"], "TYPED_HANDLER_NOT_YET_REGISTERED")
+        self.assertEqual(result["state"], "FAILED")
+        self.assertNotEqual(result["reason"], "TYPED_HANDLER_NOT_YET_REGISTERED")
+
+    def test_data_required_and_data_arrived_use_durable_requirement_lifecycle(self):
+        event = self.envelope(
+            event_id="data-required-1", event_type="DataRequired",
+            idempotency_key="data-required-key",
+            payload={"requirement_id": "REQ-1", "entity_type": "product",
+                     "entity_id": "P-1", "evidence_kind": "demand_actual", "details": {}}
+        )
+        self.inbox.enqueue_typed("operator", event)
+        required = self.inbox.step("auditor")
+        self.assertEqual(required["state"], "COMPLETED")
+        self.assertEqual(self.brain.db.one(
+            "SELECT state FROM data_requirements WHERE requirement_id='REQ-1'")["state"], "OPEN")
+        records = self.brain.ingest("operator", "demand_actual", "fixture", [
+            {"company": "A", "product": "P-1", "day": "2026-12-01", "units": "2"}
+        ], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"]
+        arrived = self.envelope(
+            event_id="data-arrived-1", event_type="DataArrived",
+            idempotency_key="data-arrived-key",
+            payload={"requirement_id": "REQ-1", "evidence_id": records[0]["id"],
+                     "evidence_kind": "demand_actual"}
+        )
+        self.inbox.enqueue_typed("operator", arrived)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(self.brain.db.one(
+            "SELECT state FROM data_requirements WHERE requirement_id='REQ-1'")["state"], "FULFILLED")
+
+    def test_context_revision_invalidates_only_matching_queued_entity_events(self):
+        pending = self.envelope(
+            event_id="pending-data-1", event_type="DataRequired",
+            idempotency_key="pending-data-key",
+            payload={"requirement_id": "REQ-P", "entity_type": "product",
+                     "entity_id": "P-1", "evidence_kind": "demand_actual", "details": {}},
+            priority=5
+        )
+        self.inbox.enqueue_typed("operator", pending)
+        changed = self.envelope(
+            event_id="context-change-1", event_type="ContextVersionChanged",
+            idempotency_key="context-change-key", actor_id="reviewer", priority=0,
+            payload={"dimension": "product_master", "revision": 1,
+                     "entity_type": "product", "entity_id": "P-1", "reason": "master corrected"}
+        )
+        self.inbox.enqueue_typed("reviewer", changed)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        pending_result = self.inbox.status("auditor", "pending-data-1")
+        self.assertEqual(pending_result["state"], "WAITING_FOR_DEPENDENCY")
+        self.assertEqual(pending_result["reason"], "CONTEXT_REVISION_CHANGED")
 
     def test_forecast_requested_routes_to_real_forecast_engine(self):
         evidence = self.brain.ingest("operator", "demand_actual", "fixture", [
