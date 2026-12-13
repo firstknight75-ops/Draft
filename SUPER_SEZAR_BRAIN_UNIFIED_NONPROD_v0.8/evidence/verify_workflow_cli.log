@@ -1,8 +1,0 @@
-{
-  "status": "PASSED",
-  "fixture": "representative",
-  "revision": 6,
-  "premature_execution_denied": true,
-  "duplicate_event_idempotent": true,
-  "linked_learning_proposal_created": true
-}

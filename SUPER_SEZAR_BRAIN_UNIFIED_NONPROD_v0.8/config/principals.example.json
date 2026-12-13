@@ -1,5 +1,0 @@
-{
-  "operator": {"role": "operator", "company": "example-company", "token_sha256": ""},
-  "reviewer": {"role": "reviewer", "company": "example-company", "token_sha256": ""},
-  "auditor": {"role": "auditor", "company": "example-company", "token_sha256": ""}
-}
