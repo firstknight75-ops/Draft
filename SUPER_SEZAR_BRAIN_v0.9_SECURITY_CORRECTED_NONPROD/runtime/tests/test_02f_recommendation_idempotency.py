@@ -126,6 +126,26 @@ class RecommendationIdempotency(TestCase):
                     self.brain.recommend("op", evidence, idempotency_key=invalid)
         self.assertEqual(self.counts(), (0, 0, 0))
 
+
+    def test_request_receipt_is_immutable(self):
+        evidence = self.inventory_evidence()
+        self.brain.recommend("op", evidence, idempotency_key="immutable-req")
+        request_key = self.brain.db.one(
+            "SELECT request_key FROM recommendation_requests"
+        )["request_key"]
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable recommendation request receipt"):
+            with self.brain.db.transaction() as connection:
+                connection.execute(
+                    "UPDATE recommendation_requests SET created_at=? WHERE request_key=?",
+                    ("2099-01-01T00:00:00Z", request_key),
+                )
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "immutable recommendation request receipt"):
+            with self.brain.db.transaction() as connection:
+                connection.execute(
+                    "DELETE FROM recommendation_requests WHERE request_key=?", (request_key,)
+                )
+        self.assertEqual(self.counts(), (1, 1, 1))
+
     def test_schema_nine_migrates_to_ten(self):
         evidence = self.inventory_evidence()
         self.assertTrue(evidence)

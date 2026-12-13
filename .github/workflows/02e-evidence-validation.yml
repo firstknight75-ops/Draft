@@ -9,8 +9,7 @@ on:
       - "reports/prompt-02e/**"
       - ".github/workflows/**"
       - "reports/prompt-02d/**"
-      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/**"
-      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/contracts/**"
+      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +25,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check committed 02E evidence before regeneration
+        id: committed_evidence
+        continue-on-error: true
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: python ../reports/prompt-02e/evidence.py --check
       - name: Generate 02E evidence artifacts
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python ../reports/prompt-02e/evidence.py
@@ -66,6 +70,7 @@ jobs:
         run: |
           sha256sum README.md COMPLETION_REPORT.md docs/RECOMMENDATION_IDEMPOTENCY.md runtime/rc3/independent/store.py runtime/rc3/independent/schema_v10.sql runtime/tests/test_02f_recommendation_idempotency.py
       - name: Upload generated evidence artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: prompt-02e-generated-evidence
@@ -74,3 +79,13 @@ jobs:
             reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv
           if-no-files-found: error
           retention-days: 14
+      - name: Require committed evidence to match generated evidence
+        if: always()
+        shell: bash
+        env:
+          COMMITTED_EVIDENCE_OUTCOME: ${{ steps.committed_evidence.outcome }}
+        run: |
+          if [ "$COMMITTED_EVIDENCE_OUTCOME" != "success" ]; then
+            echo "::error::Committed 02E evidence was stale or missing; generated artifacts are available for reconciliation."
+            exit 1
+          fi

@@ -14,7 +14,7 @@ The CLI `recommend` operation accepts an optional `idempotency_key`:
 
 ## Persistence and transaction semantics
 
-SQLite schema 10 stores only a digest of the idempotency key, actor/company scope, request fingerprint, decision ID, and creation time. The request receipt is immutable. Decision creation, its hash-linked audit event, and the request receipt are committed in one `BEGIN IMMEDIATE` transaction. A failure while persisting the request receipt rolls back the decision and audit event together.
+SQLite schema 10 stores only a digest of the idempotency key, actor/company scope, request fingerprint, decision ID, and creation time. The request receipt is immutable, linked to the decision through a unique foreign key, and checked against the hash-linked recommendation journal event on replay. Decision creation, its hash-linked audit event, and the request receipt are committed in one `BEGIN IMMEDIATE` transaction. A failure while persisting the request receipt rolls back the decision and audit event together.
 
 Separate Brain instances serialize writers through SQLite's write transaction. A concurrent duplicate key therefore observes the first committed receipt and returns the same decision.
 

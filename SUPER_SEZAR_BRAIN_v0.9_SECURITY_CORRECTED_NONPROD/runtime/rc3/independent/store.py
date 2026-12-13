@@ -297,6 +297,14 @@ class Brain:
                 trace = json.loads(decision["trace"])
                 if fingerprint(trace) != decision["checksum"]:
                     raise ValueError("idempotent recommendation decision integrity check failed")
+                audit = connection.execute(
+                    "SELECT details FROM journal WHERE action='recommend' AND reference=? "
+                    "ORDER BY sequence DESC LIMIT 1",
+                    (decision["id"],),
+                ).fetchone()
+                if (audit is None or
+                        json.loads(audit["details"]).get("idempotency_request_key") != request_key):
+                    raise ValueError("idempotent recommendation audit receipt integrity check failed")
                 return {
                     "decision_id": decision["id"], "checksum": decision["checksum"], "trace": trace,
                 }
