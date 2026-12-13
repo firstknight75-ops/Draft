@@ -1,0 +1,16 @@
+test_recalculation_receipt_requires_same_forecast_horizon (test_governed_evidence.GovernedEvidence.test_recalculation_receipt_requires_same_forecast_horizon) ... FAIL
+
+======================================================================
+FAIL: test_recalculation_receipt_requires_same_forecast_horizon (test_governed_evidence.GovernedEvidence.test_recalculation_receipt_requires_same_forecast_horizon)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/5d301be66586/c02/runtime/tests/test_governed_evidence.py", line 299, in test_recalculation_receipt_requires_same_forecast_horizon
+    with self.assertRaisesRegex(ValueError, "replacement output must match calculation scope"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.011s
+
+FAILED (failures=1)
+exit=1

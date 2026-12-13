@@ -1,0 +1,12 @@
+test_inventory_conflict (test_02c_consumer_eligibility.EligibilityClosure.test_inventory_conflict) ... ok
+test_inventory_withdrawal (test_02c_consumer_eligibility.EligibilityClosure.test_inventory_withdrawal) ... ok
+test_portfolio_publication_races_conflict (test_02c_consumer_eligibility.EligibilityClosure.test_portfolio_publication_races_conflict) ... ok
+test_receivables_conflict (test_02c_consumer_eligibility.EligibilityClosure.test_receivables_conflict) ... ok
+test_receivables_supersession (test_02c_consumer_eligibility.EligibilityClosure.test_receivables_supersession) ... ok
+test_two_local_store_boundaries (test_02c_consumer_eligibility.EligibilityClosure.test_two_local_store_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.101s
+
+OK
+exit=0
