@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pinned verification dependencies
-        run: python -m pip install -r SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/audit-test-requirements.lock.txt
+        run: python -m pip install --require-hashes -r SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/audit-test-requirements.lock.txt
       - name: Validate JSON schemas
         run: |
           python - <<'PY'
