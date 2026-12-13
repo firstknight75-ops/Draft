@@ -1,0 +1,29 @@
+{
+  "focused": {
+    "tests": 3,
+    "exit": 0
+  },
+  "horizon": {
+    "tests": 1,
+    "exit": 0
+  },
+  "full_1": {
+    "tests": 105,
+    "exit": 0
+  },
+  "full_2": {
+    "tests": 105,
+    "exit": 0
+  },
+  "verifiers": {
+    "verify_cli_learning": 0,
+    "verify_forecast_cli": 0,
+    "verify_representative_integration": 0,
+    "verify_runtime": 0,
+    "verify_signed_source_cli": 0,
+    "verify_workflow_cli": 0
+  },
+  "schema_passes": 5,
+  "baseline_matrix_consistency": 3,
+  "evidence_regeneration_check": "PASS"
+}

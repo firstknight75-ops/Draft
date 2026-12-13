@@ -1,0 +1,7 @@
+entry_point,classification,evidence,limitation
+Brain.recommend,NON_IDEMPOTENT,test_recommend_successful_retry_creates_distinct_audited_decisions,No durable client request key
+DecisionWorkflow.apply,KEYED,test_audit_insert_failure_rolls_back_and_retry_survives_reopen,Approval scope only; retention and transport recovery open
+GovernanceQueue.enqueue,KEYED,02D queued approval replay,Not new 02E coverage
+Portfolio.evaluate,CONTENT_ADDRESSED,02D publication receipt,Revalidates current evidence on retry
+Scheduling.evaluate,CONTENT_ADDRESSED,02D publication receipt,Revalidates current evidence on retry
+Other mutations,NOT_VERIFIED,See operational inventory,Route and retry semantics still require classification

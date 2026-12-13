@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 import json
 
+from .reconciliation import require_objects_current
 from .authority import require_authority
 from .data import fingerprint, stable
 from .entitlement import utc
@@ -134,6 +135,9 @@ class Management:
             if issue["stage"] != current or issue["revision"] != revision:
                 raise ValueError("stale revision or lifecycle transition out of order")
             decision = self._decision(conn, issue) if issue["decision_id"] else None
+            if action in {"approve", "assign", "request", "dispatch", "acknowledge", "claim",
+                          "corroborate", "learn", "approve_learning", "publish_learning"}:
+                require_objects_current(conn, issue["id"], issue["decision_id"])
             result = getattr(self, action)(conn, actor, issue, decision, payload)
             conn.execute("UPDATE management_issues SET stage=?,revision=? WHERE id=?",
                          (target, revision + 1, issue_id))
@@ -162,12 +166,6 @@ class Management:
             ids = sorted({key for alt in bundle["inputs"][field].values() for key in alt["evidence_ids"]})
         if not ids and bundle["kind"] != "data_conflict/v1":
             raise ValueError("analytical snapshot lacks evidence")
-        records = Intelligence(self.brain)._evidence(conn, ids) if ids else []
-        if records and not any(start <= item["data"]["day"] <= end for item in records):
-            raise ValueError("no evidence within the issue period")
-        if bundle["kind"] == "data_conflict/v1" and not start <= bundle["result"]["record_day"] <= end:
-            raise ValueError("conflicting input does not match the issue period")
-        finding = {"analysis_kind": bundle["kind"], "basis": bundle["version"]}
         if bundle["kind"] == "performance/v1":
             groups = [group for group in bundle["result"]["groups"] if all(
                 (group["currency"] if key == "currency" else group["segment"].get(key)) == value
@@ -175,18 +173,25 @@ class Management:
             if len(groups) != 1:
                 raise ValueError("use issue dimensions that identify one performance group and currency")
             group = groups[0]
+            ids = sorted(set(group["evidence_ids"]))
+        records = (Intelligence(self.brain)._evidence(conn, ids)
+                   if ids and bundle["kind"] != "data_conflict/v1" else [])
+        if records and not any(start <= item["data"]["day"] <= end for item in records):
+            raise ValueError("no evidence within the issue period")
+        if bundle["kind"] == "data_conflict/v1" and not start <= bundle["result"]["record_day"] <= end:
+            raise ValueError("conflicting input does not match the issue period")
+        finding = {"analysis_kind": bundle["kind"], "basis": bundle["version"]}
+        if bundle["kind"] == "performance/v1":
             variance = Decimal(group["profit_variance"])
             if not variance or (data["classification"] == "risk" and variance >= 0) or (
                     data["classification"] == "opportunity" and variance <= 0):
                 raise ValueError("issue classification does not match the detected performance variance")
-            relevant = set(group["evidence_ids"])
-            records = [record for record in records if record["id"] in relevant]
             if not records or any(not start <= item["data"]["day"] <= end for item in records):
                 raise ValueError("issue period must cover the evidence for the selected group")
-            ids = sorted(relevant)
             finding.update({"metric": "profit_variance", "value": group["profit_variance"],
                             "unit": group["currency"], "signal": group["signal"]})
         active = self._active(conn, bundle["company"], data["classification"])
+        require_objects_current(conn, active)
         lesson = self.artifact(conn, active) if active else None
         body = {"contract": "ManagementIssue/v1", "company": bundle["company"], **data,
                 "subject": label(data["subject"]), "evidence_ids": sorted(set(ids)), "finding": finding,
@@ -200,6 +205,7 @@ class Management:
 
     def propose(self, conn, actor, issue, previous, data):
         context = json.loads(issue["body"])
+        require_objects_current(conn, issue["id"], data["strategy_snapshot_id"])
         strategy = Intelligence(self.brain).read(actor, data["strategy_snapshot_id"])
         if strategy["kind"] != "strategic_scenario/v1" or strategy["company"] != issue["company"]:
             raise ValueError("a same-company strategic evaluation is required")
@@ -397,6 +403,7 @@ class Management:
 
     def close(self, conn, actor, issue, decision, data):
         outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
+        require_objects_current(conn, outcome["id"])
         return self._save(conn, issue, "OutcomeReview/v1", {"reviewer": actor, "measurement_id": outcome["id"]})
 
     @staticmethod
@@ -410,6 +417,7 @@ class Management:
         if data["priority"] not in ("low", "medium", "high"):
             raise ValueError("invalid advisory priority")
         outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
+        require_objects_current(conn, outcome["id"])
         review = self._latest(conn, issue, "OutcomeReview/v1")
         classification = json.loads(issue["body"])["classification"]
         return self._save(conn, issue, "LearningProposal/v1",

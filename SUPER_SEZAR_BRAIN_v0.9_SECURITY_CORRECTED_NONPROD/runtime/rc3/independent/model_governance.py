@@ -2,6 +2,7 @@
 from decimal import Decimal
 import json
 
+from .reconciliation import require_objects_current
 from .data import fingerprint, stable
 from .forecast import Forecasts
 
@@ -107,6 +108,7 @@ class ForecastGovernance:
             _, _, _, subject = forecasts._observations(conn, evidence_ids, kind)
             active = self._active(conn, stable([kind, list(subject)]))
             artifact = self._proposal(conn, active)[1] if active else None
+            require_objects_current(conn, active)
             model = artifact["model"] if artifact else "moving-average-daily/v1"
             if artifact and window != artifact["window"]:
                 raise ValueError("use the approved model window")

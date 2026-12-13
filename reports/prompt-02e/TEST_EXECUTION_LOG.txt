@@ -1,0 +1,10 @@
+Materialized runtime root; PYTHONPATH=runtime PYTHONDONTWRITEBYTECODE=1.
+python -m unittest discover -s runtime/tests -p 'test_02e*.py' -v -> logs/focused.log
+python -m unittest discover -s runtime/tests -k test_recalculation_receipt_requires_same_forecast_horizon -v -> logs/horizon.log
+python -m unittest discover -s runtime/tests -v (twice) -> logs/full-1.log, logs/full-2.log
+python verification/verify_<name>.py -> logs/verify_<name>.log
+name: runtime workflow_cli cli_learning forecast_cli signed_source_cli representative_integration
+For each contracts/*.schema.json: jsonschema.validators.validator_for(schema).check_schema(schema) -> logs/schemas.log
+python reports/prompt-02d/matrix.py --check -> logs/baseline-matrix-check.log
+python reports/prompt-02e/evidence.py --check -> VALIDATION_RESULTS.log
+Exit details are recorded in raw test and verifier logs. Generation and check commands completed with exit code 0.

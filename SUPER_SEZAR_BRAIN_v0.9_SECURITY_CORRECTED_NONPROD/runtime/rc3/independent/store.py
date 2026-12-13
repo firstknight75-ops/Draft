@@ -9,6 +9,7 @@ from uuid import uuid4
 from rc3.db import Rc3Database
 from rc3.util import now_iso
 from . import audit_integrity
+from . import reconciliation
 from .data import (decimal_string, entity_fields, fingerprint, intake,
                    normalized_measurements, stable)
 from .catalog import Catalog
@@ -113,10 +114,10 @@ class Brain:
         verify_skill_release(self.db.path.parent, self._private, self.skill_key_sha256, company, kind, body)
 
     @staticmethod
-    def event(connection, actor, action, reference, details):
+    def event(connection, actor, action, reference, details, *, recorded_at=None):
         change = connection.execute(
             "INSERT INTO journal(actor,action,reference,details,recorded_at) VALUES (?,?,?,?,?)",
-            (actor, action, reference, stable(details), now_iso()))
+            (actor, action, reference, stable(details), recorded_at or now_iso()))
         if connection.execute("PRAGMA user_version").fetchone()[0] >= 9:
             audit_integrity.append(connection, change.lastrowid)
 
@@ -143,34 +144,57 @@ class Brain:
                 result["source_authority"] = "signature verified for registered issuer; content truth not independently verified"
             schema_version = connection.execute("PRAGMA user_version").fetchone()[0]
             for record in result["records"]:
-                if record["issues"].get("entity") == "CONFLICTING" and self.company and schema_version >= 8:
-                    self._conflict(connection, actor, kind, record, [])
-                if record["status"] == "VALIDATED":
-                    fields = entity_fields(kind)
-                    where = " AND ".join(f"json_extract(body, '$.data.{field}')=?" for field in fields)
-                    matches = connection.execute(
-                        f"SELECT id FROM evidence WHERE kind=? AND {where}",
-                        (kind, *(record["data"][field] for field in fields))).fetchall()
-                    candidate = normalized_measurements(record["data"])
-                    if any(normalized_measurements(self.evidence(connection, match["id"], kind)["data"])
-                           != candidate for match in matches):
-                        record["issues"]["entity"] = "CONFLICTING_PRIOR_BATCH"
+                batch_conflict = record["issues"] == {"entity": "CONFLICTING"}
+                if record["status"] == "VALIDATED" or batch_conflict:
+                    identity = [record["data"][field] for field in entity_fields(kind)]
+                    matches = reconciliation.identity_ids(connection, kind, identity)
+                    prior_ids = [eid for eid in matches if reconciliation.active_for_ingestion(connection, eid)]
+                    prior = [self.evidence(connection, eid, kind, historical=True) for eid in prior_ids]
+                    governed = bool(self.company and schema_version >= 9)
+                    contradictory = any(normalized_measurements(item["data"]) !=
+                                        normalized_measurements(record["data"]) for item in prior)
+                    retired = bool(matches and not prior and governed)
+                    pending = governed and not prior and reconciliation.has_open_identity(
+                        connection, record["data"]["company"], kind, identity)
+                    if batch_conflict or contradictory or retired or pending:
+                        record["issues"]["entity"] = ("WITHDRAWN_OR_RETIRED_IDENTITY" if retired else
+                                                      "CONFLICTING" if batch_conflict else "CONFLICTING_PRIOR_BATCH")
                         record["status"] = "INSUFFICIENT"
-                        prior_ids = sorted(match["id"] for match in matches)
-                        self.event(connection, actor, "ingest_conflict", record["source_digest"],
-                                   {"kind": kind, "existing_evidence": prior_ids})
+                        if contradictory and not governed:
+                            self.event(connection, actor, "ingest_conflict", record["source_digest"],
+                                       {"kind": kind, "existing_evidence": prior_ids})
                         if self.company and schema_version >= 8:
                             self._conflict(connection, actor, kind, record, prior_ids)
+                        if governed:
+                            record["conflict_id"] = reconciliation.stage(
+                                self, connection, actor, kind, {**record, "as_of": as_of},
+                                prior_ids, identity, signed_export, matches if retired else ())
                         continue
                     record["as_of"] = as_of
                     if signed_export:
                         record["signed_export"] = receipt
                     key = fingerprint({"kind": kind, "record": record})
+                    equivalent = [item for item in prior if item.get("signed_export") == record.get("signed_export")]
+                    if equivalent and all(item["id"] != key for item in equivalent):
+                        canonical = min(equivalent, key=lambda item: item["id"])
+                        notice = {"kind": kind, "evidence_id": canonical["id"],
+                                  "submission_id": key, "source_digest": record["source_digest"],
+                                  "lineage": record["lineage"], "as_of": as_of,
+                                  "signed_export": record.get("signed_export")}
+                        existing = connection.execute(
+                            "SELECT 1 FROM journal WHERE action='ingest_duplicate' AND reference=?",
+                            (key,)).fetchone()
+                        if existing is None:
+                            self.event(connection, actor, "ingest_duplicate", key, notice)
+                        result.setdefault("duplicate_submissions", []).append(notice)
+                        record.clear()
+                        record.update(canonical)
+                        continue
                     record["id"] = key
                     saved = connection.execute("INSERT OR IGNORE INTO evidence VALUES (?,?,?)",
                                                (key, kind, stable(record)))
                     if saved.rowcount:
-                        self.event(connection, actor, "ingest", key, {"kind": kind})
+                        self.event(connection, actor, "ingest", key, {"kind": kind}, recorded_at=reconciliation.clock())
         return result
 
     def _conflict(self, connection, actor, kind, record, prior_ids):
@@ -180,8 +204,7 @@ class Brain:
                              "record_day": record["data"].get("day"), "status": "UNRESOLVED"})
         record["conflict_snapshot_id"] = conflict["version"]
 
-    @staticmethod
-    def evidence(connection, evidence_id, kind):
+    def evidence(self, connection, evidence_id, kind, *, historical=False):
         row = connection.execute("SELECT * FROM evidence WHERE id=? AND kind=?",
                                  (evidence_id, kind)).fetchone()
         if row is None:
@@ -191,6 +214,9 @@ class Brain:
             {"kind": kind, "record": record}
         ) != evidence_id:
             raise ValueError("evidence integrity check failed")
+        self.check_company(record["data"]["company"])
+        if not historical:
+            reconciliation.require_current(connection, evidence_id)
         return {**record, "id": evidence_id}
 
     @staticmethod
@@ -247,6 +273,7 @@ class Brain:
         evidence = self.evidence(connection, evidence_id, kind)
         require_authority(self, connection, evidence, kind)
         version = self.active(connection, evidence["data"]["company"], kind)
+        reconciliation.require_objects_current(connection, version)
         return self._evaluate(connection, kind, evidence, version)
 
     def _record_decision(self, connection, actor, evidence_id, kind):
@@ -308,6 +335,7 @@ class Brain:
                         or case["outcome_id"] != observed_id or case["owner"] != actor
                         or not case["reviewer"]):
                     raise PermissionError("learning requires the assigned owner's reviewed, closed case outcome")
+            reconciliation.require_objects_current(connection, decision_id)
             observed = self.evidence(connection, observed_id, outcome_kind)
             require_authority(self, connection, observed, outcome_kind)
             company = trace["evidence"]["data"]["company"]

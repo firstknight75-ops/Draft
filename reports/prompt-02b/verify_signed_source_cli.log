@@ -1,0 +1,14 @@
+2026-12-13T14:59:32+03:00
+{
+  "mode": "local signer and Brain subprocesses; synthetic files; no live provider",
+  "modified_csv_rejected": true,
+  "unlicensed_operation_refused": true,
+  "decision_with_signed_evidence": "e5212f58fc8b309c5d683da9a8428b919736542b2d9405a1834c6a193a8d801c",
+  "erp_receipt": "80e64f62746c8bb2b1f7ddd4bd820262e88a6e8fb70a2723c6a079b206654a7e",
+  "operations_receipt": "4a81c7d2aa10bb2cd350f8eb562a27064795a675e4e69758a7c0e42a0cf3f589",
+  "forecast_version": "20204261a76ad5f9816d906c2e7ab4f5ecda5dce3977965e5ef7c465d962dfa1",
+  "market_receipt": "55dfa5706ed10503ee0b7239dd5ace8e97520650d91d9b1eee4f3532aeac1cb6",
+  "market_change": "10"
+}
+2026-12-13T14:59:34+03:00
+exit=0

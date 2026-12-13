@@ -1,0 +1,5 @@
+contracts/brain.cli.v1.schema.json PASS
+contracts/brain.evidence-export.v1.schema.json PASS
+contracts/brain.management.v1.schema.json PASS
+contracts/brain.reconciliation.v1.schema.json PASS
+contracts/brain.workflow-event.v1.schema.json PASS

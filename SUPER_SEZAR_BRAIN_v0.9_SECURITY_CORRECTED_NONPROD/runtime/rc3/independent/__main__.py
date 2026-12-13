@@ -31,12 +31,15 @@ from .audit_integrity import checkpoint
 from .detection import Detection, operations_status
 from .scheduling import Scheduling
 
+from .reconciliation import Reconciliation
+
 CONTRACT = "brain.cli/v1"
 
 
 def invoke(brain, actor, operation, data):
     intelligence = Intelligence(brain)
     operations = {
+        "forecast_read": Forecasts(brain).read,
         "performance_analyze": intelligence.performance,
         "strategic_evaluate": intelligence.evaluate,
         "strategic_explain": intelligence.explain,
@@ -51,6 +54,19 @@ def invoke(brain, actor, operation, data):
         "forecast_model_change": ForecastGovernance(brain).change,
         "forecast_operational": ForecastGovernance(brain).operational,
     }
+    if operation.startswith("evidence_"):
+        reconciliation = Reconciliation(brain)
+        handler = {
+            "evidence_conflicts": reconciliation.list,
+            "evidence_conflict_read": reconciliation.read,
+            "evidence_conflict_transition": reconciliation.transition,
+            "evidence_precedence_policy": reconciliation.register_policy,
+            "evidence_eligibility": reconciliation.inspect,
+            "evidence_impacts": reconciliation.impacts,
+            "evidence_impact_review": reconciliation.review_impact,
+        }.get(operation)
+        if handler:
+            return handler(actor, **data)
     if operation == "management_enqueue":
         return GovernanceQueue(brain).enqueue(actor, **data)
     if operation == "management_step":

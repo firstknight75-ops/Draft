@@ -1,0 +1,7 @@
+test_recalculation_receipt_requires_same_forecast_horizon (test_governed_evidence.GovernedEvidence.test_recalculation_receipt_requires_same_forecast_horizon) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.011s
+
+OK
+exit=0

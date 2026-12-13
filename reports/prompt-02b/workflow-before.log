@@ -1,0 +1,16 @@
+test_quality_review_blocks_conflicted_decision (test_02b_workflow_eligibility.WorkflowEligibility.test_quality_review_blocks_conflicted_decision) ... ok
+test_strict_workflow_draft_rejects_unsigned_source (test_02b_workflow_eligibility.WorkflowEligibility.test_strict_workflow_draft_rejects_unsigned_source) ... FAIL
+
+======================================================================
+FAIL: test_strict_workflow_draft_rejects_unsigned_source (test_02b_workflow_eligibility.WorkflowEligibility.test_strict_workflow_draft_rejects_unsigned_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/5d301be66586/b02/runtime/tests/test_02b_workflow_eligibility.py", line 75, in test_strict_workflow_draft_rejects_unsigned_source
+    with self.assertRaisesRegex(PermissionError, "approved signed evidence"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: PermissionError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.019s
+
+FAILED (failures=1)

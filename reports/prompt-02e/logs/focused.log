@@ -1,0 +1,9 @@
+test_approval_conflict_commits_first (test_02e_workflow_transactions.ApprovalTransactions.test_approval_conflict_commits_first) ... ok
+test_approval_output_commits_first (test_02e_workflow_transactions.ApprovalTransactions.test_approval_output_commits_first) ... ok
+test_audit_insert_failure_rolls_back_and_retry_survives_reopen (test_02e_workflow_transactions.ApprovalTransactions.test_audit_insert_failure_rolls_back_and_retry_survives_reopen) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.065s
+
+OK
+exit=0

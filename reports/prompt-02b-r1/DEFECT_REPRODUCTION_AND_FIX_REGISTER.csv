@@ -1,0 +1,2 @@
+id,evidence_commit,class,defect,reproduction,fix,test,evidence,result,limitation
+02B-01,aff4173c914a202a6c1f991ee6048f4f000ff048,Historical,Strict workflow draft accepted unsigned evidence,Apply draft using unsigned inventory in strict Brain,Require source authority before draft insert,test_strict_workflow_draft_rejects_unsigned_source,../prompt-02b/workflow-before.log;focused.log,PASS,Draft only

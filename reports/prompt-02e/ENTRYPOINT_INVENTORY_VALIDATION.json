@@ -1,0 +1,13 @@
+{
+  "status": "PARTIAL",
+  "runtime_files_scanned": 32,
+  "inventory_records": 321,
+  "counts": {
+    "INTERNAL_CANDIDATE": 73,
+    "PUBLIC_NAMED_CANDIDATE": 165,
+    "CLI_DECLARED": 55,
+    "DYNAMIC_ACTION": 28
+  },
+  "unresolved_cli_dispatch": [],
+  "limitation": "Candidates and aliases do not prove operational roles, entry-point completeness or action coverage."
+}

@@ -1,0 +1,3 @@
+R1: {'PASS': 47, 'NOT TESTED': 573, 'N/A': 40}
+02C: 651 applicable; {'PASS': 52, 'NOT_TESTED': 599}
+Complete: 0/31; at least one PASS: 23/31

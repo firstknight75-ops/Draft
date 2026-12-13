@@ -1,0 +1,12 @@
+2026-12-13T14:59:32+03:00
+{
+  "https_local_round_trip": "passed",
+  "https_redirect_rejected": "passed",
+  "external_provider": "not invoked",
+  "decisions": 200,
+  "median_ms": 0.295,
+  "p95_ms": 0.466,
+  "performance_scope": "serial local SQLite fixture; no SLA asserted"
+}
+2026-12-13T14:59:33+03:00
+exit=0

@@ -1,0 +1,8 @@
+test_invalid_exclusion_and_duplicate_raise (__main__.Consistency.test_invalid_exclusion_and_duplicate_raise) ... ok
+test_prior_rows_and_new_cases_are_complete (__main__.Consistency.test_prior_rows_and_new_cases_are_complete) ... ok
+test_published_metrics_match_report_and_log (__main__.Consistency.test_published_metrics_match_report_and_log) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.027s
+
+OK

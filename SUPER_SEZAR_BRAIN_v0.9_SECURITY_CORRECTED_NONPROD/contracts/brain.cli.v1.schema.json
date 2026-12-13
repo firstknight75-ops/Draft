@@ -14,6 +14,14 @@
         },
         "operation": {
           "enum": [
+            "evidence_conflicts",
+            "evidence_conflict_read",
+            "evidence_conflict_transition",
+            "evidence_precedence_policy",
+            "evidence_eligibility",
+            "evidence_impacts",
+            "evidence_impact_review",
+            "forecast_read",
             "health",
             "ingest",
             "recommend",

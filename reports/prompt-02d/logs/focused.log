@@ -1,0 +1,11 @@
+test_portfolio_conflict_commits_first (test_02d_operational_entrypoints.OperationalEntryPoints.test_portfolio_conflict_commits_first) ... ok
+test_recommend_successful_retry_creates_distinct_audited_decisions (test_02d_operational_entrypoints.OperationalEntryPoints.test_recommend_successful_retry_creates_distinct_audited_decisions) ... ok
+test_scheduling_commits_before_conflict (test_02d_operational_entrypoints.OperationalEntryPoints.test_scheduling_commits_before_conflict) ... ok
+test_scheduling_conflict_commits_first (test_02d_operational_entrypoints.OperationalEntryPoints.test_scheduling_conflict_commits_first) ... ok
+test_02d_queued_approval_rechecks_after_conflict_and_replays_terminal_event (test_general_management_lifecycle.ManagementAcceptance.test_02d_queued_approval_rechecks_after_conflict_and_replays_terminal_event) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 4.507s
+
+OK
+exit=0

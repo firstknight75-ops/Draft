@@ -1,0 +1,15 @@
+test_change_commits_before_draft_transaction (test_02b_r1_workflow.WorkflowReconciliation.test_change_commits_before_draft_transaction) ... ok
+test_conflict_approve (test_02b_r1_workflow.WorkflowReconciliation.test_conflict_approve) ... ok
+test_conflict_draft (test_02b_r1_workflow.WorkflowReconciliation.test_conflict_draft) ... ok
+test_conflict_evaluate (test_02b_r1_workflow.WorkflowReconciliation.test_conflict_evaluate) ... ok
+test_conflict_recommend (test_02b_r1_workflow.WorkflowReconciliation.test_conflict_recommend) ... ok
+test_conflict_record_execution (test_02b_r1_workflow.WorkflowReconciliation.test_conflict_record_execution) ... ok
+test_draft_commits_before_change_and_retry_replays (test_02b_r1_workflow.WorkflowReconciliation.test_draft_commits_before_change_and_retry_replays) ... ok
+test_same_key_concurrent_requests_before_and_after_change (test_02b_r1_workflow.WorkflowReconciliation.test_same_key_concurrent_requests_before_and_after_change) ... ok
+test_quality_review_blocks_conflicted_decision (test_02b_workflow_eligibility.WorkflowEligibility.test_quality_review_blocks_conflicted_decision) ... ok
+test_strict_workflow_draft_rejects_unsigned_source (test_02b_workflow_eligibility.WorkflowEligibility.test_strict_workflow_draft_rejects_unsigned_source) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.111s
+
+OK
