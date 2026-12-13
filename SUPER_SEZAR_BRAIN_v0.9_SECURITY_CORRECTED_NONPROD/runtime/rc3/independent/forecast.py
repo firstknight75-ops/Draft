@@ -48,6 +48,7 @@ class Forecasts:
         for row in rows:
             require_authority(self.brain, connection, row, kind)
             self.brain.check_company(row["data"]["company"])
+        self.brain.require_reconciled(connection, ids)
         rows.sort(key=lambda row: row["data"]["day"])
         keys = ("company", "product") if kind == "demand_actual" else ("company", "product", "metric", "unit")
         subjects = {tuple(row["data"][key] for key in keys) for row in rows}

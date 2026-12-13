@@ -151,9 +151,9 @@ class Brain:
                     matches = connection.execute(
                         f"SELECT id FROM evidence WHERE kind=? AND {where}",
                         (kind, *(record["data"][field] for field in fields))).fetchall()
+                    prior = [self.evidence(connection, match["id"], kind) for match in matches]
                     candidate = normalized_measurements(record["data"])
-                    if any(normalized_measurements(self.evidence(connection, match["id"], kind)["data"])
-                           != candidate for match in matches):
+                    if any(normalized_measurements(item["data"]) != candidate for item in prior):
                         record["issues"]["entity"] = "CONFLICTING_PRIOR_BATCH"
                         record["status"] = "INSUFFICIENT"
                         prior_ids = sorted(match["id"] for match in matches)
@@ -166,6 +166,22 @@ class Brain:
                     if signed_export:
                         record["signed_export"] = receipt
                     key = fingerprint({"kind": kind, "record": record})
+                    equivalent = [item for item in prior if item.get("signed_export") == record.get("signed_export")]
+                    if equivalent and all(item["id"] != key for item in equivalent):
+                        canonical = min(equivalent, key=lambda item: item["id"])
+                        notice = {"kind": kind, "evidence_id": canonical["id"],
+                                  "submission_id": key, "source_digest": record["source_digest"],
+                                  "lineage": record["lineage"], "as_of": as_of,
+                                  "signed_export": record.get("signed_export")}
+                        existing = connection.execute(
+                            "SELECT 1 FROM journal WHERE action='ingest_duplicate' AND reference=?",
+                            (key,)).fetchone()
+                        if existing is None:
+                            self.event(connection, actor, "ingest_duplicate", key, notice)
+                        result.setdefault("duplicate_submissions", []).append(notice)
+                        record.clear()
+                        record.update(canonical)
+                        continue
                     record["id"] = key
                     saved = connection.execute("INSERT OR IGNORE INTO evidence VALUES (?,?,?)",
                                                (key, kind, stable(record)))
@@ -192,6 +208,18 @@ class Brain:
         ) != evidence_id:
             raise ValueError("evidence integrity check failed")
         return {**record, "id": evidence_id}
+
+    @staticmethod
+    def require_reconciled(connection, evidence_ids):
+        """Block current use of evidence cited by an unresolved ingestion conflict."""
+        if not evidence_ids:
+            return
+        row = connection.execute(
+            "SELECT 1 FROM journal AS event, json_each(event.details, '$.existing_evidence') AS prior "
+            "WHERE event.action='ingest_conflict' AND prior.value IN (SELECT value FROM json_each(?)) "
+            "LIMIT 1", (stable(evidence_ids),)).fetchone()
+        if row is not None:
+            raise ValueError("unresolved ingestion conflict affects selected evidence")
 
     @staticmethod
     def proposal(connection, version):
