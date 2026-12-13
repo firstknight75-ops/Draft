@@ -57,7 +57,20 @@ The recovery job regenerated and committed all six outputs emitted by `reports/p
 
 The refreshed inventory contains **323 data records** (previously 321). The applicability matrix remains at **798 data rows**, with 59 PASS, 599 NOT_TESTED, and 40 N/A. The matrix classifications were not upgraded by this evidence refresh.
 
-A new CI run is required to verify the refreshed committed outputs with both fail-closed pre-checks. Until that run succeeds, final evidence acceptance remains pending.
+Final committed-artifact verification completed in [Run 47](https://github.com/firstknight75-ops/Draft/actions/runs/49130155803), code/report commit `4fb13cac07bf80482286a113938cef5e7ffe4b01`:
+
+- Committed 02E evidence pre-check: **PASS**.
+- Committed operational route-catalog pre-check: **PASS**.
+- Runtime regression: **118/118 passed**.
+- Route-catalog tests: **5/5 passed**.
+- CLI verification: **3/3 passed**.
+- CSV persistence tests: **5/5 passed**.
+- Regenerated evidence snapshot and `evidence.py --check`: **PASS**.
+- Package SHA256 manifest: **98/98 verified**.
+- Evidence-validation and route-catalog publication jobs: **SUCCESS**.
+- The stale-evidence refresh job was correctly skipped because all six generated artifacts were already current.
+
+The final committed-evidence and route-catalog gates now pass. The matrix classifications remain unchanged.
  
 ## Acceptance boundary
 
