@@ -65,8 +65,15 @@ class TypedEventContractTests(unittest.TestCase):
                 payload={"evidence_ids": ["e1", "e2"], "window": 3, "horizon": 7}
             ))
 
-    def test_typed_event_is_not_misrouted_to_decision_workflow(self):
-        self.inbox.enqueue_typed("operator", self.envelope())
+    def test_unimplemented_typed_event_is_not_misrouted_to_decision_workflow(self):
+        event = self.envelope(
+            event_id="case-event-1",
+            event_type="CaseSubmitted",
+            idempotency_key="case-request-1",
+            payload={"decision_id": "D-1", "owner": "operator", "department": "sales",
+                     "due_day": "2026-12-20", "objective": "MINIMUM", "target": "10"}
+        )
+        self.inbox.enqueue_typed("operator", event)
         result = self.inbox.step("auditor")
         self.assertEqual(result["state"], "BLOCKED")
         self.assertEqual(result["reason"], "TYPED_HANDLER_NOT_YET_REGISTERED")
