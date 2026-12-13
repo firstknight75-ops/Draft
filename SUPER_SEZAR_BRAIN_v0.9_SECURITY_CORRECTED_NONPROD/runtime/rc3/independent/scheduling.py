@@ -1,0 +1,123 @@
+"""Deterministic bounded-work search for dependency-aware multi-period schedules."""
+from decimal import Decimal, localcontext
+import heapq
+
+from .intelligence import Intelligence, number, snapshot
+
+
+def solve(periods, capacities, candidates, budget):
+    """Return an incumbent and a proof flag; a search limit is never called exact."""
+    remaining = {key: set(item["requires"]) for key,item in candidates.items()}
+    followers = {key: [] for key in candidates}
+    for key, parents in remaining.items():
+        for parent in parents:
+            followers[parent].append(key)
+    available = [(-candidates[key]["priority"], key) for key, parents in remaining.items() if not parents]
+    heapq.heapify(available)
+    ordered = []
+    while available:
+        _, key = heapq.heappop(available)
+        ordered.append(key)
+        for follower in followers[key]:
+            remaining[follower].remove(key)
+            if not remaining[follower]:
+                heapq.heappush(available, (-candidates[follower]["priority"], follower))
+    if len(ordered) != len(candidates):
+        return {"status":"DEPENDENCY_CYCLE", "blocked":sorted(key for key, parents in remaining.items() if parents)}
+    suffix = [Decimal(0)]*(len(ordered)+1)
+    for i in reversed(range(len(ordered))):
+        suffix[i]=suffix[i+1]+max(Decimal(0),candidates[ordered[i]]["value"])
+    free=[dict(capacities[p]) for p in periods]
+    placed={}
+    best={}
+    best_value=Decimal(0)
+    best_priority=0
+    nodes=0
+    bounded=False
+
+    def search(index,value,points):
+        nonlocal best,best_value,best_priority,nodes,bounded
+        if nodes == budget:
+            bounded=True
+            return
+        nodes+=1
+        if (value,points) > (best_value,best_priority):
+            best_value,best_priority=value,points
+            best=dict(placed)
+        if index==len(ordered) or value+suffix[index]<best_value:
+            return
+        key=ordered[index]
+        item=candidates[key]
+        predecessors=item["requires"]
+        if all(parent in placed for parent in predecessors):
+            earliest=max([item["earliest"],*(placed[p]+candidates[p]["duration"] for p in predecessors)])
+            duration=item["duration"]
+            for start in range(earliest,item["latest"]-duration+2):
+                slots=free[start:start+duration]
+                if all(all(room.get(r,Decimal(0))>=amount for r,amount in item["resources"].items())
+                       for room in slots) and all(conflict not in placed for conflict in item["conflicts"]):
+                    for room in slots:
+                        for r,amount in item["resources"].items():
+                            room[r]-=amount
+                    placed[key]=start
+                    search(index+1,value+item["value"],points+item["priority"])
+                    del placed[key]
+                    for room in slots:
+                        for r,amount in item["resources"].items():
+                            room[r]+=amount
+                if bounded:
+                    return
+        search(index+1,value,points)
+
+    search(0,Decimal(0),0)
+    return {"status":"BOUNDED_FEASIBLE" if bounded else "OPTIMAL",
+            "upper_value_bound":str(suffix[0] if bounded else best_value),"objective_value":str(best_value),
+            "nodes":nodes,"schedule":{k:{"start":periods[v],"finish":periods[v+candidates[k]["duration"]-1]}
+                                    for k,v in sorted(best.items())},
+            "deferred":[k for k in ordered if k not in best],"search_order":ordered}
+
+
+class Scheduling(Intelligence):
+    def evaluate(self,actor,company,periods,capacities,initiatives,*,node_budget=100000):
+        self._scope(actor,company)
+        if (not isinstance(periods,list) or not 1<=len(periods)<=104
+                or any(not isinstance(p,str) or not p.strip() for p in periods) or len(set(periods))!=len(periods)
+                or not isinstance(capacities,dict) or capacities.keys()!=set(periods)
+                or not isinstance(initiatives,dict) or not 1<=len(initiatives)<=250
+                or type(node_budget) is not int or not 1<=node_budget<=200000):
+            raise ValueError("invalid explicit planning horizon, portfolio size or search budget")
+        limits={}
+        for period,row in capacities.items():
+            if not isinstance(row,dict) or not row:
+                raise ValueError("each period requires a resource map")
+            limits[period]={r:number(v) for r,v in row.items()}
+        resources=set.intersection(*(set(row) for row in limits.values()))
+        data={}
+        with self.brain.db.transaction() as conn, localcontext() as context:
+            context.prec=64
+            for key,row in sorted(initiatives.items()):
+                if (not isinstance(key,str) or not key.strip() or not isinstance(row,dict)
+                        or row.keys()!={"value","priority","earliest","latest","duration","resources",
+                                        "requires","conflicts","evidence_ids"}
+                        or type(row["priority"]) is not int or not 0<=row["priority"]<=100
+                        or type(row["duration"]) is not int or not 1<=row["duration"]<=len(periods)
+                        or row["earliest"] not in periods or row["latest"] not in periods
+                        or periods.index(row["earliest"])>periods.index(row["latest"])
+                        or not isinstance(row["resources"],dict) or row["resources"].keys()-resources):
+                    raise ValueError("invalid initiative")
+                for field in ("requires","conflicts"):
+                    refs=row[field]
+                    if not isinstance(refs,list) or any(not isinstance(ref,str) or ref==key or ref not in initiatives for ref in refs):
+                        raise ValueError("invalid relationship")
+                self._evidence(conn,row["evidence_ids"])
+                data[key]={**row,"value":number(row["value"],signed=True),
+                           "earliest":periods.index(row["earliest"]),"latest":periods.index(row["latest"]),
+                           "resources":{r:number(v) for r,v in row["resources"].items()},
+                           "conflicts":set(row["conflicts"])}
+            for key,row in data.items():
+                for other in list(row["conflicts"]):
+                    data[other]["conflicts"].add(key)
+            result=solve(periods,limits,data,node_budget)
+            return snapshot(self.brain,conn,actor,"period_schedule/v1",company,
+                            {"periods":periods,"capacities":capacities,"initiatives":initiatives,
+                             "node_budget":node_budget},result)
