@@ -106,6 +106,39 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(self.brain.db.one(
             "SELECT state FROM data_requirements WHERE requirement_id='REQ-1'")["state"], "FULFILLED")
 
+    def test_data_arrival_wakes_event_waiting_on_named_requirement(self):
+        waiter = self.envelope(
+            event_id="data-waiter-1", event_type="DataRequired",
+            idempotency_key="data-waiter-key", priority=5,
+            payload={"requirement_id": "REQ-WAITER", "entity_type": "product",
+                     "entity_id": "P-WAIT", "evidence_kind": "demand_actual", "details": {}}
+        )
+        self.inbox.enqueue_typed("operator", waiter)
+        required = self.envelope(
+            event_id="data-request-link", event_type="DataRequired",
+            idempotency_key="data-request-link-key", priority=0,
+            payload={"requirement_id": "REQ-LINK", "entity_type": "product",
+                     "entity_id": "P-WAIT", "evidence_kind": "demand_actual",
+                     "details": {"dependent_event_id": "data-waiter-1"}}
+        )
+        self.inbox.enqueue_typed("operator", required)
+        self.assertEqual(self.inbox.step("auditor")["event_id"], "data-request-link")
+        self.assertEqual(self.inbox.status("auditor", "data-waiter-1")["state"],
+                         "WAITING_FOR_EVIDENCE")
+        evidence = self.brain.ingest("operator", "demand_actual", "fixture", [{
+            "company": "A", "product": "P-WAIT", "day": "2026-12-01", "units": "2"
+        }], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"][0]["id"]
+        arrived = self.envelope(
+            event_id="data-arrived-link", event_type="DataArrived",
+            idempotency_key="data-arrived-link-key", priority=0,
+            payload={"requirement_id": "REQ-LINK", "evidence_id": evidence,
+                     "evidence_kind": "demand_actual"}
+        )
+        self.inbox.enqueue_typed("operator", arrived)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        self.assertEqual(self.inbox.status("auditor", "data-waiter-1")["state"], "QUEUED")
+
     def test_context_revision_invalidates_only_matching_queued_entity_events(self):
         pending = self.envelope(
             event_id="pending-data-1", event_type="DataRequired",
