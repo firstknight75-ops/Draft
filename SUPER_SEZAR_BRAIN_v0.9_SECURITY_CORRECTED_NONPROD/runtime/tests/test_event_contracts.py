@@ -247,6 +247,66 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(len(history), 1)
         self.assertEqual(history[0]["revision"], 1)
 
+    def test_case_submitted_creates_real_accountability_case(self):
+        evidence = self.brain.ingest("operator", "inventory", "fixture", [{
+            "company": "A", "product": "P-CASE", "day": "2026-12-01",
+            "on_hand": "12", "average_daily_demand": "5",
+            "demand_sd_daily": "1", "lead_time_days": "3"
+        }], {"company": "company", "product": "product", "day": "day",
+             "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+             "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
+           "2026-12-13")["records"][0]["id"]
+        decision = self.brain.recommend("operator", evidence)
+        event = self.envelope(
+            event_id="case-real-1", event_type="CaseSubmitted",
+            idempotency_key="case-real-key",
+            payload={"decision_id": decision["decision_id"], "owner": "operator",
+                     "department": "operations", "due_day": "2026-12-20",
+                     "objective": "MINIMUM", "target": "10"}
+        )
+        self.inbox.enqueue_typed("operator", event)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        case_id = result["receipt"]["case_id"]
+        case = self.brain.db.one("SELECT * FROM management_cases WHERE id=?", (case_id,))
+        self.assertEqual(case["decision_id"], decision["decision_id"])
+        self.assertEqual(case["state"], "ASSIGNED")
+
+    def test_decision_approval_and_execution_events_use_existing_workflow(self):
+        evidence = self.brain.ingest("operator", "inventory", "fixture", [{
+            "company": "A", "product": "P-WF", "day": "2026-12-01",
+            "on_hand": "12", "average_daily_demand": "5",
+            "demand_sd_daily": "1", "lead_time_days": "3"
+        }], {"company": "company", "product": "product", "day": "day",
+             "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+             "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
+           "2026-12-13")["records"][0]["id"]
+        from rc3.independent.workflow import DecisionWorkflow
+        workflow = DecisionWorkflow(self.brain)
+        workflow.apply("operator", "wf-draft", "WF-TYPED", 0, "draft",
+                       {"evidence_id": evidence, "kind": "inventory"})
+        workflow.apply("operator", "wf-evaluate", "WF-TYPED", 1, "evaluate")
+        workflow.apply("operator", "wf-recommend", "WF-TYPED", 2, "recommend")
+        approved = self.envelope(
+            event_id="wf-approve-typed", event_type="DecisionApproved",
+            idempotency_key="wf-approve-key", actor_id="reviewer",
+            payload={"workflow_id": "WF-TYPED", "expected_revision": 3}
+        )
+        self.inbox.enqueue_typed("reviewer", approved)
+        approval = self.inbox.step("auditor")
+        self.assertEqual(approval["state"], "COMPLETED")
+        self.assertEqual(approval["receipt"]["workflow"]["state"], "APPROVED")
+        executed = self.envelope(
+            event_id="wf-execute-typed", event_type="DecisionExecuted",
+            idempotency_key="wf-execute-key",
+            payload={"workflow_id": "WF-TYPED", "expected_revision": 4,
+                     "execution_ref": "FIXTURE-EXEC-1"}
+        )
+        self.inbox.enqueue_typed("operator", executed)
+        execution = self.inbox.step("auditor")
+        self.assertEqual(execution["state"], "COMPLETED")
+        self.assertEqual(execution["receipt"]["workflow"]["state"], "EXECUTED")
+
     def test_forecast_requested_routes_to_real_forecast_engine(self):
         evidence = self.brain.ingest("operator", "demand_actual", "fixture", [
             {"company": "A", "product": "P-1", "day": "2026-12-01", "units": "2"},
