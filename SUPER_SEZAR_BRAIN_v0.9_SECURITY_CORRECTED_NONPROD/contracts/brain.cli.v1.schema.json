@@ -82,7 +82,37 @@
         "input": {
           "type": "object"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "event_submit"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "envelope"
+                ],
+                "properties": {
+                  "envelope": {
+                    "$ref": "#/$defs/eventEnvelope"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
     },
     "response": {
       "oneOf": [
@@ -127,6 +157,106 @@
           "additionalProperties": false
         }
       ]
+    },
+    "eventEnvelope": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "company_id",
+        "actor_id",
+        "idempotency_key",
+        "payload"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "event_type": {
+          "enum": [
+            "ForecastRequested",
+            "CaseSubmitted",
+            "PolicyConflictDetected",
+            "DataRequired",
+            "DataArrived",
+            "ContextVersionChanged",
+            "DependencyChanged",
+            "OutcomeRecorded",
+            "DecisionApproved",
+            "DecisionRejected",
+            "DecisionExecuted",
+            "DecisionOutcomeMeasured",
+            "EvidenceConflictDetected"
+          ]
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "company_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actor_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "correlation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "causation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entity_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entity_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entity_revision": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "occurred_at": {
+          "type": "string"
+        },
+        "received_at": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "oneOf": [
