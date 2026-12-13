@@ -5,14 +5,14 @@
 Create a reproducible, source-derived map of the declared CLI operations and the three literal action registries currently identified in Prompt 02E:
 
 - `contracts/brain.cli.v1.schema.json` → `runtime/rc3/independent/__main__.py:invoke`
-- `management.py:STEPS`
+- `management.py:STEPS` (classified as an internal action registry because `invoke` exposes `management_read` but no CLI route to `Management.apply`)
 - `workflow.py:TRANSITIONS` plus its explicit `draft` and `supersede` actions
 - `reconciliation.py:TRANSITIONS`
 
 ## What the catalog proves
 
 - Each operation declared by the CLI request schema has one exact dispatch route in the `invoke` AST.
-- Each action in the three registries maps to an existing handler or transition method.
+- Each action in the three registries maps to an existing handler or transition method. Management.STEPS is deliberately not classified as a public CLI route.
 - The exact source references and the route mechanism are recorded.
 - Transaction boundaries are only stated where the wrapper is explicit in source.
 

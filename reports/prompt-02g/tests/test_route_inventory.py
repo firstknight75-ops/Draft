@@ -25,12 +25,18 @@ class OperationalRouteInventoryTests(unittest.TestCase):
 
     def test_all_three_action_registries_resolve_to_existing_handlers(self):
         dynamic = [row for row in self.rows if row["route_family"] == "DYNAMIC_ACTION"]
-        self.assertGreaterEqual(len(dynamic), 28)
-        self.assertTrue(all(row["route_handler"] and row["source_reference"] for row in dynamic))
-        self.assertTrue(all(row["required_role"] for row in dynamic))
-        self.assertTrue(any(row["route_id"] == "management:publish_learning" for row in dynamic))
+        internal = [row for row in self.rows if row["route_family"] == "INTERNAL_ACTION_REGISTRY"]
+        self.assertEqual(len(dynamic), 14)
+        self.assertEqual(len(internal), 16)
+        self.assertEqual(self.summary["registry_action_routes"], 30)
+        self.assertTrue(all(row["route_handler"] and row["source_reference"] for row in dynamic + internal))
+        self.assertTrue(all(row["required_role"] for row in dynamic + internal))
+        self.assertTrue(any(row["route_id"] == "management:publish_learning" for row in internal))
         self.assertTrue(any(row["route_id"] == "workflow:supersede" for row in dynamic))
         self.assertTrue(any(row["route_id"] == "reconciliation:UNDER_REVIEW/supersede" for row in dynamic))
+        management = next(row for row in internal if row["route_id"] == "management:approve")
+        self.assertEqual(management["public_operation"], "")
+        self.assertIn("no CLI route", management["limitation"])
 
     def test_transaction_claims_are_limited_to_proven_wrappers(self):
         dynamic = [row for row in self.rows if row["route_family"] == "DYNAMIC_ACTION"]
