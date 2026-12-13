@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/02e-csv-evidence-persistence
+      - engineering/prompt-02f-recommendation-idempotency
     paths:
       - "reports/prompt-02e/**"
       - ".github/workflows/**"

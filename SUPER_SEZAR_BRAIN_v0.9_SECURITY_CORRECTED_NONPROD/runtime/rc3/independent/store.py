@@ -62,7 +62,8 @@ class Brain:
                                   5: SCHEMA.with_name("schema_v6.sql"),
                                   6: SCHEMA.with_name("schema_v7.sql"),
                                   7: SCHEMA.with_name("schema_v8.sql"),
-                                  8: SCHEMA.with_name("schema_v9.sql")}
+                                  8: SCHEMA.with_name("schema_v9.sql"),
+                                  9: SCHEMA.with_name("schema_v10.sql")}
                     while version in migrations:
                         self._apply_schema(connection, migrations[version])
                         if version == 8:

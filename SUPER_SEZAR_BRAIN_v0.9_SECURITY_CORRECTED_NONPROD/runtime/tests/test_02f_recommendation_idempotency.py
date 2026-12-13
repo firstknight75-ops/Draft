@@ -36,7 +36,8 @@ class RecommendationIdempotency(TestCase):
         second = self.brain.recommend("op", evidence, idempotency_key="req-001")
         self.assertEqual(second, first)
         self.assertEqual(self.counts(), (1, 1, 1))
-        self.assertEqual(checkpoint(self.brain, "aud"), checkpoint(self.brain, "aud"))
+        audit = checkpoint(self.brain, "aud")
+        self.assertEqual(checkpoint(self.brain, "aud"), audit)
 
         self.brain.db.close()
         self.brain = Brain(self.directory, self.principals, company="ACME")
@@ -99,6 +100,23 @@ class RecommendationIdempotency(TestCase):
         result = self.brain.recommend("op", evidence, idempotency_key="retry-req")
         self.assertEqual(self.counts(), (1, 1, 1))
         self.assertEqual(self.brain.recommend("op", evidence, idempotency_key="retry-req"), result)
+
+
+    def test_keyed_replay_is_stable_after_evidence_becomes_conflicted(self):
+        evidence = self.inventory_evidence()
+        first = self.brain.recommend("op", evidence, idempotency_key="conflict-replay")
+        changed = {
+            "company": "ACME", "product": "P", "day": "2026-12-11",
+            "on_hand": "9", "average_daily_demand": "1",
+            "demand_sd_daily": "0", "lead_time_days": "1",
+        }
+        self.brain.ingest(
+            "op", "inventory", "conflicting-fixture", [changed],
+            {key: key for key in changed}, "2026-12-12"
+        )
+        second = self.brain.recommend("op", evidence, idempotency_key="conflict-replay")
+        self.assertEqual(second, first)
+        self.assertEqual(self.counts(), (1, 1, 1))
 
     def test_invalid_idempotency_keys_are_rejected(self):
         evidence = self.inventory_evidence()
