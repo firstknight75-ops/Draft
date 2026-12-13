@@ -94,6 +94,27 @@ def verify():
         assert call("auditor", "event_cancel", {"event_id": "Q-2"})["state"] == "CANCELLED"
         assert call("auditor", "pending_intelligence") == []
 
+        typed = {
+            "event_id": "CLI-DATA-1", "event_type": "DataRequired", "schema_version": 1,
+            "company_id": "A", "actor_id": "operator", "idempotency_key": "CLI-DATA-KEY",
+            "correlation_id": "CLI-DATA-CORR", "causation_id": None,
+            "entity_type": "product", "entity_id": "P-CLI", "entity_revision": 1,
+            "priority": 1, "occurred_at": "2026-12-13T10:00:00Z",
+            "received_at": "2026-12-13T10:00:01Z",
+            "payload": {"requirement_id": "CLI-REQ-1", "entity_type": "product",
+                        "entity_id": "P-CLI", "evidence_kind": "demand_actual", "details": {}}
+        }
+        assert call("operator", "event_submit", {"envelope": typed})["state"] == "QUEUED"
+        claim = call("auditor", "event_worker_claim", {"worker_id": "cli-worker", "lease_seconds": 30})
+        assert claim["state"] == "CLAIMED" and claim["event_id"] == "CLI-DATA-1"
+        processed = call("auditor", "event_worker_process", {
+            "event_id": claim["event_id"], "worker_id": claim["worker_id"],
+            "lease_token": claim["lease_token"]})
+        assert processed["state"] == "COMPLETED"
+        assert call("auditor", "event_worker_recover")["count"] == 0
+        assert call("auditor", "context_revision", {"dimension": "pricing"}) == []
+        assert call("auditor", "dependency_inspect", {"event_id": "CLI-DATA-1"})["dependencies"] == []
+
         event("draft", 0, payload={"kind": "inventory", "evidence_id": evidence})
         event("evaluate", 1)
         recommendation = event("recommend", 2)
