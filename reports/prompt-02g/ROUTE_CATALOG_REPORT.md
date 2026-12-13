@@ -27,7 +27,7 @@ Each route records its handler expression, dispatch mechanism, source references
 
 ## Verification
 
-GitHub Actions: [Run 28 — 02E Evidence Persistence Validation](https://github.com/firstknight75-ops/Draft/actions/runs/49126911007)
+GitHub Actions: [Run 29 — 02E Evidence Persistence Validation](https://github.com/firstknight75-ops/Draft/actions/runs/49127275751)
 
 - Route-catalog tests: **5/5 passed**.
 - Full runtime regression: **115/115 passed**.
@@ -39,7 +39,7 @@ GitHub Actions: [Run 28 — 02E Evidence Persistence Validation](https://github.
 - Package `SHA256SUMS`: **95/95 entries verified**.
 - Both CI jobs, including the generated-catalog publication job: **SUCCESS**.
 
-Validated code commit before the generated-artifact publication step: `428cf0a0a516b4abb1fc0ad3d34bb7a4000af057`.
+Validated commit including the generated-artifact publication step: `288ae2bdd22377f0823d355459b6848f9ab67713`.
 
 ## Scope boundaries
 
