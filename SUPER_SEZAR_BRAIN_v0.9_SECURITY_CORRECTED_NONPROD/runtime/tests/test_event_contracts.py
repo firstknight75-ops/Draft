@@ -70,3 +70,20 @@ class TypedEventContractTests(unittest.TestCase):
         result = self.inbox.step("auditor")
         self.assertEqual(result["state"], "BLOCKED")
         self.assertEqual(result["reason"], "TYPED_HANDLER_NOT_YET_REGISTERED")
+
+    def test_forecast_requested_routes_to_real_forecast_engine(self):
+        evidence = self.brain.ingest("operator", "demand_actual", "fixture", [
+            {"company": "A", "product": "P-1", "day": "2026-12-01", "units": "2"},
+            {"company": "A", "product": "P-1", "day": "2026-12-02", "units": "4"},
+            {"company": "A", "product": "P-1", "day": "2026-12-03", "units": "6"},
+        ], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"]
+        event = self.envelope(payload={
+            "evidence_ids": [row["id"] for row in evidence],
+            "window": 2, "horizon": 1
+        })
+        self.inbox.enqueue_typed("operator", event)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(result["event_type"], "ForecastRequested")
+        self.assertIsNotNone(result["receipt"]["forecast_version"])
