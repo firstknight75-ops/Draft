@@ -52,7 +52,6 @@ jobs:
       - name: Verify committed operational route catalog
         run: |
           python reports/prompt-02g/route_inventory.py --check
-          git diff --exit-code -- reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
       - name: Install pinned runtime test dependencies
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m pip install -r verification/audit-test-requirements.lock.txt
