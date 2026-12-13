@@ -83,7 +83,7 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.service.review_impact("rev", correction_id, "first-request", object_id,
                                    "request_recalculation", "AUTH-REQUEST-1")
         output_after_first_request = Intelligence(self.brain).performance(
-            "aud", "ACME", [replacement_id], ["site"])
+            "aud", "ACME", [replacement_id], ["site"], recalculation_request_id="first-request")
         self.service.review_impact("rev", correction_id, "second-request", object_id,
                                    "request_recalculation", "AUTH-REQUEST-2")
         before = checkpoint(self.brain, "aud")
@@ -99,7 +99,7 @@ class RecalculationOrderingTests(unittest.TestCase):
                          ["request_recalculation", "request_recalculation"])
 
         output_after_second_request = Intelligence(self.brain).performance(
-            "aud", "ACME", [replacement_id], ["site"])
+            "aud", "ACME", [replacement_id], ["site"], recalculation_request_id="second-request")
         # Content-addressed persistence reuses the same immutable output ID;
         # the second calculation_run event must still prove a fresh invocation.
         self.assertEqual(output_after_second_request["version"], output_after_first_request["version"])

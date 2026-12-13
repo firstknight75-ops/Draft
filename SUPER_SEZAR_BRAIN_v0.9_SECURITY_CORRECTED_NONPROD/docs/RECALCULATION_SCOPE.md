@@ -35,10 +35,11 @@ The history evidence identifiers and forecasted values are not compared: evidenc
 1. A reviewer records `request_recalculation` for the affected object.
 2. The replacement evidence must be current.
 3. The proposed replacement output must depend on that replacement evidence and have the same object kind.
-4. Its normalized calculation scope must equal the historical output's scope.
+4. The output-generation call must carry the current `recalculation_request_id`, producing a request-bound calculation-run event even when immutable content-addressed storage reuses an existing output ID.
+5. Its normalized calculation scope must equal the historical output's scope.
 5. Only then is `record_recalculation` committed with its audit event and idempotent request receipt.
 
-A failed scope check must leave no review event or request receipt, so a caller may retry the same request ID with a valid output.
+A failed scope or ordering check must leave no review event or request receipt, so a caller may retry the same request ID with a valid output.
 
 ## Acceptance boundary
 

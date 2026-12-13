@@ -97,7 +97,7 @@ class RecalculationScopeTests(unittest.TestCase):
                                    "request_recalculation", "AUTH-REQUEST")
 
         wrong_scope = Intelligence(self.brain).performance(
-            "aud", "ACME", [replacement_id], ["product"])
+            "aud", "ACME", [replacement_id], ["product"], recalculation_request_id="request-recalc")
         audit_before_rejection = checkpoint(self.brain, "aud")
         history_before_rejection = self.service.impacts("aud", correction_id)["review_history"]
         with self.assertRaisesRegex(ValueError, "calculation scope"):
@@ -110,7 +110,7 @@ class RecalculationScopeTests(unittest.TestCase):
 
         # The rejected attempt must not reserve the request ID or append an audit event.
         correct_scope = Intelligence(self.brain).performance(
-            "aud", "ACME", [replacement_id], ["site"])
+            "aud", "ACME", [replacement_id], ["site"], recalculation_request_id="request-recalc")
         accepted = self.service.review_impact("rev", correction_id, "record-recalc", object_id,
                                               "record_recalculation", "AUTH-RECORD",
                                               replacement_output_id=correct_scope["version"])

@@ -291,10 +291,10 @@ class GovernedEvidence(TestCase):
                               effective_at="2026-12-11T00:00:00Z")
         inputs = [earlier, correction["replacement_id"]]
         shorter = forecasts.create("op", inputs, 1, 1)
-        matching = forecasts.create("op", inputs, 1, 2)
         cid = correction["correction_id"]
         version = prior["version"]
         self.r.review_impact("rev", cid, "request", version, "request_recalculation", "approval")
+        matching = forecasts.create("op", inputs, 1, 2, recalculation_request_id="request")
         before = checkpoint(self.brain, "aud")
         with self.assertRaisesRegex(ValueError, "replacement output must match calculation scope"):
             self.r.review_impact("rev", cid, "receipt", version, "record_recalculation",
