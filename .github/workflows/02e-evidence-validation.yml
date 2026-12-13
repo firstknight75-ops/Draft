@@ -168,7 +168,13 @@ jobs:
           python reports/prompt-02g/route_inventory.py
           git add reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
           if [ "$GITHUB_REF_NAME" = "engineering/prompt-02h-recalculation-scope-integrity" ]; then
-            git add reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.csv reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv
+            git add \
+            reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.csv \
+            reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.md \
+            reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv \
+            reports/prompt-02e/ENTRYPOINT_INVENTORY_VALIDATION.json \
+            reports/prompt-02e/MATRIX_RECONCILIATION.json \
+            reports/prompt-02e/EVIDENCE_RECONCILIATION.json
           fi
           if git diff --cached --quiet; then
             echo "Route catalog is already current."
