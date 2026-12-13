@@ -5,8 +5,10 @@ on:
     branches:
       - fix/02e-csv-evidence-persistence
       - engineering/prompt-02f-recommendation-idempotency
+      - engineering/prompt-02g-operational-route-catalog
     paths:
       - "reports/prompt-02e/**"
+      - "reports/prompt-02g/**"
       - ".github/workflows/**"
       - "reports/prompt-02d/**"
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"
@@ -33,6 +35,14 @@ jobs:
       - name: Generate 02E evidence artifacts
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python ../reports/prompt-02e/evidence.py
+      - name: Generate operational route catalog
+        run: python reports/prompt-02g/route_inventory.py
+      - name: Test operational route catalog
+        run: python -m unittest discover -s reports/prompt-02g/tests -p "test_*.py" -v
+      - name: Verify committed operational route catalog
+        run: |
+          python reports/prompt-02g/route_inventory.py --check
+          git diff --exit-code -- reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
       - name: Install pinned runtime test dependencies
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m pip install -r verification/audit-test-requirements.lock.txt
