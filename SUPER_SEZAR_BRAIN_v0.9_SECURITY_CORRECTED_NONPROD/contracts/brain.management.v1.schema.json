@@ -1,0 +1,1559 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sezar:management:v1",
+  "title": "General management lifecycle v1",
+  "$defs": {
+    "AnalyticalSnapshot": {
+      "type": "object",
+      "required": [
+        "version",
+        "kind",
+        "company",
+        "inputs",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "inputs": {
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "MeasurementPlan": {
+      "type": "object",
+      "required": [
+        "subject",
+        "metric",
+        "unit",
+        "baseline",
+        "target",
+        "expected",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "baseline": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string",
+              "pattern": "^[+-]?[0-9]{1,24}(\\.[0-9]{1,12})?$"
+            }
+          ]
+        },
+        "target": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string",
+              "pattern": "^[+-]?[0-9]{1,24}(\\.[0-9]{1,12})?$"
+            }
+          ]
+        },
+        "expected": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string",
+              "pattern": "^[+-]?[0-9]{1,24}(\\.[0-9]{1,12})?$"
+            }
+          ]
+        },
+        "start": {
+          "type": "string",
+          "format": "date"
+        },
+        "end": {
+          "type": "string",
+          "format": "date"
+        },
+        "entity_type": {
+          "enum": [
+            "product",
+            "customer",
+            "supplier",
+            "branch",
+            "warehouse",
+            "department",
+            "employee",
+            "role",
+            "sales_team",
+            "route",
+            "service",
+            "business_unit",
+            "company"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^([A-Z]{3}|NONE)$"
+        },
+        "aggregation": {
+          "enum": [
+            "sum",
+            "mean",
+            "last"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "dependentRequired": {
+        "entity_type": [
+          "currency",
+          "aggregation"
+        ],
+        "currency": [
+          "entity_type",
+          "aggregation"
+        ],
+        "aggregation": [
+          "entity_type",
+          "currency"
+        ]
+      }
+    },
+    "ManagementIssue": {
+      "type": "object",
+      "required": [
+        "contract",
+        "company",
+        "snapshot_id",
+        "classification",
+        "severity",
+        "subject",
+        "dimensions",
+        "start",
+        "end",
+        "evidence_ids",
+        "lineage",
+        "confidence_limitations",
+        "conflict_details",
+        "advisory_lesson",
+        "finding"
+      ],
+      "properties": {
+        "contract": {
+          "const": "ManagementIssue/v1"
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "classification": {
+          "enum": [
+            "deviation",
+            "risk",
+            "opportunity",
+            "data_conflict"
+          ]
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
+          }
+        },
+        "start": {
+          "type": "string",
+          "format": "date"
+        },
+        "end": {
+          "type": "string",
+          "format": "date"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "lineage": {
+          "type": "object"
+        },
+        "confidence_limitations": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "conflict_details": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "advisory_lesson": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finding": {
+          "type": "object",
+          "required": [
+            "analysis_kind",
+            "basis"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "DecisionProposal": {
+      "type": "object",
+      "required": [
+        "contract",
+        "issue_id",
+        "strategy_snapshot_id",
+        "recommendation",
+        "measurement"
+      ],
+      "properties": {
+        "contract": {
+          "const": "DecisionProposal/v1"
+        },
+        "issue_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "strategy_snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recommendation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "measurement": {
+          "$ref": "#/$defs/MeasurementPlan"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DecisionRevision": {
+      "type": "object",
+      "required": [
+        "contract",
+        "company",
+        "decision_id",
+        "issue_id",
+        "revision",
+        "proposal_id",
+        "snapshot_id",
+        "strategy_snapshot_id",
+        "alternatives",
+        "evaluation",
+        "objectives",
+        "recommendation",
+        "measurement",
+        "uncertainty"
+      ],
+      "properties": {
+        "contract": {
+          "const": "DecisionRevision/v1"
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "decision_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "issue_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "proposal_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "strategy_snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "alternatives": {
+          "type": "object"
+        },
+        "evaluation": {
+          "type": "object"
+        },
+        "objectives": {
+          "type": "object"
+        },
+        "recommendation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "measurement": {
+          "$ref": "#/$defs/MeasurementPlan"
+        },
+        "uncertainty": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Approval": {
+      "type": "object",
+      "required": [
+        "contract",
+        "reviewer",
+        "decision_hash",
+        "approved_at"
+      ],
+      "properties": {
+        "contract": {
+          "const": "Approval/v1"
+        },
+        "reviewer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "decision_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ResponsibilityAssignment": {
+      "type": "object",
+      "required": [
+        "contract",
+        "owner",
+        "responsibilities",
+        "deadline",
+        "assigned_by",
+        "approval_id",
+        "required_evidence"
+      ],
+      "properties": {
+        "contract": {
+          "const": "ResponsibilityAssignment/v1"
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "responsibilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
+          }
+        },
+        "deadline": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "assigned_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "approval_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "required_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExecutionRequest": {
+      "type": "object",
+      "required": [
+        "contract",
+        "company",
+        "decision_hash",
+        "adapter",
+        "released_at",
+        "assignment_id",
+        "deadline",
+        "alternative",
+        "responsibilities",
+        "subject",
+        "alternative_inputs"
+      ],
+      "properties": {
+        "contract": {
+          "const": "ExecutionRequest/v1"
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "decision_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "adapter": {
+          "const": "file-outbox/v1"
+        },
+        "released_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "assignment_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "deadline": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "alternative": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "responsibilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subject": {
+          "type": "string"
+        },
+        "alternative_inputs": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExecutionReceipt": {
+      "type": "object",
+      "required": [
+        "contract",
+        "issuer",
+        "request_id",
+        "decision_hash",
+        "phase",
+        "occurred_at",
+        "external_reference",
+        "observation_reference"
+      ],
+      "properties": {
+        "contract": {
+          "const": "ExecutionReceipt/v1"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "decision_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "phase": {
+          "enum": [
+            "acknowledgement",
+            "claim",
+            "corroboration"
+          ]
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "external_reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "observation_reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": false
+    },
+    "OutcomeMeasurement": {
+      "type": "object",
+      "required": [
+        "contract",
+        "measurement",
+        "observed_value",
+        "observed_on",
+        "corroboration_id",
+        "deltas",
+        "external_factors",
+        "uncertainty",
+        "attributed_impact"
+      ],
+      "properties": {
+        "contract": {
+          "const": "OutcomeMeasurement/v1"
+        },
+        "measurement": {
+          "$ref": "#/$defs/MeasurementPlan"
+        },
+        "observed_value": {
+          "type": "string",
+          "pattern": "^[+-]?[0-9]+(\\.[0-9]+)?$"
+        },
+        "observed_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "evidence_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "corroboration_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "deltas": {
+          "type": "object",
+          "required": [
+            "baseline",
+            "target",
+            "expected"
+          ],
+          "properties": {
+            "baseline": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "\\S"
+            },
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "\\S"
+            },
+            "expected": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "\\S"
+            }
+          },
+          "additionalProperties": false
+        },
+        "external_factors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "description",
+              "evidence_ids"
+            ],
+            "properties": {
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "pattern": "\\S"
+              },
+              "evidence_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "uncertainty": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "attributed_impact": {
+          "type": "null"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 366,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "evidence_kind": {
+          "const": "entity_observation"
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "data_sufficiency": {
+          "const": "ALL_REQUIRED_DAYS_OBSERVED"
+        }
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "evidence_id"
+          ]
+        },
+        {
+          "required": [
+            "evidence_ids",
+            "evidence_kind",
+            "observations",
+            "data_sufficiency"
+          ]
+        }
+      ]
+    },
+    "LearningProposal": {
+      "type": "object",
+      "required": [
+        "contract",
+        "proposer",
+        "track",
+        "classification",
+        "outcome_id",
+        "review_id",
+        "lesson",
+        "priority",
+        "replaces"
+      ],
+      "properties": {
+        "contract": {
+          "const": "LearningProposal/v1"
+        },
+        "proposer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "track": {
+          "const": "issue_advisory/v1"
+        },
+        "classification": {
+          "enum": [
+            "deviation",
+            "risk",
+            "opportunity",
+            "data_conflict"
+          ]
+        },
+        "outcome_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "review_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "lesson": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "priority": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "replaces": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "GovernanceEvent": {
+      "type": "object",
+      "required": [
+        "contract",
+        "event_id",
+        "issue_id",
+        "sequence",
+        "state",
+        "attempts",
+        "reason",
+        "result"
+      ],
+      "properties": {
+        "contract": {
+          "const": "GovernanceEvent/v1"
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "issue_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state": {
+          "enum": [
+            "QUEUED",
+            "RETRY",
+            "COMPLETED",
+            "DEAD",
+            "BLOCKED"
+          ]
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "GovernanceCommand": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "issue_id",
+        "expected_revision",
+        "action"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "issue_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "action": {
+          "enum": [
+            "open",
+            "propose",
+            "approve",
+            "reject",
+            "assign",
+            "request",
+            "measure",
+            "learn",
+            "acknowledge",
+            "claim",
+            "corroborate",
+            "dispatch",
+            "close",
+            "approve_learning",
+            "publish_learning",
+            "rollback_learning"
+          ]
+        },
+        "payload": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "predecessor_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "open"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "snapshot_id",
+                  "classification",
+                  "severity",
+                  "subject",
+                  "dimensions",
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "snapshot_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "classification": {
+                    "enum": [
+                      "deviation",
+                      "risk",
+                      "opportunity",
+                      "data_conflict"
+                    ]
+                  },
+                  "severity": {
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "\\S"
+                  },
+                  "dimensions": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "\\S"
+                    }
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "propose"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "strategy_snapshot_id",
+                  "measurement"
+                ],
+                "properties": {
+                  "strategy_snapshot_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "measurement": {
+                    "$ref": "#/$defs/MeasurementPlan"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "approve"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "decision_hash"
+                ],
+                "properties": {
+                  "decision_hash": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "reject"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "decision_hash",
+                  "reason"
+                ],
+                "properties": {
+                  "decision_hash": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "\\S"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "assign"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "owner",
+                  "responsibilities",
+                  "deadline"
+                ],
+                "properties": {
+                  "owner": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "\\S"
+                  },
+                  "responsibilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "\\S"
+                    }
+                  },
+                  "deadline": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "Z$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "request"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "adapter"
+                ],
+                "properties": {
+                  "adapter": {
+                    "const": "file-outbox/v1"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "measure"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "external_factors",
+                  "uncertainty"
+                ],
+                "properties": {
+                  "evidence_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "external_factors": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "description",
+                        "evidence_ids"
+                      ],
+                      "properties": {
+                        "description": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "\\S"
+                        },
+                        "evidence_ids": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "uncertainty": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "\\S"
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 366,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "required": [
+                      "evidence_id"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "evidence_ids"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "learn"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "lesson",
+                  "priority"
+                ],
+                "properties": {
+                  "lesson": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "\\S"
+                  },
+                  "priority": {
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "acknowledge"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "receipt",
+                  "signature"
+                ],
+                "properties": {
+                  "receipt": {
+                    "$ref": "#/$defs/ExecutionReceipt"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "\\S"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "claim"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "receipt",
+                  "signature"
+                ],
+                "properties": {
+                  "receipt": {
+                    "$ref": "#/$defs/ExecutionReceipt"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "\\S"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "corroborate"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [
+                  "receipt",
+                  "signature"
+                ],
+                "properties": {
+                  "receipt": {
+                    "$ref": "#/$defs/ExecutionReceipt"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "\\S"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "payload"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "dispatch"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "close"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "approve_learning"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "publish_learning"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "rollback_learning"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "StoredExecutionReceipt": {
+      "type": "object",
+      "required": [
+        "contract",
+        "receipt",
+        "signature",
+        "issuer_key",
+        "archived_public_key",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "contract": {
+          "const": "ExecutionReceipt/v1"
+        },
+        "receipt": {
+          "$ref": "#/$defs/ExecutionReceipt"
+        },
+        "signature": {
+          "type": "string"
+        },
+        "issuer_key": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "archived_public_key": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ACKNOWLEDGED",
+            "SIGNED_EXECUTOR_CLAIM",
+            "INDEPENDENT_SIGNED_CORROBORATION"
+          ]
+        }
+      }
+    }
+  }
+}
