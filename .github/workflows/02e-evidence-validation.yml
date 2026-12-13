@@ -1,0 +1,62 @@
+name: 02E Evidence Persistence Validation
+
+on:
+  push:
+    branches:
+      - fix/02e-csv-evidence-persistence
+    paths:
+      - "reports/prompt-02e/**"
+      - "reports/prompt-02d/**"
+      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/**"
+      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/contracts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate 02E evidence artifacts
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: python ../reports/prompt-02e/evidence.py
+      - name: Run CSV persistence regression tests
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: python -m unittest discover -s ../reports/prompt-02e/tests -p "test_*.py" -v
+      - name: Verify generated evidence snapshot
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: python ../reports/prompt-02e/evidence.py --check
+      - name: Verify both required CSV files exist and are non-empty
+        shell: bash
+        run: |
+          test -s reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.csv
+          test -s reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+          names = [
+              "reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.csv",
+              "reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv",
+          ]
+          for name in names:
+              with Path(name).open(encoding="utf-8", newline="") as handle:
+                  rows = list(csv.DictReader(handle))
+              assert rows, f"{name}: no data rows"
+              print(f"{name}: {len(rows)} data rows")
+          PY
+      - name: Upload generated evidence artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompt-02e-generated-evidence
+          path: |
+            reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.csv
+            reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv
+          if-no-files-found: error
+          retention-days: 14
