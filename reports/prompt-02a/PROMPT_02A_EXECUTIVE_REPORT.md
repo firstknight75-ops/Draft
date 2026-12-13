@@ -1,0 +1,13 @@
+# Prompt 02A executive decision
+
+**PARTIALLY VERIFIED — PROMPT 03 BLOCKED**
+
+Baseline `866563af72a207a8ec069f7554f9dc9801ac15bf` on `engineering/prompt-02-governed-evidence`. Target `engineering/prompt-02a-consumer-guard-verification`. The exact source tree contained 96 unchanged matching runtime-subtree blobs, including the prior corrections, schemas and original archive manifest. The final delivery commit is the immutable commit that contains this report; the executive response supplies its SHA. Protected branch heads were checked against the supplied SHAs. Files in this delivery are listed with their SHA-256 in SOURCE_AND_ARTIFACT_HASH_MANIFEST.json.
+
+Seven behavioral defects reproduced on the baseline: responsibility assignment, signed acknowledgement, claim and corroboration, case closure, forecast scoring, and catalog source authorization. The first five enabled a prohibited lifecycle mutation. Forecast scoring returned a new score based on affected training even with valid actuals. Catalog retrieval returned a context without checking mandatory signed source. Corrections are limited to `management.py`, `forecast.py`, and `catalog.py`; tests were appended to two existing suites without changing old assertions. Blocked management tests verify the failed-queue audit receipt separately from unchanged business artifacts and outbox bytes.
+
+**Coverage:** 20/31 (64.5%) evidence-dependent inventory entries have at least one independently verified 02A condition. This is not a full-consumer acceptance percentage. The 32nd inventory category, knowledge/skill promotion contracts with no evidence ID slot, is excluded from this denominator. The conservative condition matrix has 250 applicable pairs after excluding unsupported caller-selected historical cutoffs on ordinary current paths and the non-evidence-bearing promotion category. 28/250 (11.2%) pairs have a dedicated result, including unrelated positive controls and explicit temporal checks. The other 222 pairs are NOT TESTED. Grouped paths with only one particular entry point tested are not represented as fully verified.
+
+**Regression:** exact baseline 55/55; final 74/74 and repeat 74/74, zero failures or skips in either final run. The two pre-fix runs used to prove the seven defects are retained separately. Six local verification tools and schema meta-validation passed. Local restore and single-company directory isolation have specific fixture proof. Authentic historical database and on-premises deployment evidence are absent.
+
+**Release decision:** the identified defects are repaired in the tested paths. Verification coverage is incomplete. Prompt 03 remains blocked. Gate A, production, application integration and live deployment acceptance remain outside this result.

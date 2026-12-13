@@ -6,6 +6,7 @@ from decimal import Decimal
 import json
 from uuid import uuid4
 
+from .authority import require_authority
 from .data import decimal_string, fingerprint, stable
 
 KNOWLEDGE_TYPES = {"rule", "principle", "case_study", "lesson", "decision_pattern"}
@@ -185,4 +186,6 @@ class Catalog:
     def retrieve(self, actor, kind, evidence_id):
         self.brain.require(actor, "operator", "reviewer", "auditor")
         with self.brain.db.transaction() as connection:
-            return self.context(connection, kind, self.brain.evidence(connection, evidence_id, kind))
+            evidence = self.brain.evidence(connection, evidence_id, kind)
+            require_authority(self.brain, connection, evidence, kind)
+            return self.context(connection, kind, evidence)

@@ -1,0 +1,24 @@
+{
+  "baseline_commit": "866563af72a207a8ec069f7554f9dc9801ac15bf",
+  "baseline_tree": "181b29c63e6783350cc380bc22578ffda372e4a2",
+  "runtime_files_verified": 96,
+  "scope": "Current deltas only; the manifest excludes its own bytes and historical artifacts.",
+  "sha256": {
+    "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/catalog.py": "7696b81f39afc398cb183a66fd777513d5b0d1dc053f71e568c68822fe7fe32e",
+    "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/forecast.py": "d8f36c099969b3041cf7f1f810597dd1a42c015657e83774c25c5c7f5c5f92aa",
+    "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/management.py": "84686fad37a8d64e1dd6b6deacce8993e12c135dbbfd8d2e3294ded55c489c6f",
+    "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_general_management_lifecycle.py": "85679d8a8c8b415162f2eddcc239e76ad23724ff58b0f6b4d851b06892bce353",
+    "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_governed_evidence.py": "d180cb3f7a32cb3a91351611f4c1bc8c5a20ac43186d916378ed7d56af80dee3",
+    "reports/prompt-02a/CONSUMER_ELIGIBILITY_TEST_MATRIX.csv": "04d4a342dc39fa0735a4fd26d162ad2b14bc420a635ea983701018dcc7f26550",
+    "reports/prompt-02a/CONSUMER_EXECUTION_PATH_INVENTORY.md": "b2596344a985d8f7ebf77dd9d8eabb09bdd1cf02d08b11ab53abb5856a801c48",
+    "reports/prompt-02a/DATABASE_MIGRATION_AND_RECOVERY_REPORT.md": "60fbbd3294b2d8579b3fd8529c7513f3265013bc88f3487d9569686dca344370",
+    "reports/prompt-02a/DEPENDENCY_AND_IMPACT_VERIFICATION.md": "9bb06d99f313e46873b122ab96a63c6fbc9f1fc434ac839a99acc72354d368df",
+    "reports/prompt-02a/ISOLATION_AND_TENANT_BOUNDARY_REPORT.md": "85ffb6843a09cafe3c306bb8efbd486ad69d6a4ab3051a2a92a47669ae208bf1",
+    "reports/prompt-02a/OPEN_DEFECTS_AND_LIMITATIONS.md": "75d90257ca84011f41e7f03dd458a8613747409f8a121bc8658a03987dbca505",
+    "reports/prompt-02a/PROMPT_02A_EXECUTIVE_REPORT.md": "88f69d301694ed7f8f98f7443bb8d8f281046dabd7205ef6e8dfbfafc8a2d61a",
+    "reports/prompt-02a/REGRESSION_TEST_RESULTS.md": "4dec2022e7089f1fd24a45e1631dce2ece3563cfa6cff95f7497ae11f9dff2a7",
+    "reports/prompt-02a/REPRODUCIBILITY_INSTRUCTIONS.md": "e875b1f8e94738e76f2607c7823f955b808ecb86d884da103aa7a001d42bb8b7",
+    "reports/prompt-02a/TEMPORAL_AS_OF_VERIFICATION.md": "4d6abfc20d6dcb960c80d8db332e39831dbabad4a0691b7e2452d5f21d2c7248",
+    "reports/prompt-02a/TEST_EXECUTION_EVIDENCE.log": "6c2fdeb4ae30dab9f1a12c296e00c0a8e13c107ef2b18aa54b41a5956669d12c"
+  }
+}

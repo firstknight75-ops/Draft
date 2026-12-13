@@ -1,0 +1,5 @@
+# Database migration and recovery
+
+Prompt 02 and 02A both use schema v9. No schema migration, frozen database modification or historical manifest rewrite was introduced. The recovered exact Prompt 02 source subtree contained no .sqlite or .db file. No authentic archived Prompt 01, Prompt 02 pre-change or populated production database fixture was supplied. Those authenticity-dependent checks and migration interruption/rollback for such inputs are NOT TESTED.
+
+`test_02a_restore_and_separate_instance_boundaries` creates a synthetic state with admitted evidence, conflict, supersession, impacts and audit links. It exercises the existing backup command, copies the backup into a dedicated new directory, authorizes same-company initialization at existing schema version, compares the complete audit checkpoint and impact view, verifies the original evidence's eligibility, and checks that the copied backup source SHA-256 is unchanged. The original governed suite exercises rollback after injected correction-time interruption. Existing migration regression uses synthetic legacy fixture data only, and its provenance does not establish external archive compatibility.

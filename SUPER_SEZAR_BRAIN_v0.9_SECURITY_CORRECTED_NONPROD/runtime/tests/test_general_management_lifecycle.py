@@ -366,3 +366,179 @@ class ManagementAcceptance(unittest.TestCase):
         from jsonschema.exceptions import ValidationError
         with self.assertRaises(ValidationError):
             self.validate("ExecutionReceipt", {"contract": "ExecutionReceipt/v1", "issuer": "only"})
+
+    def _guard02a_state(self, subject):
+        view = self.call("auditor", "management_read", {"issue_id": subject})
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            execution = conn.execute("SELECT * FROM management_execution WHERE issue_id=?", (subject,)).fetchone()
+            actions = conn.execute("SELECT action, details FROM journal WHERE reference=? AND action NOT IN ('management_enqueue','management_step') ORDER BY sequence",
+                                   (subject,)).fetchall()
+        outbox = sorted((path.name, path.read_bytes()) for path in self.outbox.glob("*.json"))
+        return view["issue"], view["artifacts"], view["revisions"], execution, actions, outbox
+
+    def _guard02a_conflict(self, subject):
+        reported = self.ingest("performance", {
+            "company": "ACME", "product": subject, "day": self.yesterday, "site": "HQ", "channel": "retail",
+            "currency": "IQD", "units": 10, "planned_units": 15, "revenue": 221,
+            "planned_revenue": 150, "cost": 60, "planned_cost": 60})
+        self.assertEqual(reported["status"], "INSUFFICIENT")
+        return reported
+
+    def _guard02a_rejected(self, actor, subject, action, revision, payload=None):
+        before = self._guard02a_state(subject)
+        row = self.apply(actor, subject, action, revision, payload, state="DEAD")
+        self.assertRegex(row["reason"], "ineligible|unresolved")
+        self.assertEqual(self._guard02a_state(subject), before)
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            receipt = conn.execute("SELECT state, reason FROM governance_events WHERE id=?",
+                                   (row["event_id"],)).fetchone()
+            audit_rows = conn.execute("SELECT action, details FROM journal WHERE reference=? "
+                                      "AND json_extract(details,'$.event_id')=? ORDER BY sequence",
+                                      (subject, row["event_id"])).fetchall()
+        self.assertEqual(receipt, ("DEAD", row["reason"]))
+        self.assertEqual([item[0] for item in audit_rows], ["management_enqueue", "management_step"])
+        self.assertEqual(json.loads(audit_rows[1][1])["state"], "DEAD")
+        self.call("auditor", "audit_checkpoint")
+        _, positive = self.analysis(subject + "-unrelated")
+        self.assertTrue(positive["version"])
+
+    def _guard02a_execution_stage(self, subject, stage):
+        proposal, _ = self.prepare(subject)
+        self.apply("approver", subject, "approve", 2, {"decision_hash": proposal["decision_hash"]})
+        if stage < 4:
+            return None
+        self.apply("approver", subject, "assign", 3,
+                   {"owner": "owner", "responsibilities": ["reconcile local fixture"], "deadline": stamp(240)})
+        if stage < 5:
+            return None
+        request = self.apply("owner", subject, "request", 4, {"adapter": "file-outbox/v1"})
+        if stage < 6:
+            return None
+        self.outbox.mkdir(mode=0o700, exist_ok=True)
+        self.apply("auditor", subject, "dispatch", 5)
+        path = self.outbox / (request["id"] + ".json")
+        for revision, action, phase in [(6, "acknowledge", "acknowledgement"),
+                                        (7, "claim", "claim"), (8, "corroborate", "corroboration")]:
+            if stage <= revision:
+                break
+            self.apply("owner", subject, action, revision, self.receipt(path, phase))
+        return path
+
+    def test_02a_assignment_blocks_conflicted_decision(self):
+        subject = "guard-assign"
+        self._guard02a_execution_stage(subject, 3)
+        self._guard02a_conflict(subject)
+        self._guard02a_rejected("approver", subject, "assign", 3,
+                                {"owner": "owner", "responsibilities": ["fixture"], "deadline": stamp(240)})
+
+    def test_02a_acknowledgement_blocks_conflicted_decision(self):
+        subject = "guard-ack"
+        path = self._guard02a_execution_stage(subject, 6)
+        self._guard02a_conflict(subject)
+        self._guard02a_rejected("owner", subject, "acknowledge", 6, self.receipt(path, "acknowledgement"))
+
+    def test_02a_execution_claim_blocks_conflicted_decision(self):
+        subject = "guard-claim"
+        path = self._guard02a_execution_stage(subject, 7)
+        self._guard02a_conflict(subject)
+        self._guard02a_rejected("owner", subject, "claim", 7, self.receipt(path, "claim"))
+
+    def test_02a_corroboration_blocks_conflicted_decision(self):
+        subject = "guard-corroborate"
+        path = self._guard02a_execution_stage(subject, 8)
+        self._guard02a_conflict(subject)
+        self._guard02a_rejected("owner", subject, "corroborate", 8, self.receipt(path, "corroboration"))
+
+    def test_02a_close_blocks_conflicted_outcome(self):
+        subject = "guard-close"
+        self._guard02a_execution_stage(subject, 9)
+        facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
+                 "day": self.today, "units": "63"}
+        actual = self.ingest("business_actual", facts)
+        self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
+                   "external_factors": [], "uncertainty": "No counterfactual"})
+        self.ingest("business_actual", {**facts, "units": "67"})
+        self._guard02a_rejected("approver", subject, "close", 10)
+
+    def test_02a_approve_blocks_conflicted_decision(self):
+        subject = "guard-approve"
+        decision, _ = self.prepare(subject)
+        self._guard02a_conflict(subject)
+        self._guard02a_rejected("approver", subject, "approve", 2,
+                                {"decision_hash": decision["decision_hash"]})
+
+    def test_02a_dispatch_blocks_conflicted_decision(self):
+        subject = "guard-dispatch"
+        self._guard02a_execution_stage(subject, 5)
+        self.outbox.mkdir(mode=0o700, exist_ok=True)
+        self._guard02a_conflict(subject)
+        self._guard02a_rejected("auditor", subject, "dispatch", 5)
+
+    def test_02a_measure_blocks_conflicted_actual(self):
+        subject = "guard-measure"
+        self._guard02a_execution_stage(subject, 9)
+        facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
+                 "day": self.today, "units": "63"}
+        actual = self.ingest("business_actual", facts)
+        self.ingest("business_actual", {**facts, "units": "67"})
+        self._guard02a_rejected("owner", subject, "measure", 9, {"evidence_id": actual["id"],
+                                "external_factors": [], "uncertainty": "No counterfactual"})
+
+    def test_02a_learner_blocks_conflicted_outcome(self):
+        subject = "guard-learn"
+        self._guard02a_execution_stage(subject, 9)
+        facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
+                 "day": self.today, "units": "63"}
+        actual = self.ingest("business_actual", facts)
+        self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
+                   "external_factors": [], "uncertainty": "No counterfactual"})
+        self.apply("approver", subject, "close", 10)
+        self.ingest("business_actual", {**facts, "units": "67"})
+        self._guard02a_rejected("owner", subject, "learn", 11, {"lesson": "Fixture", "priority": "medium"})
+
+    def test_02a_risk_detection_blocks_affected_snapshot(self):
+        self.call("approver", "detection_configure", {"thresholds": {"IQD": "10"}, "escalation": 2})
+        self.analysis("guard-risk")
+        self._guard02a_conflict("guard-risk")
+        output = self.call("auditor", "detection_step")
+        self.assertEqual((output["state"], output["candidate_ids"]), ("DEAD", []))
+        self.assertIn("ineligible", output["reason"])
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM detected_findings").fetchone()[0], 0)
+        self.call("auditor", "audit_checkpoint")
+        self.analysis("risk-unrelated")
+        self.assertTrue(self.call("auditor", "detection_step")["candidate_ids"])
+
+    def test_02a_performance_and_issue_open_block_conflicted_inputs(self):
+        subject = "guard-analysis"
+        evidence, snapshot = self.analysis(subject)
+        self._guard02a_conflict(subject)
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            count = conn.execute("SELECT COUNT(*) FROM intelligence_snapshots").fetchone()[0]
+        self.call("owner", "performance_analyze", {"company": "ACME", "dimensions": ["site"],
+                  "evidence_ids": [evidence["id"]]}, error="ValueError")
+        rejected = self.apply("owner", subject, "open", 0, self.issue_payload(subject, snapshot["version"]), state="DEAD")
+        self.assertRegex(rejected["reason"], "unresolved|ineligible")
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM intelligence_snapshots").fetchone()[0], count)
+            self.assertIsNone(conn.execute("SELECT id FROM management_issues WHERE id=?", (subject,)).fetchone())
+        self.assertEqual(self.call("auditor", "intelligence_snapshot", {"version": snapshot["version"]}), snapshot)
+        self.call("auditor", "audit_checkpoint")
+        self.analysis(subject + "-unrelated")
+
+    def test_02a_learning_approval_and_publication_block_conflicted_outcome(self):
+        for action in ("approve_learning", "publish_learning"):
+            with self.subTest(action=action):
+                subject = "guard-" + action
+                self._guard02a_execution_stage(subject, 9)
+                facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
+                         "day": self.today, "units": "63"}
+                actual = self.ingest("business_actual", facts)
+                self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
+                           "external_factors": [], "uncertainty": "No counterfactual"})
+                self.apply("approver", subject, "close", 10)
+                self.apply("owner", subject, "learn", 11, {"lesson": "Fixture", "priority": "medium"})
+                if action == "publish_learning":
+                    self.apply("approver", subject, "approve_learning", 12)
+                self.ingest("business_actual", {**facts, "units": "67"})
+                self._guard02a_rejected("approver", subject, action, 12 if action == "approve_learning" else 13)

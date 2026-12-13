@@ -135,7 +135,8 @@ class Management:
             if issue["stage"] != current or issue["revision"] != revision:
                 raise ValueError("stale revision or lifecycle transition out of order")
             decision = self._decision(conn, issue) if issue["decision_id"] else None
-            if action in {"approve", "request", "dispatch", "learn", "approve_learning", "publish_learning"}:
+            if action in {"approve", "assign", "request", "dispatch", "acknowledge", "claim",
+                          "corroborate", "learn", "approve_learning", "publish_learning"}:
                 require_objects_current(conn, issue["id"], issue["decision_id"])
             result = getattr(self, action)(conn, actor, issue, decision, payload)
             conn.execute("UPDATE management_issues SET stage=?,revision=? WHERE id=?",
@@ -402,6 +403,7 @@ class Management:
 
     def close(self, conn, actor, issue, decision, data):
         outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
+        require_objects_current(conn, outcome["id"])
         return self._save(conn, issue, "OutcomeReview/v1", {"reviewer": actor, "measurement_id": outcome["id"]})
 
     @staticmethod

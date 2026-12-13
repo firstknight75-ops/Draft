@@ -4,6 +4,7 @@ from decimal import Decimal, localcontext
 import json
 
 from rc3.util import now_iso
+from .reconciliation import require_objects_current
 from .data import fingerprint, stable
 from .authority import require_authority
 
@@ -122,6 +123,8 @@ class Forecasts:
             forecast = json.loads(stored["body"])
             if fingerprint(forecast) != version:
                 raise ValueError("forecast integrity check failed")
+            self.brain.check_company(forecast["subject"][0])
+            require_objects_current(connection, version)
             days, values, rows, subject = self._observations(connection, evidence_ids, forecast.get("series_kind", "demand_actual"))
             predictions = {entry["day"]: Decimal(entry["units"]) for entry in forecast["forecast"]}
             if list(subject) != forecast["subject"] or any(day.isoformat() not in predictions for day in days):

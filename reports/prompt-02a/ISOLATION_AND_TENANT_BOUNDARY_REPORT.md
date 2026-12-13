@@ -1,0 +1,3 @@
+# Isolation and tenant boundary
+
+The supported verified unit of storage is a dedicated company-bound SQLite instance. There is no supported shared multi-tenant deployment in this test plan. In `test_02a_restore_and_separate_instance_boundaries`, a different company cannot open the copied bound store; a separately initialized instance cannot retrieve foreign evidence, conflict or impact identifiers, and its audit checkpoint remains unchanged. The same-company authorized restore retains the original journal identity. This is local separate-directory fixture proof. No two-machine deployment, cross-instance object/request-ID reuse lifecycle, foreign correction/decision/receipt paths, or full actor/tenant-boundary review was independently executed.
