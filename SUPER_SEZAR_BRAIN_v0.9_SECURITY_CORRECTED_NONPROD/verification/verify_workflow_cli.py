@@ -46,6 +46,38 @@ def verify():
         evidence = ingest("inventory", {"company": "A", "product": "P", "day": "2026-12-01",
                           "on_hand": "12", "average_daily_demand": "5",
                           "demand_sd_daily": "1", "lead_time_days": "3"})
+
+        def objective(horizon):
+            return {"unit": "index points", "horizon": horizon, "direction": "maximize",
+                    "reference": "0", "scale": "1", "weight": "1", "priority": 0,
+                    "minimum": None, "maximum": None}
+
+        def alternative(**effects):
+            return {"effects": effects, "evidence_ids": [evidence], "assumptions": ["CLI regression fixture"]}
+
+        single = call("operator", "strategic_evaluate", {
+            "company": "A", "strategy": {"annual": objective("2027")},
+            "alternatives": {"A": alternative(annual="1"), "B": alternative(annual="2")}})
+        single_explanation = call("operator", "strategic_explain", {"version": single["version"]})
+        assert single_explanation["recommendation"] == "B"
+        assert single_explanation["cross_horizon_precedence_policy"] == "NOT_APPLICABLE_SINGLE_HORIZON"
+        assert {item["alternative"]: item["rank"] for item in single_explanation["alternatives"]} == {"A": 2, "B": 1}
+        historical = call("operator", "intelligence_snapshot", {"version": single["version"]})
+        assert historical["version"] == single["version"]
+
+        multi = call("operator", "strategic_evaluate", {
+            "company": "A", "strategy": {
+                "annual": objective("2027"), "long_term": objective("2030")},
+            "alternatives": {
+                "A": alternative(annual="2", long_term="80"),
+                "B": alternative(annual="1", long_term="120")}})
+        multi_explanation = call("operator", "strategic_explain", {"version": multi["version"]})
+        assert multi_explanation["recommendation"] is None
+        assert multi_explanation["recommendations_by_horizon"] == {"2027": "A", "2030": "B"}
+        assert multi_explanation["cross_horizon_precedence_policy"] == "NONE_APPROVED"
+        assert "No approved cross-horizon precedence policy exists" in multi_explanation["cross_horizon_precedence_explanation"]
+        assert all(item["rank"] is None for item in multi_explanation["alternatives"])
+        assert multi_explanation["alternatives"][0]["ranks_by_horizon"] == {"2027": 1, "2030": 2}
         event("draft", 0, payload={"kind": "inventory", "evidence_id": evidence})
         event("evaluate", 1)
         recommendation = event("recommend", 2)

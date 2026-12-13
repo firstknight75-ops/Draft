@@ -143,16 +143,27 @@ class Intelligence:
             horizon: {name: index + 1 for index, name in enumerate(names)}
             for horizon, names in rankings_by_horizon.items()
         }
-        preferred = ranking[0] if ranking else None
+        horizon_order = result.get("horizon_order") or list(rankings_by_horizon)
+        single_horizon = len(horizon_order) == 1
+        preferred = ranking[0] if single_horizon and ranking else None
         recommendations = {horizon: names[0] if names else None
                            for horizon, names in rankings_by_horizon.items()}
         return {"version": version, "status": result["status"], "recommendation": preferred,
                 "recommendations_by_horizon": recommendations,
                 "cross_horizon_rankings_diverge": result.get("cross_horizon_rankings_diverge", False),
+                "cross_horizon_precedence_policy": ("NOT_APPLICABLE_SINGLE_HORIZON" if single_horizon
+                                                    else "NONE_APPROVED"),
+                "cross_horizon_precedence_explanation": (
+                    "A single planning horizon is evaluated; its ranking is the legacy generic ranking."
+                    if single_horizon else
+                    "Planning horizons are ranked independently. No approved cross-horizon precedence policy exists; "
+                    "therefore no generic recommendation or rank is exposed."
+                ),
                 "approval_required": True, "impact_basis": result["impact_basis"],
                 "strategy_version": inputs["strategy_version"], "priority_order": result["priority_order"],
                 "alternatives": [{**item,
-                                  "rank": ranks.get(result.get("horizon_order", [""])[0], {}).get(item["alternative"]),
+                                  "rank": (ranks.get(horizon_order[0], {}).get(item["alternative"])
+                                           if single_horizon else None),
                                   "ranks_by_horizon": {h: rank.get(item["alternative"])
                                                        for h, rank in ranks.items()},
                                   "assumptions": inputs["alternatives"][item["alternative"]]["assumptions"],
