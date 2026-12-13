@@ -542,3 +542,30 @@ class ManagementAcceptance(unittest.TestCase):
                     self.apply("approver", subject, "approve_learning", 12)
                 self.ingest("business_actual", {**facts, "units": "67"})
                 self._guard02a_rejected("approver", subject, action, 12 if action == "approve_learning" else 13)
+
+    def test_02d_queued_approval_rechecks_after_conflict_and_replays_terminal_event(self):
+        subject = "queued-approval"
+        decision, _ = self.prepare(subject)
+        payload = {"decision_hash": decision["decision_hash"]}
+        event = self.enqueue("approver", subject, "approve", 2, payload, event_id="approval-once")
+        self.assertEqual(event["state"], "QUEUED")
+        self._guard02a_conflict(subject)
+        before = self._guard02a_state(subject)
+        result = self.step()
+        self.assertEqual((result["event_id"], result["state"], result["attempts"]),
+                         ("approval-once", "DEAD", 1))
+        self.assertRegex(result["reason"], "ineligible|unresolved")
+        self.assertEqual(self._guard02a_state(subject), before)
+        audit = self.call("auditor", "audit_checkpoint")
+        replay = self.enqueue("approver", subject, "approve", 2, payload, event_id="approval-once")
+        self.assertEqual(replay, result)
+        self.assertEqual(self.step()["state"], "IDLE")
+        self.assertEqual(self.call("auditor", "audit_checkpoint"), audit)
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            records = conn.execute(
+                "SELECT action FROM journal WHERE json_extract(details,'$.event_id')=? ORDER BY sequence",
+                ("approval-once",)).fetchall()
+        self.assertEqual(records, [("management_enqueue",), ("management_step",)])
+        unrelated, _ = self.prepare("independent-approval")
+        self.apply("approver", "independent-approval", "approve", 2,
+                   {"decision_hash": unrelated["decision_hash"]})

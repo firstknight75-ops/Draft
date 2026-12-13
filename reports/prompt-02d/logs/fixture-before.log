@@ -1,0 +1,49 @@
+test_portfolio_conflict_commits_first (test_02d_operational_entrypoints.OperationalEntryPoints.test_portfolio_conflict_commits_first) ... FAIL
+test_recommend_successful_retry_creates_distinct_audited_decisions (test_02d_operational_entrypoints.OperationalEntryPoints.test_recommend_successful_retry_creates_distinct_audited_decisions) ... ok
+test_scheduling_conflict_commits_first (test_02d_operational_entrypoints.OperationalEntryPoints.test_scheduling_conflict_commits_first) ... FAIL
+
+======================================================================
+FAIL: test_portfolio_conflict_commits_first (test_02d_operational_entrypoints.OperationalEntryPoints.test_portfolio_conflict_commits_first)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/5d301be66586/d02/runtime/tests/test_02d_operational_entrypoints.py", line 69, in test_portfolio_conflict_commits_first
+    self.race_conflict_first(self.portfolio)
+  File "/workspace/scratch/5d301be66586/d02/runtime/tests/test_02d_operational_entrypoints.py", line 57, in race_conflict_first
+    self.assertEqual(self.snapshots(), before)
+AssertionError: Lists differ: [('78a4154ca98ddafe587486a0bde69e83583bd6255[1540 chars]}}')] != [('8fd62b80091bc445e59e96e1e1c5b50c26d2c7796[844 chars]}}')]
+
+First differing element 0:
+('78a4154ca98ddafe587486a0bde69e83583bd6255[646 chars]"}}')
+('8fd62b80091bc445e59e96e1e1c5b50c26d2c7796[843 chars]"}}')
+
+First list contains 1 additional elements.
+First extra element 1:
+('8fd62b80091bc445e59e96e1e1c5b50c26d2c7796995e3456ec99180bccd9df8', 'ACME', 'portfolio/v1', '{"company":"ACME","inputs":{"capacity":{"hours":"1"},"conflicts":[],"decisions":{"initiative":{"attention":"1","evidence_ids":["af43f6c259895848ea47aa7a2e564929ead97606543a8c2ce63d9629a86eb708"],"requires":[],"resources":{"hours":"1"},"value":"2"}},"horizon":"week","policy":"exact-additive-resource-envelope/v1","unit":"IQD"},"kind":"portfolio/v1","result":{"allocation":{"decisions":["initiative"],"value":"2"},"attention_order":["initiative"],"deferred":{},"dependency_order":["initiative"],"input_fingerprint":"3f5292730e7e1b67a4fc73f9d0fb06d95b31c149a2b5a478497af51239321b88","opportunities":{"initiative":{"net_value_of_inclusion":"2","opportunity_cost":"0","reason":null,"with":{"decisions":["initiative"],"value":"2"},"without":{"decisions":[],"value":"0"}}},"status":"REVIEW_REQUIRED"}}')
+
+Diff is 1701 characters long. Set self.maxDiff to None to see it.
+
+======================================================================
+FAIL: test_scheduling_conflict_commits_first (test_02d_operational_entrypoints.OperationalEntryPoints.test_scheduling_conflict_commits_first)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/5d301be66586/d02/runtime/tests/test_02d_operational_entrypoints.py", line 72, in test_scheduling_conflict_commits_first
+    self.race_conflict_first(self.scheduling)
+  File "/workspace/scratch/5d301be66586/d02/runtime/tests/test_02d_operational_entrypoints.py", line 57, in race_conflict_first
+    self.assertEqual(self.snapshots(), before)
+AssertionError: Lists differ: [('78a4154ca98ddafe587486a0bde69e83583bd6255[1315 chars]}}')] != [('d7cb186e99f3640260624191d5d9ea195300f4c05[619 chars]}}')]
+
+First differing element 0:
+('78a4154ca98ddafe587486a0bde69e83583bd6255[646 chars]"}}')
+('d7cb186e99f3640260624191d5d9ea195300f4c05[618 chars]"}}')
+
+First list contains 1 additional elements.
+First extra element 1:
+('d7cb186e99f3640260624191d5d9ea195300f4c052fbf4b6370594d24c0f37d1', 'ACME', 'period_schedule/v1', '{"company":"ACME","inputs":{"capacities":{"week":{"hours":"1"}},"initiatives":{"initiative":{"conflicts":[],"duration":1,"earliest":"week","evidence_ids":["af43f6c259895848ea47aa7a2e564929ead97606543a8c2ce63d9629a86eb708"],"latest":"week","priority":1,"requires":[],"resources":{"hours":"1"},"value":"2"}},"node_budget":100000,"periods":["week"]},"kind":"period_schedule/v1","result":{"deferred":[],"nodes":3,"objective_value":"2","schedule":{"initiative":{"finish":"week","start":"week"}},"search_order":["initiative"],"status":"OPTIMAL","upper_value_bound":"2"}}')
+
+Diff is 1476 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.038s
+
+FAILED (failures=2)
+exit=1
