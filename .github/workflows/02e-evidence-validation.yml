@@ -27,6 +27,14 @@ jobs:
       - name: Generate 02E evidence artifacts
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python ../reports/prompt-02e/evidence.py
+      - name: Install pinned runtime test dependencies
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: python -m pip install -r verification/audit-test-requirements.lock.txt
+      - name: Run full runtime regression suite
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m unittest discover -s tests -v
       - name: Run CSV persistence regression tests
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m unittest discover -s ../reports/prompt-02e/tests -p "test_*.py" -v
