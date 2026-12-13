@@ -103,3 +103,7 @@ Final local results: 121/121 runtime; 02F 10/10, 02H 3/3 and 02I 3/3;
 route 5/5, CSV 5/5, six local runtime/CLI verifiers and 99/99 manifest.
 Local rpds-py was 2026.6.3 versus the CI lock 2026.9.1. The exact pinned
 environment requires a CI receipt.
+
+## Published CI receipt
+
+[GitHub Actions run 49133311106](https://github.com/firstknight75-ops/Draft/actions/runs/49133311106) completed successfully on `3c759a7bdf0f5924c2a6ee9a76edc61c623bef4f` (tested source tree `62fe8e9d2f560adcc741c698476e96e4bfaec634`). This documentation-only follow-up records the result; runtime, tests, generated evidence and package manifest are byte-identical to that CI source. Independent review remains pending.
