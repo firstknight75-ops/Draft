@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Signed Evidence Export v1 (CLI input)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest",
+    "signature",
+    "content"
+  ],
+  "properties": {
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "issuer",
+        "company",
+        "kind",
+        "mapping",
+        "as_of",
+        "content_sha256",
+        "valid_from",
+        "expires_at"
+      ],
+      "properties": {
+        "contract": {
+          "const": "brain.evidence-export/v1"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "inventory",
+            "credit",
+            "credit_outcome",
+            "demand_actual",
+            "market",
+            "outcome",
+            "performance",
+            "business_actual",
+            "execution_receipt"
+          ]
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date"
+        },
+        "mapping": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "valid_from": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      }
+    },
+    "signature": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{86}==$"
+    },
+    "content": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5000000
+    }
+  }
+}
