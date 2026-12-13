@@ -1,7 +1,7 @@
 # SUPER SEZAR BRAIN | unified NONPROD v0.9
 
 This candidate uses the independent Brain v5 runtime on Linux/POSIX and adds the
-transactional decision lifecycle and migration to schema 9. See
+transactional decision lifecycle and migration to schema 10. See
 [verification status](COMPLETION_REPORT.md) and the
 [managed decision workflow](docs/DECISION_WORKFLOW.md) and
 [executive intelligence operations](docs/INTELLIGENCE_V7.md).
@@ -30,7 +30,7 @@ The process exits after each request. Restart with the same directory and omit `
 |---|---|---|
 | health | none | all |
 | ingest | kind, source, rows, mapping, as_of | operator |
-| recommend | evidence_id | operator |
+| recommend | evidence_id, optional kind, optional idempotency_key | operator |
 | explain / replay | decision_id | operator, auditor |
 | propose | decision_id, observed_id, policy, checks | operator |
 | learning | version, action | reviewer |
@@ -39,6 +39,8 @@ The process exits after each request. Restart with the same directory and omit `
 | scenarios | evidence_id, daily_demand, days | operator, auditor |
 | backup | name | auditor |
 | trust | records | ai_operator |
+
+A caller may supply an optional `idempotency_key` (nonblank, at most 128 characters) with `recommend`. The key is scoped to the authenticated actor and evidence company. Repeating the same key with the same evidence and kind returns the original immutable decision receipt without adding a decision or audit event. Reusing that key for a different evidence/kind request is rejected. Keys and their decision receipts persist in the local database; callers that omit the key retain the legacy behavior of creating a new decision for each successful call. See [recommendation request idempotency](docs/RECOMMENDATION_IDEMPOTENCY.md).
 
 Inventory canonical fields: company, product, day, on_hand, average_daily_demand, demand_sd_daily, lead_time_days. Outcome canonical fields: company, product, day, expected, actual. Market canonical fields: company, product, day, competitor, price, currency. Map each field to one input column. Date format YYYY-MM-DD. Decimal strings preserve trailing zeros; integer quantities are also accepted.
 
@@ -73,7 +75,7 @@ Back up the v1 database before migration. Use the existing auditor health comman
 | Command | Input object | Role |
 |---|---|---|
 | ingest_csv | kind, source, content, mapping, as_of | operator |
-| recommend | evidence_id, optional kind (inventory by default, credit for receivables) | operator |
+| recommend | evidence_id, optional kind (inventory by default, credit for receivables), optional idempotency_key | operator |
 | market_trend | evidence_ids | operator, auditor |
 | case_create | decision_id, owner, department, due_day, objective, target | operator |
 | case_change | case_id, action, outcome_id only for measure | reviewer or assigned operator for measure |
@@ -120,7 +122,7 @@ Skill manifest format: Python API `rc3.independent.catalog.skill_manifest(compan
 
 ## v5 signed evidence intake
 
-Run the existing auditor initialization path to migrate to SQLite schema 9 after taking a separate backup. The v4 CLI contract and its legacy paths are still supported. For a company-bound deployment, set `require_signed_evidence: true` in `deployment.json` to use the strict intake and consumer checks. Otherwise, manual operations behave as before.
+Run the existing auditor initialization path to migrate to SQLite schema 10 after taking a separate backup. The v4 CLI contract and its legacy paths are still supported. For a company-bound deployment, set `require_signed_evidence: true` in `deployment.json` to use the strict intake and consumer checks. Otherwise, manual operations behave as before.
 
 Create owner-only `evidence_issuers.json` under the deployment directory. It maps each issuer ID to company, kinds (authorized evidence types), public_key_file (local basename) and public_key_sha256 (exact public PEM byte hash). Public key files must be private to the deployment account. Keep private signing keys on the approved source side, never in the Brain package. To disable an issuer, remove its entry. A changed key pin prevents use of old receipts in new strict operations. Replay of a historical recorded decision continues to use its original frozen evidence.
 

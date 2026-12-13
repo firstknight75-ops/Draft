@@ -1,10 +1,10 @@
 # v0.9 NONPROD operations
 
 Start from a pinned v0.8 archive. Back up the SQLite database before the additive
-schema 9 migration. Run the existing auditor health command with
+schema 10 migration. Run the existing auditor health command with
 `--initialize` to migrate and verify the resulting version. To roll back,
 restore the v0.8 backup into a separate location and use the verified v0.8
-runtime. New schema-9 state stays in the later database.
+runtime. New schema-10 state stays in the later database.
 
 ## Performance event detection
 
@@ -61,6 +61,17 @@ The deterministic search reports OPTIMAL only when exhausted or pruned with
 valid bounds. BOUNDED_FEASIBLE includes the incumbent and a conservative
 upper value bound; DEPENDENCY_CYCLE identifies the blocked graph. The
 standalone earlier opportunity-cost calculation remains available.
+
+## Recommendation request idempotency
+
+Schema 10 adds immutable, company- and actor-scoped receipts for caller-keyed
+`recommend` requests. Supply an optional nonblank `idempotency_key` of at
+most 128 characters. Repeating the same key with the same evidence ID and
+kind returns the original decision receipt without a second decision or audit
+event. Reusing a key for a different request is rejected. The receipt is
+committed atomically with the decision and hash-linked journal event. Calls
+without a key retain the earlier behavior. See
+[recommendation request idempotency](RECOMMENDATION_IDEMPOTENCY.md).
 
 ## Audit chain and diagnostics
 
