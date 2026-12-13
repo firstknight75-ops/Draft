@@ -98,16 +98,67 @@
           "then": {
             "properties": {
               "input": {
-                "type": "object",
-                "required": [
-                  "envelope"
-                ],
-                "properties": {
-                  "envelope": {
-                    "$ref": "#/$defs/eventEnvelope"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "envelope"
+                    ],
+                    "properties": {
+                      "envelope": {
+                        "$ref": "#/$defs/eventEnvelope"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "event_id",
+                      "workflow_id",
+                      "action",
+                      "expected_revision"
+                    ],
+                    "properties": {
+                      "event_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "workflow_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "action": {
+                        "enum": [
+                          "draft",
+                          "evaluate",
+                          "recommend",
+                          "approve",
+                          "reject",
+                          "record_execution",
+                          "evaluate_outcome",
+                          "supersede"
+                        ]
+                      },
+                      "expected_revision": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "payload": {
+                        "type": "object"
+                      },
+                      "predecessor_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
                   }
-                },
-                "additionalProperties": false
+                ]
               }
             }
           }
