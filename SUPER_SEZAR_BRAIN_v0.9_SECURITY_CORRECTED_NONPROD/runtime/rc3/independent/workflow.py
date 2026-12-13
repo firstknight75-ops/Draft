@@ -87,7 +87,7 @@ class DecisionWorkflow:
                     or replacement["id"] == item["id"] or replacement["state"] != "APPROVED"
                     or replacement["kind"] != item["kind"]):
                 raise ValueError("approved replacement required")
-            old = self.brain.evidence(connection, item["evidence_id"], item["kind"])["data"]
+            old = self.brain.evidence(connection, item["evidence_id"], item["kind"], historical=True)["data"]
             new = self.brain.evidence(connection, replacement["evidence_id"], item["kind"])["data"]
             if any(old[key] != new[key] for key in entity_fields(item["kind"]) if key != "day"):
                 raise ValueError("replacement must concern the same entity")

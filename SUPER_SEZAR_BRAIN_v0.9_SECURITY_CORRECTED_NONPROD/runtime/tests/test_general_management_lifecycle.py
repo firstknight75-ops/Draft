@@ -288,6 +288,30 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(self.call("auditor", "management_read", {"issue_id": "commercial-pricing"},
                                    directory=restore), history)
 
+    def test_correction_impacts_execution_outcome_and_learning_without_mutation(self):
+        subject = "correction-lifecycle"
+        history = self.complete(subject)
+        decision = history["revisions"][0]["id"]
+        original = self.call("auditor", "replay", {"decision_id": decision})
+        candidate = self.ingest("performance", {"company": "ACME", "product": subject, "day": self.yesterday,
+            "site": "HQ", "channel": "retail", "currency": "IQD", "units": 10,
+            "planned_units": 15, "revenue": 221, "planned_revenue": 150, "cost": 60, "planned_cost": 60})
+        key = candidate["conflict_id"]
+        common = {"conflict_id": key, "rationale": "Confirmed correction", "authorization_reference": "fixture"}
+        self.call("approver", "evidence_conflict_transition", {**common, "request_id": "review", "action": "review",
+                                                              "expected_revision": 0})
+        staged = self.call("auditor", "evidence_conflict_read", {"conflict_id": key})
+        result = self.call("auditor", "evidence_conflict_transition", {**common, "request_id": "resolve",
+            "action": "supersede", "expected_revision": 1, "selection": staged["submissions"][0]["submission_id"],
+            "effective_at": self.yesterday + "T00:00:00Z"})
+        impact = self.call("auditor", "evidence_impacts", {"correction_id": result["correction_id"]})
+        objects = {x["object_id"]: x for x in impact["objects"]}
+        self.assertEqual(objects[decision]["classification"], "HUMAN_RECONSIDERATION")
+        self.assertTrue({"snapshot", "issue", "recommendation", "execution", "outcome", "learning"}
+                        <= {item["kind"] for item in objects.values()})
+        self.assertEqual(self.call("auditor", "management_read", {"issue_id": subject}), history)
+        self.assertEqual(self.call("auditor", "replay", {"decision_id": decision}), original)
+
     def test_operational_portfolio_from_allocation_to_governed_learning(self):
         self.complete("service-capacity", portfolio=True)
 

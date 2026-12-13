@@ -1,0 +1,262 @@
+===== Exact base unit suite =====
+test_conflicted_observation_blocks_current_forecast (test_foundation_reconciliation.FoundationReconciliation.test_conflicted_observation_blocks_current_forecast) ... ok
+test_current_performance_blocks_conflict_and_preserves_prior_snapshot (test_foundation_reconciliation.FoundationReconciliation.test_current_performance_blocks_conflict_and_preserves_prior_snapshot) ... ok
+test_equivalent_submission_preserves_first_evidence_and_new_lineage (test_foundation_reconciliation.FoundationReconciliation.test_equivalent_submission_preserves_first_evidence_and_new_lineage) ... ok
+test_commercial_performance_from_intake_to_governed_learning (test_general_management_lifecycle.ManagementAcceptance.test_commercial_performance_from_intake_to_governed_learning) ... ok
+test_dead_predecessor_blocks_dependent_and_retries_are_bounded (test_general_management_lifecycle.ManagementAcceptance.test_dead_predecessor_blocks_dependent_and_retries_are_bounded) ... ok
+test_operational_portfolio_from_allocation_to_governed_learning (test_general_management_lifecycle.ManagementAcceptance.test_operational_portfolio_from_allocation_to_governed_learning) ... ok
+test_rejected_revision_is_preserved_and_new_revision_requires_approval (test_general_management_lifecycle.ManagementAcceptance.test_rejected_revision_is_preserved_and_new_revision_requires_approval) ... ok
+test_schema_rejects_incomplete_execution_receipt (test_general_management_lifecycle.ManagementAcceptance.test_schema_rejects_incomplete_execution_receipt) ... ok
+test_unresolved_conflict_and_altered_source (test_general_management_lifecycle.ManagementAcceptance.test_unresolved_conflict_and_altered_source) ... ok
+test_forecast_model_approval_publication_and_rollback (test_intelligence_v7.IntelligenceV7.test_forecast_model_approval_publication_and_rollback) ... ok
+test_inbox_causality_recovery_priority_and_failed_dependencies (test_intelligence_v7.IntelligenceV7.test_inbox_causality_recovery_priority_and_failed_dependencies) ... ok
+test_lexicographic_alignment_and_hard_constraints (test_intelligence_v7.IntelligenceV7.test_lexicographic_alignment_and_hard_constraints) ... ok
+test_linear_and_weekly_business_forecasting (test_intelligence_v7.IntelligenceV7.test_linear_and_weekly_business_forecasting) ... ok
+test_performance_reconciles_and_separates_currencies (test_intelligence_v7.IntelligenceV7.test_performance_reconciles_and_separates_currencies) ... ok
+test_portfolio_conflicts_dependencies_and_opportunity_cost (test_intelligence_v7.IntelligenceV7.test_portfolio_conflicts_dependencies_and_opportunity_cost) ... ok
+test_quality_review_and_independent_signed_execution (test_intelligence_v7.IntelligenceV7.test_quality_review_and_independent_signed_execution) ... ok
+test_activation_failure_rolls_back_pointer_and_publication_state (test_phase1_independent_brain.IndependentBrainTests.test_activation_failure_rolls_back_pointer_and_publication_state) ... ok
+test_actual_learning_regression_rollback_and_historical_replay (test_phase1_independent_brain.IndependentBrainTests.test_actual_learning_regression_rollback_and_historical_replay) ... ok
+test_backup_restores_decision_history_and_restart (test_phase1_independent_brain.IndependentBrainTests.test_backup_restores_decision_history_and_restart) ... ok
+test_cli_headless_contract_and_authentication (test_phase1_independent_brain.IndependentBrainTests.test_cli_headless_contract_and_authentication) ... ok
+test_comparison_and_scenarios_keep_evidence_and_exact_precision (test_phase1_independent_brain.IndependentBrainTests.test_comparison_and_scenarios_keep_evidence_and_exact_precision) ... ok
+test_evidence_integrity_failure_never_creates_recommendation (test_phase1_independent_brain.IndependentBrainTests.test_evidence_integrity_failure_never_creates_recommendation) ... ok
+test_failed_regression_and_missing_permission_preserve_active_policy (test_phase1_independent_brain.IndependentBrainTests.test_failed_regression_and_missing_permission_preserve_active_policy) ... ok
+test_source_validation_conflicts_and_unknown (test_phase1_independent_brain.IndependentBrainTests.test_source_validation_conflicts_and_unknown) ... ok
+test_trust_fault_does_not_disable_local_engine (test_phase1_independent_brain.IndependentBrainTests.test_trust_fault_does_not_disable_local_engine) ... ok
+test_trust_round_trip_preserves_business_values_and_permissions (test_phase1_independent_brain.IndependentBrainTests.test_trust_round_trip_preserves_business_values_and_permissions) ... ok
+test_case_lifecycle_requires_owner_review_and_matching_measurement (test_phase1_independent_brain_v2.IndependentV2.test_case_lifecycle_requires_owner_review_and_matching_measurement) ... ok
+test_credit_learning_isolated_regression_rollback_and_replay (test_phase1_independent_brain_v2.IndependentV2.test_credit_learning_isolated_regression_rollback_and_replay) ... ok
+test_csv_conflicting_batches_and_market_trend (test_phase1_independent_brain_v2.IndependentV2.test_csv_conflicting_batches_and_market_trend) ... ok
+test_offline_entitlement_rejects_changed_expired_and_unlicensed_operations (test_phase1_independent_brain_v2.IndependentV2.test_offline_entitlement_rejects_changed_expired_and_unlicensed_operations) ... ok
+test_trust_encrypts_identity_map_on_disk_and_rejects_tampering (test_phase1_independent_brain_v2.IndependentV2.test_trust_encrypts_identity_map_on_disk_and_rejects_tampering) ... ok
+test_v1_upgrade_through_cli_preserves_original_decision (test_phase1_independent_brain_v2.IndependentV2.test_v1_upgrade_through_cli_preserves_original_decision) ... ok
+test_closed_case_changes_decision_with_control_and_verified_rollback (test_phase1_independent_brain_v3.IndependentV3.test_closed_case_changes_decision_with_control_and_verified_rollback) ... ok
+test_forecast_uses_past_only_and_scores_named_version (test_phase1_independent_brain_v3.IndependentV3.test_forecast_uses_past_only_and_scores_named_version) ... ok
+test_cli_requires_mfa_and_refuses_replay_and_foreign_principal (test_phase1_independent_brain_v4.IndependentV4.test_cli_requires_mfa_and_refuses_replay_and_foreign_principal) ... ok
+test_company_boundary_rejects_foreign_ingest_replay_and_rebinding (test_phase1_independent_brain_v4.IndependentV4.test_company_boundary_rejects_foreign_ingest_replay_and_rebinding) ... ok
+test_contextual_knowledge_changes_decision_conflict_expiration_and_replay (test_phase1_independent_brain_v4.IndependentV4.test_contextual_knowledge_changes_decision_conflict_expiration_and_replay) ... ok
+test_official_https_transport_refuses_unprepared_and_unencrypted_requests (test_phase1_independent_brain_v4.IndependentV4.test_official_https_transport_refuses_unprepared_and_unencrypted_requests) ... ok
+test_signed_skill_promotion_and_case_backed_credit_learning (test_phase1_independent_brain_v4.IndependentV4.test_signed_skill_promotion_and_case_backed_credit_learning) ... ok
+test_approved_issuer_rejects_altered_out_of_scope_and_expired_batches (test_phase1_independent_brain_v5.IndependentV5.test_approved_issuer_rejects_altered_out_of_scope_and_expired_batches) ... ok
+test_signed_case_outcomes_control_learning_and_revocation_keeps_replay (test_phase1_independent_brain_v5.IndependentV5.test_signed_case_outcomes_control_learning_and_revocation_keeps_replay) ... ok
+test_competing_writes_and_owner_enforcement (test_unified_workflow.UnifiedWorkflowTests.test_competing_writes_and_owner_enforcement) ... ok
+test_full_cycle_with_reviewed_case_and_replay (test_unified_workflow.UnifiedWorkflowTests.test_full_cycle_with_reviewed_case_and_replay) ... ok
+test_rejection_and_supersession_prevent_execution (test_unified_workflow.UnifiedWorkflowTests.test_rejection_and_supersession_prevent_execution) ... ok
+test_audit_checkpoint_signed_prefix_invalid_signature_and_truncation (test_v09_extensions.Extensions.test_audit_checkpoint_signed_prefix_invalid_signature_and_truncation) ... ok
+test_multiperiod_capacity_dependencies_conflict_and_search_bound (test_v09_extensions.Extensions.test_multiperiod_capacity_dependencies_conflict_and_search_bound) ... ok
+test_period_aggregation_missing_period_and_currency_rejection (test_v09_extensions.Extensions.test_period_aggregation_missing_period_and_currency_rejection) ... ok
+test_policy_candidate_detection_replay_escalation_and_review (test_v09_extensions.Extensions.test_policy_candidate_detection_replay_escalation_and_review) ... ok
+test_signed_execution_to_measured_branch_outcome (test_v09_extensions.Extensions.test_signed_execution_to_measured_branch_outcome) ... ok
+
+----------------------------------------------------------------------
+Ran 49 tests in 32.805s
+
+OK
+
+===== Final unit suite =====
+test_conflicted_observation_blocks_current_forecast (test_foundation_reconciliation.FoundationReconciliation.test_conflicted_observation_blocks_current_forecast) ... ok
+test_current_performance_blocks_conflict_and_preserves_prior_snapshot (test_foundation_reconciliation.FoundationReconciliation.test_current_performance_blocks_conflict_and_preserves_prior_snapshot) ... ok
+test_equivalent_submission_preserves_first_evidence_and_new_lineage (test_foundation_reconciliation.FoundationReconciliation.test_equivalent_submission_preserves_first_evidence_and_new_lineage) ... ok
+test_commercial_performance_from_intake_to_governed_learning (test_general_management_lifecycle.ManagementAcceptance.test_commercial_performance_from_intake_to_governed_learning) ... ok
+test_correction_impacts_execution_outcome_and_learning_without_mutation (test_general_management_lifecycle.ManagementAcceptance.test_correction_impacts_execution_outcome_and_learning_without_mutation) ... ok
+test_dead_predecessor_blocks_dependent_and_retries_are_bounded (test_general_management_lifecycle.ManagementAcceptance.test_dead_predecessor_blocks_dependent_and_retries_are_bounded) ... ok
+test_operational_portfolio_from_allocation_to_governed_learning (test_general_management_lifecycle.ManagementAcceptance.test_operational_portfolio_from_allocation_to_governed_learning) ... ok
+test_rejected_revision_is_preserved_and_new_revision_requires_approval (test_general_management_lifecycle.ManagementAcceptance.test_rejected_revision_is_preserved_and_new_revision_requires_approval) ... ok
+test_schema_rejects_incomplete_execution_receipt (test_general_management_lifecycle.ManagementAcceptance.test_schema_rejects_incomplete_execution_receipt) ... ok
+test_unresolved_conflict_and_altered_source (test_general_management_lifecycle.ManagementAcceptance.test_unresolved_conflict_and_altered_source) ... ok
+test_as_of_supersession_withdrawal_and_re_admission (test_governed_evidence.GovernedEvidence.test_as_of_supersession_withdrawal_and_re_admission) ... ok
+test_forecast_impact_and_historical_output (test_governed_evidence.GovernedEvidence.test_forecast_impact_and_historical_output) ... ok
+test_interruption_rolls_back_evidence_audit_and_impact (test_governed_evidence.GovernedEvidence.test_interruption_rolls_back_evidence_audit_and_impact) ... ok
+test_legacy_conflict_requires_no_fabricated_candidate (test_governed_evidence.GovernedEvidence.test_legacy_conflict_requires_no_fabricated_candidate) ... ok
+test_revision_review_multiple_sources_and_idempotent_resolution (test_governed_evidence.GovernedEvidence.test_revision_review_multiple_sources_and_idempotent_resolution) ... ok
+test_forecast_model_approval_publication_and_rollback (test_intelligence_v7.IntelligenceV7.test_forecast_model_approval_publication_and_rollback) ... ok
+test_inbox_causality_recovery_priority_and_failed_dependencies (test_intelligence_v7.IntelligenceV7.test_inbox_causality_recovery_priority_and_failed_dependencies) ... ok
+test_lexicographic_alignment_and_hard_constraints (test_intelligence_v7.IntelligenceV7.test_lexicographic_alignment_and_hard_constraints) ... ok
+test_linear_and_weekly_business_forecasting (test_intelligence_v7.IntelligenceV7.test_linear_and_weekly_business_forecasting) ... ok
+test_performance_reconciles_and_separates_currencies (test_intelligence_v7.IntelligenceV7.test_performance_reconciles_and_separates_currencies) ... ok
+test_portfolio_conflicts_dependencies_and_opportunity_cost (test_intelligence_v7.IntelligenceV7.test_portfolio_conflicts_dependencies_and_opportunity_cost) ... ok
+test_quality_review_and_independent_signed_execution (test_intelligence_v7.IntelligenceV7.test_quality_review_and_independent_signed_execution) ... ok
+test_activation_failure_rolls_back_pointer_and_publication_state (test_phase1_independent_brain.IndependentBrainTests.test_activation_failure_rolls_back_pointer_and_publication_state) ... ok
+test_actual_learning_regression_rollback_and_historical_replay (test_phase1_independent_brain.IndependentBrainTests.test_actual_learning_regression_rollback_and_historical_replay) ... ok
+test_backup_restores_decision_history_and_restart (test_phase1_independent_brain.IndependentBrainTests.test_backup_restores_decision_history_and_restart) ... ok
+test_cli_headless_contract_and_authentication (test_phase1_independent_brain.IndependentBrainTests.test_cli_headless_contract_and_authentication) ... ok
+test_comparison_and_scenarios_keep_evidence_and_exact_precision (test_phase1_independent_brain.IndependentBrainTests.test_comparison_and_scenarios_keep_evidence_and_exact_precision) ... ok
+test_evidence_integrity_failure_never_creates_recommendation (test_phase1_independent_brain.IndependentBrainTests.test_evidence_integrity_failure_never_creates_recommendation) ... ok
+test_failed_regression_and_missing_permission_preserve_active_policy (test_phase1_independent_brain.IndependentBrainTests.test_failed_regression_and_missing_permission_preserve_active_policy) ... ok
+test_source_validation_conflicts_and_unknown (test_phase1_independent_brain.IndependentBrainTests.test_source_validation_conflicts_and_unknown) ... ok
+test_trust_fault_does_not_disable_local_engine (test_phase1_independent_brain.IndependentBrainTests.test_trust_fault_does_not_disable_local_engine) ... ok
+test_trust_round_trip_preserves_business_values_and_permissions (test_phase1_independent_brain.IndependentBrainTests.test_trust_round_trip_preserves_business_values_and_permissions) ... ok
+test_case_lifecycle_requires_owner_review_and_matching_measurement (test_phase1_independent_brain_v2.IndependentV2.test_case_lifecycle_requires_owner_review_and_matching_measurement) ... ok
+test_credit_learning_isolated_regression_rollback_and_replay (test_phase1_independent_brain_v2.IndependentV2.test_credit_learning_isolated_regression_rollback_and_replay) ... ok
+test_csv_conflicting_batches_and_market_trend (test_phase1_independent_brain_v2.IndependentV2.test_csv_conflicting_batches_and_market_trend) ... ok
+test_offline_entitlement_rejects_changed_expired_and_unlicensed_operations (test_phase1_independent_brain_v2.IndependentV2.test_offline_entitlement_rejects_changed_expired_and_unlicensed_operations) ... ok
+test_trust_encrypts_identity_map_on_disk_and_rejects_tampering (test_phase1_independent_brain_v2.IndependentV2.test_trust_encrypts_identity_map_on_disk_and_rejects_tampering) ... ok
+test_v1_upgrade_through_cli_preserves_original_decision (test_phase1_independent_brain_v2.IndependentV2.test_v1_upgrade_through_cli_preserves_original_decision) ... ok
+test_closed_case_changes_decision_with_control_and_verified_rollback (test_phase1_independent_brain_v3.IndependentV3.test_closed_case_changes_decision_with_control_and_verified_rollback) ... ok
+test_forecast_uses_past_only_and_scores_named_version (test_phase1_independent_brain_v3.IndependentV3.test_forecast_uses_past_only_and_scores_named_version) ... ok
+test_cli_requires_mfa_and_refuses_replay_and_foreign_principal (test_phase1_independent_brain_v4.IndependentV4.test_cli_requires_mfa_and_refuses_replay_and_foreign_principal) ... ok
+test_company_boundary_rejects_foreign_ingest_replay_and_rebinding (test_phase1_independent_brain_v4.IndependentV4.test_company_boundary_rejects_foreign_ingest_replay_and_rebinding) ... ok
+test_contextual_knowledge_changes_decision_conflict_expiration_and_replay (test_phase1_independent_brain_v4.IndependentV4.test_contextual_knowledge_changes_decision_conflict_expiration_and_replay) ... ok
+test_official_https_transport_refuses_unprepared_and_unencrypted_requests (test_phase1_independent_brain_v4.IndependentV4.test_official_https_transport_refuses_unprepared_and_unencrypted_requests) ... ok
+test_signed_skill_promotion_and_case_backed_credit_learning (test_phase1_independent_brain_v4.IndependentV4.test_signed_skill_promotion_and_case_backed_credit_learning) ... ok
+test_approved_issuer_rejects_altered_out_of_scope_and_expired_batches (test_phase1_independent_brain_v5.IndependentV5.test_approved_issuer_rejects_altered_out_of_scope_and_expired_batches) ... ok
+test_signed_case_outcomes_control_learning_and_revocation_keeps_replay (test_phase1_independent_brain_v5.IndependentV5.test_signed_case_outcomes_control_learning_and_revocation_keeps_replay) ... ok
+test_competing_writes_and_owner_enforcement (test_unified_workflow.UnifiedWorkflowTests.test_competing_writes_and_owner_enforcement) ... ok
+test_full_cycle_with_reviewed_case_and_replay (test_unified_workflow.UnifiedWorkflowTests.test_full_cycle_with_reviewed_case_and_replay) ... ok
+test_rejection_and_supersession_prevent_execution (test_unified_workflow.UnifiedWorkflowTests.test_rejection_and_supersession_prevent_execution) ... ok
+test_audit_checkpoint_signed_prefix_invalid_signature_and_truncation (test_v09_extensions.Extensions.test_audit_checkpoint_signed_prefix_invalid_signature_and_truncation) ... ok
+test_multiperiod_capacity_dependencies_conflict_and_search_bound (test_v09_extensions.Extensions.test_multiperiod_capacity_dependencies_conflict_and_search_bound) ... ok
+test_period_aggregation_missing_period_and_currency_rejection (test_v09_extensions.Extensions.test_period_aggregation_missing_period_and_currency_rejection) ... ok
+test_policy_candidate_detection_replay_escalation_and_review (test_v09_extensions.Extensions.test_policy_candidate_detection_replay_escalation_and_review) ... ok
+test_signed_execution_to_measured_branch_outcome (test_v09_extensions.Extensions.test_signed_execution_to_measured_branch_outcome) ... ok
+
+----------------------------------------------------------------------
+Ran 55 tests in 39.126s
+
+OK
+
+===== verification/verify_runtime.py exit 0 =====
+{
+  "https_local_round_trip": "passed",
+  "https_redirect_rejected": "passed",
+  "external_provider": "not invoked",
+  "decisions": 200,
+  "median_ms": 0.261,
+  "p95_ms": 0.401,
+  "performance_scope": "serial local SQLite fixture; no SLA asserted"
+}
+
+===== verification/verify_workflow_cli.py exit 0 =====
+{
+  "status": "PASSED",
+  "fixture": "representative",
+  "revision": 6,
+  "premature_execution_denied": true,
+  "duplicate_event_idempotent": true,
+  "linked_learning_proposal_created": true
+}
+
+===== verification/verify_cli_learning.py exit 0 =====
+{
+  "case_id": "4164c8db-e564-4bad-b5bd-ca63af978522",
+  "closed_case_required": true,
+  "unlinked_legacy_adoption_refused": true,
+  "baseline": "HOLD",
+  "after": "REPLENISH",
+  "approved_version": "5cbe8279-b83f-4948-b715-5727b32430c3",
+  "control": "HOLD",
+  "candidate_engine_executed": {
+    "passed": true,
+    "cases": [
+      {
+        "evidence_id": "a26ac8487a18fe4b7c6547bcdcf97c68c80b91895af61df1f52c1b7e2eb1d5bc",
+        "before": "HOLD",
+        "after": "REPLENISH",
+        "before_hash": "5f9e9cef30cf42c7f6f41e7f616fc55b0e930853c26c879af3b4362f5d393f2d",
+        "after_hash": "d03efca051b22acd935857d8af854b1893888638f4afba2ce605f3239c64e6a0",
+        "passed": true
+      },
+      {
+        "evidence_id": "34005de9ac64e5e87c85630fbb11c3856dcbec5aa3d2f1384598c9e0ec1820e4",
+        "before": "HOLD",
+        "after": "HOLD",
+        "before_hash": "a4b0cfd024e0bc786aa49f6915340f1091890b7387f090fc4ba3f63ce359826d",
+        "after_hash": "67d5e28506f09ff815d2e32cab0e362cebd33ff477719c6293ff503ebc06873a",
+        "passed": true
+      }
+    ]
+  },
+  "rollback": "HOLD",
+  "historical_trace_matches": true,
+  "rollback_digest_matches": true,
+  "before_point": 20.0,
+  "after_point": 35.656854
+}
+
+===== verification/verify_forecast_cli.py exit 0 =====
+{
+  "fixture": "synthetic",
+  "forecast": {
+    "version": "0e87a4e9c13db7ac368609dfed4f0652d66c98b906c9322790c9edda25ed7c06",
+    "model": "moving-average-daily/v1",
+    "status": "FORECAST",
+    "subject": [
+      "C",
+      "A"
+    ],
+    "training_end": "2026-12-03",
+    "window": 2,
+    "history": [
+      "41f6446aba8ce9fe0f58ee392178b0754d2df1eda65c47a25c28d4e1159b01b5",
+      "8744a82b51c6f11e36794d66ccfd7c87ae69b3512e5dbebd5b6b5d812851aebb",
+      "bfc62c8dbbc3ec7a51e53b5133592a242e0833cb7769cd2f2a829001434758d0"
+    ],
+    "limitations": [
+      "constant projected level",
+      "no causal or seasonal adjustment",
+      "backtest is one step ahead",
+      "zero actuals excluded from MAPE"
+    ],
+    "backtest": {
+      "count": 1,
+      "mae": "3",
+      "rmse": "3",
+      "mape_percent": "50.0",
+      "mape_count": 1
+    },
+    "forecast": [
+      {
+        "day": "2026-12-04",
+        "units": "5"
+      },
+      {
+        "day": "2026-12-05",
+        "units": "5"
+      }
+    ]
+  },
+  "actual_comparison": {
+    "version": "0e87a4e9c13db7ac368609dfed4f0652d66c98b906c9322790c9edda25ed7c06",
+    "actual_evidence_ids": [
+      "b59d7f46f7f0f3717abbe0ec3c1aed11f915f798b39822b47cabdde277d6495c",
+      "e45677834434c27d02d5d39dc1c943771241e5d61eff049665c99f59c37db680"
+    ],
+    "unmatched_forecast_days": 0,
+    "metrics": {
+      "count": 2,
+      "mae": "4",
+      "rmse": "4.123105625617660549821409855974077025147199225373620434398633573",
+      "mape_percent": "37.500",
+      "mape_count": 1
+    }
+  },
+  "same_version_on_reordered_evidence": true
+}
+
+===== verification/verify_signed_source_cli.py exit 0 =====
+{
+  "mode": "local signer and Brain subprocesses; synthetic files; no live provider",
+  "modified_csv_rejected": true,
+  "unlicensed_operation_refused": true,
+  "decision_with_signed_evidence": "cdc2acd38ec65386ab08898f318bace5046fab5c83bd30c38516e83f9dbbea3c",
+  "erp_receipt": "a3bfc957bf03b00d14c50a986bb6836fc3138631bbdeb45c60a62281a2cdf45b",
+  "operations_receipt": "5f33ce39314502c653e0a5623098bf4572c0f86b48d5ea07ec442705f0958043",
+  "forecast_version": "be3be35471e61a720debdbc98f6aad8768adcf6ad0bf9b6744e0ab12bd4d9060",
+  "market_receipt": "c074bcbeea9e3d2cc1e3d4400391ac328656e9d40c55fd731dc4c34e81c7184a",
+  "market_change": "10"
+}
+
+===== verification/verify_representative_integration.py exit 0 =====
+{
+  "mode": "representative fixtures; one host, separate Brain and provider processes",
+  "erp_export_sha256": "99b222036384397d2a180fe95842702c4d8d0b9b57e375823900ac830a3f7ea6",
+  "operations_export_sha256": "28963162f5b63d1f61e47cef0bd362da1430916b977c4508f7a843c686f6f718",
+  "market_bulletin_sha256": "d7fd5cb77418fd528485726f4ad5723294fbce8810c22b0ad9abda2354010be7",
+  "provider_failure_closed": true,
+  "provider_restart_verified": true,
+  "sqlite_restore_replay_verified": true,
+  "provider_received_only_pseudonyms_for_protected_names": true,
+  "live_erp_market_or_ai_provider": false,
+  "two_physical_servers_verified": false
+}

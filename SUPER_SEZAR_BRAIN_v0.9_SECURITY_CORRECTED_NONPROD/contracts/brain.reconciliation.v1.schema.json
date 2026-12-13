@@ -1,0 +1,439 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Brain reconciliation v1",
+  "$defs": {
+    "transition": {
+      "type": "object",
+      "required": [
+        "conflict_id",
+        "request_id",
+        "action",
+        "rationale",
+        "authorization_reference",
+        "expected_revision"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "conflict_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "review",
+            "retain",
+            "reject",
+            "withdraw",
+            "supersede"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "selection": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "policy_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "withdraw",
+                  "supersede"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "effective_at"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "effective_at"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "retain",
+                  "supersede"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "selection"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "selection"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "precedence": {
+      "type": "object",
+      "required": [
+        "kind",
+        "issuer_order",
+        "rationale",
+        "authorization_reference"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "issuer_order": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 100
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_reference": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "correction": {
+      "type": "object",
+      "required": [
+        "contract",
+        "conflict_id",
+        "predecessor_ids",
+        "replacement_id",
+        "effective_at",
+        "recorded_at",
+        "policy_id",
+        "authorization_reference",
+        "correction_reason",
+        "disposition"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "contract": {
+          "const": "brain.reconciliation/v1"
+        },
+        "conflict_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "predecessor_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "replacement_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "policy_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authorization_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "correction_reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "disposition": {
+          "enum": [
+            "WITHDRAWN",
+            "SUPERSEDED"
+          ]
+        }
+      }
+    },
+    "eligibility": {
+      "type": "object",
+      "required": [
+        "evidence_id",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effective_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      }
+    },
+    "eligibilityStatus": {
+      "enum": [
+        "ELIGIBLE",
+        "CONFLICTED",
+        "SUPERSEDED",
+        "WITHDRAWN",
+        "NOT_YET_EFFECTIVE",
+        "NOT_YET_RECORDED"
+      ]
+    },
+    "consumerDependency": {
+      "type": "object",
+      "required": [
+        "object_id",
+        "kind",
+        "references",
+        "classification",
+        "recalculation_required",
+        "review_required",
+        "historical_status",
+        "current_status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "object_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "classification": {
+          "enum": [
+            "RECALCULATION_REQUIRED",
+            "HUMAN_RECONSIDERATION",
+            "EXECUTION_HISTORY_RETAINED",
+            "REVIEW_REQUIRED",
+            "NO_RECALCULATION_REQUIRED"
+          ]
+        },
+        "recalculation_required": {
+          "type": "boolean"
+        },
+        "review_required": {
+          "type": "boolean"
+        },
+        "historical_status": {
+          "const": "RETAINED"
+        },
+        "current_status": {
+          "enum": [
+            "AFFECTED",
+            "UNCHANGED_BY_DISPOSITION"
+          ]
+        }
+      }
+    },
+    "impact": {
+      "type": "object",
+      "required": [
+        "correction_id",
+        "company",
+        "original_evidence_ids",
+        "replacement_id",
+        "objects",
+        "review_history"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "correction_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "company": {
+          "type": "string",
+          "minLength": 1
+        },
+        "original_evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "replacement_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/consumerDependency"
+          }
+        },
+        "review_history": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "recalculationReview": {
+      "type": "object",
+      "required": [
+        "correction_id",
+        "request_id",
+        "object_id",
+        "action",
+        "authorization_reference"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "correction_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "enum": [
+            "request_recalculation",
+            "record_recalculation",
+            "acknowledge"
+          ]
+        },
+        "authorization_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "replacement_output_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "historicalReplay": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "decision_id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "decision_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    }
+  }
+}

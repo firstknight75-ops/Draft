@@ -48,7 +48,6 @@ class Forecasts:
         for row in rows:
             require_authority(self.brain, connection, row, kind)
             self.brain.check_company(row["data"]["company"])
-        self.brain.require_reconciled(connection, ids)
         rows.sort(key=lambda row: row["data"]["day"])
         keys = ("company", "product") if kind == "demand_actual" else ("company", "product", "metric", "unit")
         subjects = {tuple(row["data"][key] for key in keys) for row in rows}
@@ -101,6 +100,17 @@ class Forecasts:
             if stored.rowcount:
                 self.brain.event(connection, actor, "forecast_create", version, {"horizon": horizon})
         return {"version": version, **forecast}
+
+    def read(self, actor, version):
+        self.brain.require(actor, "operator", "auditor")
+        row = self.brain.db.one("SELECT body FROM forecast_versions WHERE id=?", (version,))
+        if row is None:
+            raise ValueError("unknown forecast")
+        body = json.loads(row["body"])
+        if fingerprint(body) != version:
+            raise ValueError("forecast integrity check failed")
+        self.brain.check_company(body["subject"][0])
+        return {"version": version, **body}
 
     def score(self, actor, version, evidence_ids):
         self.brain.require(actor, "operator", "auditor")

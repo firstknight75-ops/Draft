@@ -2,6 +2,7 @@
 from decimal import Decimal
 import json
 
+from .reconciliation import require_objects_current
 from .data import fingerprint, stable
 from .intelligence import Intelligence, number
 
@@ -78,6 +79,7 @@ class Detection:
         if (fingerprint(["performance-policy/v1", row["company"], thresholds, int(policy["escalation"]),policy["reviewer"]])
                 != row["policy_id"] or fingerprint(["performance-detection/v1",row["company"],row["snapshot_id"],row["policy_id"]]) != row["id"]):
             raise ValueError("detection integrity failure")
+        require_objects_current(conn, row["snapshot_id"])
         snap = Intelligence(self.brain).read(actor,row["snapshot_id"])
         output = []
         for group in snap["result"]["groups"]:

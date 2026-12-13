@@ -5,6 +5,7 @@ from decimal import Decimal
 import json
 from uuid import uuid4
 
+from .reconciliation import require_objects_current
 from .authority import require_authority
 from .data import csv_rows, decimal_string, entity_fields, fingerprint
 from .engine import DECISIONS, decision_kind
@@ -38,6 +39,7 @@ class Cases:
             raise ValueError("due date precedes decision evidence")
         case_id = str(uuid4())
         with self.brain.db.transaction() as connection:
+            require_objects_current(connection, decision_id)
             connection.execute(
                 "INSERT INTO management_cases(id,decision_id,owner,department,due_day,objective,target,state)"
                 " VALUES (?,?,?,?,?,?,?,'ASSIGNED')",
@@ -66,6 +68,8 @@ class Cases:
                             "measure": "EXECUTED", "close": "EXECUTED"}
                 if workflow["state"] != required[action]:
                     raise ValueError("linked decision is not in the required workflow state")
+            if action == "approve":
+                require_objects_current(connection, row["decision_id"])
             if action == "measure":
                 if actor != row["owner"]:
                     raise PermissionError("only the assigned case owner can record results")
@@ -87,7 +91,7 @@ class Cases:
         if fingerprint(trace) != decision["checksum"]:
             raise ValueError("decision integrity check failed")
         kind = DECISIONS[decision_kind(trace)][3]
-        record = self.brain.evidence(connection, outcome_id, kind)
+        record = self.brain.evidence(connection, outcome_id, kind, historical=not verify_authority)
         if verify_authority:
             require_authority(self.brain, connection, record, kind)
         outcome = record["data"]

@@ -2,6 +2,7 @@
 from decimal import Decimal, localcontext
 import json
 
+from .reconciliation import require_objects_current
 from .data import fingerprint
 from .intelligence import Intelligence, snapshot
 from .operations import Cases
@@ -19,6 +20,7 @@ class Quality(Intelligence):
             raise ValueError("review requires six independent ratings and rationale")
         with self.brain.db.transaction() as conn:
             row = self._workflow(conn, workflow_id)
+            require_objects_current(conn, row["decision_id"])
             if row["state"] not in ("RECOMMENDED", "APPROVED"):
                 raise ValueError("quality snapshot must be recorded before execution")
             decision = conn.execute("SELECT checksum,trace FROM decisions WHERE id=?", (row["decision_id"],)).fetchone()

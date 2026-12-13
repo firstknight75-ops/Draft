@@ -72,7 +72,6 @@ class Intelligence:
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
             records = self._evidence(conn, evidence_ids, "performance")
-            self.brain.require_reconciled(conn, evidence_ids)
             groups = defaultdict(list)
             totals = defaultdict(list)
             entities = set()

@@ -91,10 +91,14 @@ class IndependentV2(unittest.TestCase):
         self.assertEqual((metrics["closed"], metrics["targets_met"], metrics["open_overdue"]), (1, 1, 0))
 
     def test_csv_conflicting_batches_and_market_trend(self):
+        from rc3.independent.reconciliation import Reconciliation
+
+        scoped = Brain(self.directory / "market", self.principals, initialize=True, company="C1")
+        self.addCleanup(scoped.db.close)
         cols = ",".join(TYPES["market"])
         mapping = {key: key for key in TYPES["market"]}
         def load(day, price):
-            return ingest_csv(self.brain, "op", "market", "supplier-export",
+            return ingest_csv(scoped, "op", "market", "supplier-export",
                               f"{cols}\nC1,P1,{day},Competitor,{price},IQD\n",
                               mapping, "2026-12-12")
         first = load("2026-12-01", "2.0000")
@@ -104,8 +108,15 @@ class IndependentV2(unittest.TestCase):
         self.assertEqual(rejected["issues"]["entity"], "CONFLICTING_PRIOR_BATCH")
         self.assertNotIn("id", rejected)
         second = load("2026-12-02", "2.0500")
-        series = Analytics(self.brain).market_trend("aud",
-            [second["records"][0]["id"], first["records"][0]["id"]])
+        ids = [second["records"][0]["id"], first["records"][0]["id"]]
+        with self.assertRaisesRegex(ValueError, "unresolved ingestion conflict"):
+            Analytics(scoped).market_trend("aud", ids)
+        recon = Reconciliation(scoped)
+        key = rejected["conflict_id"]
+        recon.transition("rev", key, "market-review", "review", "Compare source", "review-ref", 0)
+        recon.transition("aud", key, "market-decision", "retain", "Retain original", "approval-ref",
+                         1, selection=first["records"][0]["id"])
+        series = Analytics(scoped).market_trend("aud", ids)
         self.assertEqual((series["change"], series["direction"]), ("0.0500", "UP"))
         with self.assertRaises(ValueError):
             ingest_csv(self.brain, "op", "market", "bad", cols + "\na,b", mapping, "2026-12-12")
