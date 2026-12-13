@@ -2,7 +2,13 @@
   "base": "de29cac50d9e4eba819c6841cb695df4397c7425",
   "schema": 10,
   "manifest_entries": 100,
-  "ci": "SEE_FINAL_REPORT",
+  "ci": {
+    "id": 49135747454,
+    "status": "success",
+    "job_id": 151148974918,
+    "checkout_and_runtime_log_verified": true,
+    "url": "https://github.com/firstknight75-ops/Draft/actions/runs/49135747454"
+  },
   "independent_review": "PENDING",
   "checks": {
     "02f": {
@@ -110,5 +116,8 @@
       "tests": null,
       "exit": 0
     }
-  }
+  },
+  "tested_commit": "38815dec98cbf0a70de7df3556ae7e2c18419098",
+  "tested_tree": "07ac9f09e017bfdce316a2abd1f0fe6504daca1e",
+  "disposition": "ACCEPTED — EXACT INPUT INTEGRITY VERIFIED"
 }

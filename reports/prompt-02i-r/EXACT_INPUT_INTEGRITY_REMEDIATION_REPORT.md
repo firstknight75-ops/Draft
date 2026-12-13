@@ -62,3 +62,9 @@ The commit containing the runtime changes and its CI receipt are identified
 in the delivery. See VALIDATION_RESULTS.json for local results. Gate A OPEN,
 production LOCKED, Model A NOT_VERIFIED, historical compatibility
 NOT_TESTED, Prompt 03 BLOCKED.
+
+## Scoped engineering disposition
+
+ACCEPTED — EXACT INPUT INTEGRITY VERIFIED
+
+Tested source commit `38815dec98cbf0a70de7df3556ae7e2c18419098`, tree `07ac9f09e017bfdce316a2abd1f0fe6504daca1e`. [GitHub Actions run 49135747454](https://github.com/firstknight75-ops/Draft/actions/runs/49135747454) checked out this exact commit and passed the prescribed workflow, including 129 runtime tests and both committed-evidence checks. Local results: 129/129 full, 8/8 adversarial, 10/10 02F, 3/3 02H, 3/3 02I, 5/5 routes, 5/5 CSV, 3/3 CLI, 100/100 manifest. The documentation-only follow-up records this CI receipt. Its parent is the tested implementation. Independent review remains PENDING. No historical compatibility or deployment acceptance is asserted.
