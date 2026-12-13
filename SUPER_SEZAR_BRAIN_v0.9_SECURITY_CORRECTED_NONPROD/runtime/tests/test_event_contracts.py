@@ -128,6 +128,48 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(pending_result["state"], "WAITING_FOR_DEPENDENCY")
         self.assertEqual(pending_result["reason"], "CONTEXT_REVISION_CHANGED")
 
+    def test_worker_claim_is_exclusive_and_completion_has_idempotent_effect_ledger(self):
+        event = self.envelope(
+            event_id="worker-data-1", event_type="DataRequired",
+            idempotency_key="worker-data-key",
+            payload={"requirement_id": "REQ-W", "entity_type": "product",
+                     "entity_id": "P-W", "evidence_kind": "demand_actual", "details": {}}
+        )
+        self.inbox.enqueue_typed("operator", event)
+        first = self.inbox.worker_claim("auditor", "worker-1", 30)
+        self.assertEqual(first["state"], "CLAIMED")
+        self.assertEqual(self.inbox.worker_claim("auditor", "worker-2", 30)["state"], "IDLE")
+        completed = self.inbox.worker_process(
+            "auditor", first["event_id"], first["worker_id"], first["lease_token"])
+        self.assertEqual(completed["state"], "COMPLETED")
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM event_effects WHERE event_id='worker-data-1'")["n"], 1)
+        with self.assertRaises(PermissionError):
+            self.inbox.worker_process(
+                "auditor", first["event_id"], first["worker_id"], first["lease_token"])
+
+    def test_worker_recovery_reclaims_expired_attempt_without_duplicate_effect(self):
+        event = self.envelope(
+            event_id="worker-recover-1", event_type="DataRequired",
+            idempotency_key="worker-recover-key",
+            payload={"requirement_id": "REQ-R", "entity_type": "product",
+                     "entity_id": "P-R", "evidence_kind": "demand_actual", "details": {}}
+        )
+        self.inbox.enqueue_typed("operator", event)
+        first = self.inbox.worker_claim("auditor", "worker-crashed", 30)
+        with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE workflow_inbox SET lease_expires_at='2000-01-01T00:00:00Z' "
+                         "WHERE event_id='worker-recover-1'")
+        recovered = self.inbox.worker_recover("auditor")
+        self.assertEqual(recovered["count"], 1)
+        second = self.inbox.worker_claim("auditor", "worker-restarted", 30)
+        self.assertEqual(second["state"], "CLAIMED")
+        result = self.inbox.worker_process(
+            "auditor", second["event_id"], second["worker_id"], second["lease_token"])
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM event_effects WHERE event_id='worker-recover-1'")["n"], 1)
+
     def test_forecast_requested_routes_to_real_forecast_engine(self):
         evidence = self.brain.ingest("operator", "demand_actual", "fixture", [
             {"company": "A", "product": "P-1", "day": "2026-12-01", "units": "2"},
