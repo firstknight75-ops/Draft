@@ -1,0 +1,983 @@
+[
+  {
+    "path": "COMPLETION_REPORT.md",
+    "size": 1015,
+    "sha256": "bc2a52fd9c6e37350c9f5e8bd0f2b0b855879a91c2e4d89f986019c2123d4105"
+  },
+  {
+    "path": "README.md",
+    "size": 15790,
+    "sha256": "4c865a773f1c5ca49a028e2f8bb4da8da329cb5cdb6c25661b1e76ccdc8bdd83"
+  },
+  {
+    "path": "SHA256SUMS",
+    "size": 9348,
+    "sha256": "d9550db372c6a756914e7a34cf06910484f5cca5085a07526126f26c0e02b0ee"
+  },
+  {
+    "path": "config/deployment.example.json",
+    "size": 95,
+    "sha256": "4405cce8ee2d9b461e097680bcd44d0600b7cba26bc2cb0bb225925c3a04f8c4"
+  },
+  {
+    "path": "config/principals.example.json",
+    "size": 259,
+    "sha256": "279a4f8f0045a226a854bbc52475fa02992eae60b53e37111a0edb90eef930ea"
+  },
+  {
+    "path": "contracts/brain.cli.v1.schema.json",
+    "size": 2871,
+    "sha256": "326722a9ad120734024a3f3df55a3278ff4b9c4ca8813600c971529a80e4dbf5"
+  },
+  {
+    "path": "contracts/brain.evidence-export.v1.schema.json",
+    "size": 1982,
+    "sha256": "4d20d02476b60033a20b6eff66f4928f8174983b2e93add9b131aa99c74867ea"
+  },
+  {
+    "path": "contracts/brain.management.v1.schema.json",
+    "size": 37263,
+    "sha256": "b100e398ee61dd4dcc00bc82379f698d2053fa9612a1918732a94fd0b9af2d49"
+  },
+  {
+    "path": "contracts/brain.workflow-event.v1.schema.json",
+    "size": 4000,
+    "sha256": "650546e7a0ff8e3769f39502a93d283ebc60c638d9d7389e1d1935708e37b76c"
+  },
+  {
+    "path": "docs/DECISION_WORKFLOW.md",
+    "size": 2165,
+    "sha256": "1994a1f981a5c5f0a535962e542bd1fe479cc7802124591cf7b8a6cec654442e"
+  },
+  {
+    "path": "docs/GENERAL_MANAGEMENT_V08.md",
+    "size": 6010,
+    "sha256": "99c43b50e0e09468a935fe13e36a5661962caffaeebf4492844d0a4785eec038"
+  },
+  {
+    "path": "docs/IMPLEMENTATION_INVENTORY_V08.md",
+    "size": 2615,
+    "sha256": "aee27f2b71f673401ffdf7895ea4700b89905d50701208eafef320cf0ec5d28e"
+  },
+  {
+    "path": "docs/INTELLIGENCE_V7.md",
+    "size": 5204,
+    "sha256": "ca82ce6a3fe3a2162cb3e08de166a1de8be0cea7a27240de207a0f6769aecfca"
+  },
+  {
+    "path": "docs/OPERATING_V09.md",
+    "size": 5155,
+    "sha256": "0ae4755fbbb182b0e80f6cf48b79c4e6eecb15ce0a915a9a2298df70c8bb2e66"
+  },
+  {
+    "path": "docs/SECURITY_CORRECTION_V09.md",
+    "size": 2191,
+    "sha256": "81d27553cd0e27671e0a5f6e7dc01abefe59a74d95bb1df0179e6bf0dce3bc2e"
+  },
+  {
+    "path": "evidence/v7-unittest.log",
+    "size": 6138,
+    "sha256": "045ea816be5377692d1d01ce52acd4afc36fddd86ebd1bb7d80fa7a1c5232adc"
+  },
+  {
+    "path": "evidence/verify_cli_learning.log",
+    "size": 1215,
+    "sha256": "0cd782680c64bb65a4d1bdcf9659a613b64dec02c958626c2913403c24a58409"
+  },
+  {
+    "path": "evidence/verify_forecast_cli.log",
+    "size": 1581,
+    "sha256": "1959bfc640301d65f7a8e0d0553115c0fd4d501e8fac9842fd2744994b04bf75"
+  },
+  {
+    "path": "evidence/verify_representative_integration.log",
+    "size": 638,
+    "sha256": "b0dbfd89ed3d2963f9c21879d787b2d2c56b6635e983aff4fef35dc77abe5766"
+  },
+  {
+    "path": "evidence/verify_runtime.log",
+    "size": 250,
+    "sha256": "ae2401e85a15b68ffa20b0a9a42f6a3cd8523a0c7e0cd13f07a6e84bf19c365f"
+  },
+  {
+    "path": "evidence/verify_signed_source_cli.log",
+    "size": 643,
+    "sha256": "0e0e86b70dc79eb7874c895d181331662bf74101792aeb6ffc52068862de170b"
+  },
+  {
+    "path": "evidence/verify_v4_upgrade.log",
+    "size": 265,
+    "sha256": "942a2435d5fadc0638e118bf8d5c8bc21d2986b85128f07170057147a4e4915c"
+  },
+  {
+    "path": "evidence/verify_v6_upgrade.log",
+    "size": 265,
+    "sha256": "a9c62a1e25b476d922d61d80e69311e65af2f755d7d13e69d1bbbdf4c4074cf8"
+  },
+  {
+    "path": "evidence/verify_workflow_cli.log",
+    "size": 193,
+    "sha256": "5523e30000adf31cd0a99520888b347d7fd7a22f58b29ef8483cd80e6e9046c2"
+  },
+  {
+    "path": "provenance/BRAIN_V5_DELIVERY_MANIFEST.json",
+    "size": 1051,
+    "sha256": "b2df9edfcfc105baf48176516cf3b0c928f06b18dbdb185a8588db911b99de4d"
+  },
+  {
+    "path": "provenance/SUPER_SEZAR_BRAIN_GATE_A_RECONCILIATION_ADDENDUM.md",
+    "size": 9314,
+    "sha256": "82fc672a67e1130dce95c47bc273c54eb4b5b91661cc3c9c944cd32225e24d83"
+  },
+  {
+    "path": "provenance/SUPER_SEZAR_MASTER_UNIFIED_BRAIN_SPECIFICATION_v1.0.md",
+    "size": 55570,
+    "sha256": "a50f7701e66d820126e1c4e5bd6024eb0b5c0b461d6705f1038849def61d8119"
+  },
+  {
+    "path": "requirements.lock.txt",
+    "size": 90,
+    "sha256": "9bfd7c4097286373e1b30a60b697e7c3f418a8be255ccded5cf45636253ff8ec"
+  },
+  {
+    "path": "runtime/rc3/__init__.py",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "imports": []
+  },
+  {
+    "path": "runtime/rc3/db.py",
+    "size": 2306,
+    "sha256": "b5a4a25ae19cd3c7cc4961293b7ee7a4406299b060d010fdd1f15e4b8eb83c0f",
+    "imports": [
+      "from __future__ import annotations",
+      "from contextlib import contextmanager",
+      "from pathlib import Path",
+      "from typing import Iterator",
+      "import sqlite3",
+      "import threading"
+    ]
+  },
+  {
+    "path": "runtime/rc3/edksl/__init__.py",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "imports": []
+  },
+  {
+    "path": "runtime/rc3/edksl/methods.py",
+    "size": 5742,
+    "sha256": "bc280f1a47a6eae5269d741979cb0994e37e4cec86d990d548f187cf97a3f7bd",
+    "imports": [
+      "from __future__ import annotations",
+      "from datetime import date",
+      "from rc3.util import digest",
+      "from typing import Any, Callable",
+      "import inspect",
+      "import math"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/__init__.py",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "imports": []
+  },
+  {
+    "path": "runtime/rc3/independent/__main__.py",
+    "size": 9073,
+    "sha256": "53a2b08c124698348acf1e85d2aaf7dd50c978538cd1bdd66dd996474a019cf4",
+    "imports": [
+      "from .analytics import Analytics",
+      "from .audit_integrity import checkpoint",
+      "from .authority import ingest_signed",
+      "from .catalog import Catalog",
+      "from .deployment import consume_mfa, mfa_counter, settings",
+      "from .detection import Detection, operations_status",
+      "from .engine import explain",
+      "from .entitlement import authorize",
+      "from .forecast import Forecasts",
+      "from .governance_queue import GovernanceQueue",
+      "from .intelligence import Intelligence",
+      "from .management import Management",
+      "from .model_governance import ForecastGovernance",
+      "from .operations import Cases, ingest_csv",
+      "from .orchestration import WorkflowInbox",
+      "from .portfolio import Portfolio",
+      "from .quality import Quality",
+      "from .scheduling import Scheduling",
+      "from .store import Brain",
+      "from .trust import MappingCipher, TrustError, TrustWorkspace, https_transport",
+      "from .workflow import DecisionWorkflow",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "import argparse",
+      "import hmac",
+      "import json",
+      "import os",
+      "import sqlite3",
+      "import sys"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/analytics.py",
+    "size": 6259,
+    "sha256": "4dbe79b8494c96d307f11d2aa4fe86e4cd35d9872cbdcbecb4a355c9ce3849aa",
+    "imports": [
+      "from .authority import require_authority",
+      "from .data import decimal_string, fingerprint",
+      "from decimal import Decimal, localcontext"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/audit_integrity.py",
+    "size": 5322,
+    "sha256": "36ee4da825cf573bff8afba33fec4c58646d838da04a880e4fecda19ee7e089e",
+    "imports": [
+      "from .data import fingerprint, stable",
+      "from .entitlement import utc",
+      "from base64 import b64decode",
+      "from cryptography.exceptions import InvalidSignature",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey",
+      "from datetime import datetime, timezone",
+      "from hashlib import sha256",
+      "from uuid import uuid4",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/authority.py",
+    "size": 4918,
+    "sha256": "adf4418b994705b2d77cf395c1419ef28abe5f77894d3bc8472613a834c6ef40",
+    "imports": [
+      "from .data import TYPES, csv_rows, fingerprint, stable",
+      "from .entitlement import utc",
+      "from base64 import b64decode",
+      "from cryptography.exceptions import InvalidSignature",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey",
+      "from cryptography.hazmat.primitives.serialization import load_pem_public_key",
+      "from datetime import datetime, timezone",
+      "from hashlib import sha256",
+      "import hmac",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/catalog.py",
+    "size": 10416,
+    "sha256": "e2a908e6f266abfb18f48eb62ef01633ea4814ff1b600ec53c2391002efddd51",
+    "imports": [
+      "from .data import decimal_string, fingerprint, stable",
+      "from datetime import date",
+      "from decimal import Decimal",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "from uuid import uuid4",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/data.py",
+    "size": 8109,
+    "sha256": "9a2bae8b5f279a9b29a7b29fb023218c5e7857c0507376ffcebd0cca99e52ad8",
+    "imports": [
+      "from .entitlement import utc",
+      "from datetime import date",
+      "from decimal import Decimal, InvalidOperation",
+      "from hashlib import sha256",
+      "import csv",
+      "import io",
+      "import json",
+      "import re"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/deployment.py",
+    "size": 5973,
+    "sha256": "5d0782d53f072d14c8fb396b3e34cb65a2d8ce0955247e82779c6237b7a95f12",
+    "imports": [
+      "from .catalog import skill_manifest",
+      "from .data import stable",
+      "from cryptography.exceptions import InvalidSignature",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey",
+      "from cryptography.hazmat.primitives.serialization import load_pem_public_key",
+      "from hashlib import sha1, sha256",
+      "import base64",
+      "import hmac",
+      "import json",
+      "import struct",
+      "import time"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/detection.py",
+    "size": 10413,
+    "sha256": "3ce37fe0776f0f28b417a9c63b60efa5f060fee06f35838e3fbc60bb5ae9274f",
+    "imports": [
+      "from .data import fingerprint, stable",
+      "from .intelligence import Intelligence, number",
+      "from .management import Management, label",
+      "from decimal import Decimal",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/engine.py",
+    "size": 4511,
+    "sha256": "5a8cdc1cc6b8df220d7ef1041d9393573bd716421fc4a6e0adf27dd466df4ad6",
+    "imports": [
+      "from .data import fingerprint",
+      "from decimal import Decimal, localcontext",
+      "from rc3.edksl.methods import reorder_point_v1",
+      "import math"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/entitlement.py",
+    "size": 3562,
+    "sha256": "2b07755c3de539f168b56c411fa5261075b36d89071b5b5b7f9d66a471c0b121",
+    "imports": [
+      "from datetime import datetime, timezone",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "import hmac",
+      "import json",
+      "import subprocess",
+      "import tempfile"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/execution_adapter.py",
+    "size": 5716,
+    "sha256": "8ca142a7bd05b5d448a565234e3488bd197829f52858502c2d3b81d2c2a46cb2",
+    "imports": [
+      "from .data import stable",
+      "from .entitlement import utc",
+      "from base64 import b64decode, b64encode",
+      "from cryptography.exceptions import InvalidSignature",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey",
+      "from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat",
+      "from cryptography.hazmat.primitives.serialization import load_pem_public_key",
+      "from datetime import datetime, timezone",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "from tempfile import NamedTemporaryFile",
+      "import hmac",
+      "import json",
+      "import os"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/forecast.py",
+    "size": 7219,
+    "sha256": "44d4ebfb536910f8396b6ea25c27b2fdcf7dc9f8cd3fc7b2bdd12534c32c23b8",
+    "imports": [
+      "from .authority import require_authority",
+      "from .data import fingerprint, stable",
+      "from datetime import date, timedelta",
+      "from decimal import Decimal, localcontext",
+      "from rc3.util import now_iso",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/governance_queue.py",
+    "size": 6191,
+    "sha256": "a2fbadcb94d7208dee1f34c7a3570b83eb07fbda7477bc2a32ae39db9632fc6d",
+    "imports": [
+      "from .data import fingerprint, stable",
+      "from .management import Management, STEPS",
+      "import json",
+      "import sqlite3"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/intelligence.py",
+    "size": 13191,
+    "sha256": "f70e4de80813301c25957cbf575d3ca84413fba165c17ef026296fd2f99f1d64",
+    "imports": [
+      "from .authority import require_authority",
+      "from .data import NUMBER, decimal_string, fingerprint, stable",
+      "from .detection import observe",
+      "from collections import defaultdict",
+      "from decimal import Decimal, localcontext",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/management.py",
+    "size": 29062,
+    "sha256": "d2cb491d8dfed9306a8b4ec89cfc91db7c111d3e13ef40765152bdb16d7c98c6",
+    "imports": [
+      "from .authority import require_authority",
+      "from .data import fingerprint, stable",
+      "from .entitlement import utc",
+      "from .execution_adapter import FileOutbox, check_receipt, new_timestamp, verify_historical_receipt",
+      "from .intelligence import Intelligence, number",
+      "from .measurement import PLAN_FIELDS, collect, validate_plan, validate_evidence",
+      "from datetime import date",
+      "from decimal import Decimal, localcontext",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/measurement.py",
+    "size": 3537,
+    "sha256": "8a811101e5f5bbcaa8714a46b5cd57640743b755560e943c20f990f49cdedcd8",
+    "imports": [
+      "from .authority import require_authority",
+      "from .entitlement import utc",
+      "from .intelligence import number",
+      "from datetime import date, datetime, timedelta, timezone",
+      "from decimal import Decimal, localcontext"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/model_governance.py",
+    "size": 7398,
+    "sha256": "39f950fd628038e2703a257a2fbc6018f18a4906e6cff2e84d3f7f7bcdb52209",
+    "imports": [
+      "from .data import fingerprint, stable",
+      "from .forecast import Forecasts",
+      "from decimal import Decimal",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/operations.py",
+    "size": 7089,
+    "sha256": "5fa080889f12b28b34276412316ccf4c4154171992d534056283c2f617050754",
+    "imports": [
+      "from .authority import require_authority",
+      "from .data import csv_rows, decimal_string, entity_fields, fingerprint",
+      "from .engine import DECISIONS, decision_kind",
+      "from datetime import date",
+      "from decimal import Decimal",
+      "from uuid import uuid4",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/orchestration.py",
+    "size": 5476,
+    "sha256": "09f27a017ff71978186d4179d9d71b7979a75e7d61f2e0768d217fa75cdaed48",
+    "imports": [
+      "from .data import fingerprint, stable",
+      "from .workflow import DecisionWorkflow, TRANSITIONS",
+      "import json",
+      "import sqlite3"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/portfolio.py",
+    "size": 5795,
+    "sha256": "9382ac04d4e18782060d1d3166aa8e9d55cebe6affebd5f7e2430fd76e81ceea",
+    "imports": [
+      "from .data import fingerprint",
+      "from .intelligence import Intelligence, number, snapshot",
+      "from decimal import Decimal, localcontext",
+      "from graphlib import CycleError, TopologicalSorter"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/quality.py",
+    "size": 4078,
+    "sha256": "f7c174fedbcada5deddc7644854322492664cc55072c03201c89a073d3375383",
+    "imports": [
+      "from .data import fingerprint",
+      "from .intelligence import Intelligence, snapshot",
+      "from .operations import Cases",
+      "from decimal import Decimal, localcontext",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/scheduling.py",
+    "size": 6691,
+    "sha256": "3b09a450093f8fbda75001816caee39f869f80ad60e5403026b87af40c64b038",
+    "imports": [
+      "from .intelligence import Intelligence, number, snapshot",
+      "from decimal import Decimal, localcontext",
+      "import heapq"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/schema.sql",
+    "size": 1285,
+    "sha256": "7411eeadce14bf4e60980a6ae2148ed98325b310ac5cf928a8e0d272e845d9c6"
+  },
+  {
+    "path": "runtime/rc3/independent/schema_v2.sql",
+    "size": 805,
+    "sha256": "5ee710c37aa0769fe7aa49af62bfc4dbd3336fb21b756e31008954431122daa1"
+  },
+  {
+    "path": "runtime/rc3/independent/schema_v3.sql",
+    "size": 178,
+    "sha256": "1f7b0cc660f617687e1005920664d87261aec3d926cd23d17686276a9b73004b"
+  },
+  {
+    "path": "runtime/rc3/independent/schema_v4.sql",
+    "size": 1661,
+    "sha256": "885fc54fd61aff01ce3c626b35f8e63d4654f85a4c188b23f76e4ff39fb7bd0d"
+  },
+  {
+    "path": "runtime/rc3/independent/schema_v5.sql",
+    "size": 808,
+    "sha256": "03c7e47b30ac2ce3d42c01e332b78f1e12f86b1bc14d5c3b368656826fc68914"
+  },
+  {
+    "path": "runtime/rc3/independent/schema_v6.sql",
+    "size": 933,
+    "sha256": "af91c365b5cacbee344793e3ae34342916d6a28bd19910906f08ff741fb9eaea"
+  },
+  {
+    "path": "runtime/rc3/independent/schema_v7.sql",
+    "size": 1376,
+    "sha256": "44293dbe245ba7f38a43dfaf6ac62b8d1a6f335f0cbdd81e041fe2b98214c18e"
+  },
+  {
+    "path": "runtime/rc3/independent/schema_v8.sql",
+    "size": 2039,
+    "sha256": "f8067a3a46e1117aa29b296dc19b8b451b50bfae564c2255fb511721a866cce8"
+  },
+  {
+    "path": "runtime/rc3/independent/schema_v9.sql",
+    "size": 1651,
+    "sha256": "10d47cc99a3fae4434fb42826f23b361ab0f14261cdddb338c47ad55ea43222d"
+  },
+  {
+    "path": "runtime/rc3/independent/store.py",
+    "size": 26017,
+    "sha256": "b58bc1f72c2e5c0776f156ed505b45182b1a20f5b947cd4b221dfd02c9803000",
+    "imports": [
+      "from . import audit_integrity",
+      "from .authority import require_authority",
+      "from .catalog import Catalog",
+      "from .data import decimal_string, entity_fields, fingerprint, intake, normalized_measurements, stable",
+      "from .deployment import bind_company, verify_skill_release",
+      "from .engine import DECISIONS, decision_kind, evaluate_decision",
+      "from .intelligence import snapshot",
+      "from decimal import Decimal, localcontext",
+      "from pathlib import Path",
+      "from rc3.db import Rc3Database",
+      "from rc3.util import now_iso",
+      "from uuid import uuid4",
+      "import json",
+      "import os",
+      "import sqlite3"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/trust.py",
+    "size": 8979,
+    "sha256": "41bb25f5b1483705229e59542642286ef68a2ea35cdb45864d5979bd8d9cc31e",
+    "imports": [
+      "from .data import NUMBER, stable",
+      "from base64 import b64decode, b64encode",
+      "from cryptography.hazmat.primitives.ciphers.aead import AESGCM",
+      "from datetime import date",
+      "from os import urandom",
+      "from urllib.error import HTTPError",
+      "from urllib.parse import urlsplit",
+      "from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener",
+      "from uuid import uuid4",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/independent/workflow.py",
+    "size": 8804,
+    "sha256": "48fdaeddf984b0c9810cd29f01a5b2080837da2da93b12dec3f2ceb875d7703e",
+    "imports": [
+      "from .authority import require_authority",
+      "from .data import entity_fields, fingerprint, stable",
+      "from .engine import DECISIONS",
+      "from .operations import Cases",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/rc3/util.py",
+    "size": 876,
+    "sha256": "55ff49ff6e83e2873ac5b83e74dabc5e1d463f163163be3ed4d7d2047007ed64",
+    "imports": [
+      "from __future__ import annotations",
+      "from datetime import datetime, timedelta, timezone",
+      "from typing import Any",
+      "import hashlib",
+      "import json"
+    ]
+  },
+  {
+    "path": "runtime/tests/__init__.py",
+    "size": 48,
+    "sha256": "239b479afe095c35fd36293ec37fd776a51398b82d03f7eb242bd0d7e7d1ece8",
+    "imports": []
+  },
+  {
+    "path": "runtime/tests/test_general_management_lifecycle.py",
+    "size": 22245,
+    "sha256": "7cf4689ade32714fd6bce503a68b9fa1b076171f865b5f55bab5bd5420d89931",
+    "imports": [
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
+      "from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat",
+      "from datetime import date, datetime, timedelta, timezone",
+      "from hashlib import sha256",
+      "from jsonschema import Draft202012Validator, FormatChecker",
+      "from jsonschema.exceptions import ValidationError",
+      "from pathlib import Path",
+      "import json",
+      "import os",
+      "import secrets",
+      "import sqlite3",
+      "import subprocess",
+      "import sys",
+      "import tempfile",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "runtime/tests/test_intelligence_v7.py",
+    "size": 13199,
+    "sha256": "5fbece969889372c2156d2ad5bdd524001b6026406324d86076341ee63ca799e",
+    "imports": [
+      "from base64 import b64encode",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
+      "from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat",
+      "from datetime import datetime, timedelta, timezone",
+      "from decimal import Decimal",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "from rc3.independent.__main__ import invoke",
+      "from rc3.independent.authority import ingest_signed",
+      "from rc3.independent.data import stable",
+      "from rc3.independent.quality import RUBRIC",
+      "from rc3.independent.store import Brain",
+      "import tempfile",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "runtime/tests/test_phase1_independent_brain.py",
+    "size": 10841,
+    "sha256": "b75fc66ab6e98e9cd9535b8ddee4a70a215fe8cf873001f87026489cd3560403",
+    "imports": [
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "from rc3.independent.analytics import Analytics",
+      "from rc3.independent.data import TYPES, intake",
+      "from rc3.independent.engine import explain",
+      "from rc3.independent.store import Brain",
+      "from rc3.independent.trust import TrustError, TrustWorkspace",
+      "import json",
+      "import os",
+      "import shutil",
+      "import sqlite3",
+      "import subprocess",
+      "import sys",
+      "import tempfile",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "runtime/tests/test_phase1_independent_brain_v2.py",
+    "size": 11333,
+    "sha256": "0cfa52631a02f2d71bf93a3dd4d48d1615480ca05a88d1cc467550ae14c3b162",
+    "imports": [
+      "from datetime import datetime, timezone",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "from rc3.independent.analytics import Analytics",
+      "from rc3.independent.data import TYPES",
+      "from rc3.independent.engine import explain",
+      "from rc3.independent.entitlement import authorize",
+      "from rc3.independent.operations import Cases, ingest_csv",
+      "from rc3.independent.store import Brain, SCHEMA",
+      "from rc3.independent.trust import MappingCipher, TrustWorkspace, TrustError",
+      "import json",
+      "import os",
+      "import sqlite3",
+      "import subprocess",
+      "import sys",
+      "import tempfile",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "runtime/tests/test_phase1_independent_brain_v3.py",
+    "size": 4593,
+    "sha256": "acfd07aca44c7c3e98ffdac0d50437b1afe34ef768afe1ee3c8491572906b054",
+    "imports": [
+      "from pathlib import Path",
+      "from rc3.independent.data import TYPES",
+      "from rc3.independent.forecast import Forecasts",
+      "from rc3.independent.operations import Cases",
+      "from rc3.independent.store import Brain",
+      "import json",
+      "import tempfile",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "runtime/tests/test_phase1_independent_brain_v4.py",
+    "size": 10166,
+    "sha256": "d146a3845ccb1c34985bb26e53076311126423005a1d5dd9d453f1e9d209d1b9",
+    "imports": [
+      "from base64 import b32encode, b64encode",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
+      "from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "from rc3.independent.catalog import Catalog, skill_manifest",
+      "from rc3.independent.data import stable",
+      "from rc3.independent.deployment import totp_at",
+      "from rc3.independent.operations import Cases",
+      "from rc3.independent.store import Brain",
+      "from rc3.independent.trust import MappingCipher, TrustError, TrustWorkspace, https_transport",
+      "import json",
+      "import os",
+      "import subprocess",
+      "import sys",
+      "import tempfile",
+      "import time",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "runtime/tests/test_phase1_independent_brain_v5.py",
+    "size": 7482,
+    "sha256": "c599cadbdbcbb8a323fed75c059ca1cdaf5c9c153b9aa2c096ae034ab6aa2df1",
+    "imports": [
+      "from base64 import b64encode",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
+      "from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat",
+      "from datetime import datetime, timedelta, timezone",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "from rc3.independent.authority import ingest_signed",
+      "from rc3.independent.data import stable",
+      "from rc3.independent.operations import Cases",
+      "from rc3.independent.store import Brain",
+      "import json",
+      "import tempfile",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "runtime/tests/test_unified_workflow.py",
+    "size": 4290,
+    "sha256": "03953c2686c58054eee0f11e0c69e6a2275272a8421596e2cea31afb8c459367",
+    "imports": [
+      "from concurrent.futures import ThreadPoolExecutor",
+      "from pathlib import Path",
+      "from rc3.independent.operations import Cases",
+      "from rc3.independent.store import Brain",
+      "from rc3.independent.workflow import DecisionWorkflow",
+      "import tempfile",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "runtime/tests/test_v09_extensions.py",
+    "size": 9237,
+    "sha256": "a1924327113c5b90c125a06bf2037b326034d66b31e49229e9cf22438158f1b3",
+    "imports": [
+      "from base64 import b64encode",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
+      "from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat",
+      "from datetime import datetime, timezone, timedelta",
+      "from hashlib import sha256",
+      "from rc3.independent.data import stable",
+      "from rc3.independent.measurement import collect",
+      "from rc3.independent.store import Brain",
+      "import sqlite3",
+      "import test_general_management_lifecycle as fixtures",
+      "import unittest"
+    ]
+  },
+  {
+    "path": "verification/audit-test-requirements.lock.txt",
+    "size": 223,
+    "sha256": "5e2378c8660c3706e3aea84dfa1fa79b809af2176bc5193ee17cba7a3cf12764"
+  },
+  {
+    "path": "verification/benchmark_v09.py",
+    "size": 2393,
+    "sha256": "22df8a098be47a19fc11acbbbdf9e2b671f4688278025f3a34c9cb8e56fa94ad",
+    "imports": [
+      "from datetime import date",
+      "from pathlib import Path",
+      "from rc3.independent.__main__ import invoke",
+      "from rc3.independent.store import Brain",
+      "from tempfile import TemporaryDirectory",
+      "from time import perf_counter",
+      "import json"
+    ]
+  },
+  {
+    "path": "verification/independent_test_requirements.txt",
+    "size": 21,
+    "sha256": "56e6301f491d336997805ec0e824b163ce5797a708440d68f52b6c3e60d63909"
+  },
+  {
+    "path": "verification/legacy_test_requirements.txt",
+    "size": 185,
+    "sha256": "5046b8c3f28a9ef8591ebb929c2f99e8658037d0a3fdb235b475da6383c319ff"
+  },
+  {
+    "path": "verification/sign_evidence_export.py",
+    "size": 2056,
+    "sha256": "152e45758625718cb8a31c47a7ac535472b1cbdc66772aac2ff863f77f42846f",
+    "imports": [
+      "from base64 import b64encode",
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
+      "from cryptography.hazmat.primitives.serialization import load_pem_private_key",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "import argparse",
+      "import json",
+      "import os"
+    ]
+  },
+  {
+    "path": "verification/test_release_security.py",
+    "size": 8171,
+    "sha256": "aef1b7ea51a43f1d3a8640d77948ce1898b0431f1e0e3a98ea1b7e40d2a10cf9",
+    "imports": [
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
+      "from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat",
+      "from datetime import datetime, timezone, timedelta",
+      "from hashlib import sha256",
+      "from rc3.independent.data import stable",
+      "from rc3.independent.execution_adapter import check_receipt",
+      "import sqlite3",
+      "import sys, pathlib, unittest, json, types, base64, os",
+      "import test_general_management_lifecycle as fixture"
+    ]
+  },
+  {
+    "path": "verification/verify_cli_learning.py",
+    "size": 5932,
+    "sha256": "f3924f3badb980f470346d5aa384d8c90cfe30077b5c26616c2bc6d1b208a326",
+    "imports": [
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "import json",
+      "import os",
+      "import secrets",
+      "import subprocess",
+      "import sys",
+      "import tempfile"
+    ]
+  },
+  {
+    "path": "verification/verify_forecast_cli.py",
+    "size": 2516,
+    "sha256": "af1a036f36e212ffc03603ecd98d28908ea3af9630df4fdef7edc22c7352101c",
+    "imports": [
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "import json",
+      "import os",
+      "import secrets",
+      "import subprocess",
+      "import sys",
+      "import tempfile"
+    ]
+  },
+  {
+    "path": "verification/verify_overlay.sh",
+    "size": 1288,
+    "sha256": "ac250f5beeecb7bc370ef5b5e8227f95329b2abb0d427c7a6cd2acdc0769df9c"
+  },
+  {
+    "path": "verification/verify_representative_integration.py",
+    "size": 8204,
+    "sha256": "16c49806720f174b353c272d3c202b9d73ba937431df77f414d87645620b0385",
+    "imports": [
+      "from hashlib import sha256",
+      "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
+      "from pathlib import Path",
+      "import json",
+      "import os",
+      "import secrets",
+      "import shutil",
+      "import ssl",
+      "import subprocess",
+      "import sys",
+      "import tempfile"
+    ]
+  },
+  {
+    "path": "verification/verify_runtime.py",
+    "size": 4461,
+    "sha256": "d28f5c67158a684070a23fab474931a22c30eae9ba6e1de9e6e8f16dae5f24b3",
+    "imports": [
+      "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
+      "from pathlib import Path",
+      "from rc3.independent.data import TYPES",
+      "from rc3.independent.store import Brain",
+      "from rc3.independent.trust import MappingCipher, TrustError, TrustWorkspace, https_transport",
+      "import json",
+      "import os",
+      "import ssl",
+      "import statistics",
+      "import subprocess",
+      "import tempfile",
+      "import threading",
+      "import time"
+    ]
+  },
+  {
+    "path": "verification/verify_signed_source_cli.py",
+    "size": 7230,
+    "sha256": "a804ffddb91ab4a0811182b582fecc423c41da64d109e71a5aaab019c8e7ad27",
+    "imports": [
+      "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey",
+      "from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat",
+      "from datetime import datetime, timedelta, timezone",
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "import json",
+      "import os",
+      "import secrets",
+      "import subprocess",
+      "import sys",
+      "import tempfile"
+    ]
+  },
+  {
+    "path": "verification/verify_v4_upgrade.py",
+    "size": 4626,
+    "sha256": "84bb22c91eae30c3148226d1eb18b1c51e77eddcace003152b7077ec894d45c0",
+    "imports": [
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "import argparse",
+      "import json",
+      "import os",
+      "import secrets",
+      "import shutil",
+      "import subprocess",
+      "import sys",
+      "import tempfile",
+      "import zipfile"
+    ]
+  },
+  {
+    "path": "verification/verify_workflow_cli.py",
+    "size": 4334,
+    "sha256": "6127129717651b7b45b2425f60a68099f806c9634536b66391b6f1e38347ab85",
+    "imports": [
+      "from hashlib import sha256",
+      "from pathlib import Path",
+      "import json",
+      "import os",
+      "import secrets",
+      "import subprocess",
+      "import sys",
+      "import tempfile"
+    ]
+  }
+]
