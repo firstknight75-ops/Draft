@@ -105,13 +105,13 @@ def verify():
                         "entity_id": "P-CLI", "evidence_kind": "demand_actual", "details": {}}
         }
         assert call("operator", "event_submit", {"envelope": typed})["state"] == "QUEUED"
-        claim = call("auditor", "event_worker_claim", {"worker_id": "cli-worker", "lease_seconds": 30})
+        claim = call("auditor", "worker_claim", {"worker_id": "cli-worker", "lease_seconds": 30})
         assert claim["state"] == "CLAIMED" and claim["event_id"] == "CLI-DATA-1"
-        processed = call("auditor", "event_worker_process", {
+        processed = call("auditor", "worker_process", {
             "event_id": claim["event_id"], "worker_id": claim["worker_id"],
             "lease_token": claim["lease_token"]})
         assert processed["state"] == "COMPLETED"
-        assert call("auditor", "event_worker_recover")["count"] == 0
+        assert call("auditor", "worker_recover")["count"] == 0
         assert call("auditor", "context_revision", {"dimension": "pricing"}) == []
         assert call("auditor", "dependency_inspect", {"event_id": "CLI-DATA-1"})["dependencies"] == []
 
