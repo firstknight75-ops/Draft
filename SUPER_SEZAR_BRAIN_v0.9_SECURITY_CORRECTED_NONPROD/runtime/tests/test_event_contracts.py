@@ -130,8 +130,12 @@ class TypedEventContractTests(unittest.TestCase):
                 with self.brain.db.transaction() as conn:
                     conn.execute(f"UPDATE workflow_inbox SET {column}=? WHERE event_id=?",
                                  (value, "forecast-event-1"))
-                with self.assertRaisesRegex(ValueError, "integrity"):
-                    self.inbox.step("auditor")
+                if column == "actor":
+                    with self.assertRaisesRegex(ValueError, "integrity"):
+                        self.inbox.step("auditor")
+                else:
+                    # A foreign-company or missing-predecessor row is never claimed.
+                    self.assertEqual(self.inbox.step("auditor")["state"], "IDLE")
                 with self.brain.db.transaction() as conn:
                     conn.execute(f"UPDATE workflow_inbox SET {column}=? WHERE event_id=?",
                                  ({"company":"A","actor":"operator",
