@@ -1,0 +1,11 @@
+{
+  "mode": "local signer and Brain subprocesses; synthetic files; no live provider",
+  "modified_csv_rejected": true,
+  "unlicensed_operation_refused": true,
+  "decision_with_signed_evidence": "1c8c4c4d1a748f045059e33a4cf9393d7bf1ab66f1947f7c9e8d8ef642179dd9",
+  "erp_receipt": "d8436aa23e00abb3877b6c47e75da9f699d5c0c484ec99e43f650c417f87b54a",
+  "operations_receipt": "77f8a2f263107c918ba52daebf6d1b48464b31948d66fb0c0c68b9f4ee148f0a",
+  "forecast_version": "12f6a92ada34d860e48f68fae5b1eb670c0190a525a39105f15ab12a6753d518",
+  "market_receipt": "a49c223b0ca04cb7b481c42865b6430dd32687fde0cf77d52de78d4eaf1960e5",
+  "market_change": "10"
+}
