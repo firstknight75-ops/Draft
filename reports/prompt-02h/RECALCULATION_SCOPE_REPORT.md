@@ -2,39 +2,23 @@
 
 ## Disposition
 
-**IMPLEMENTED — CI VERIFIED — INDEPENDENT REVIEW REQUIRED**
+**IMPLEMENTED — RUNTIME VERIFIED; FINAL EVIDENCE RE-CHECK PENDING**
 
 ## Defect addressed
 
-The prior recalculation receipt check compared only partial scope fields. For snapshots it checked company and kind, allowing a replacement snapshot calculated with different dimensions or other non-evidence inputs to be attached to an affected historical snapshot. For forecasts it checked selected fields and forecast days but did not consistently centralize the full calculation-scope contract.
-
-A recalculation receipt must not associate outputs that are merely the same type. It must preserve the original calculation scope while allowing the corrected evidence identities and resulting values to change.
+The prior snapshot check compared only company and kind. A replacement snapshot using different dimensions or other calculation inputs could be associated with an affected historical snapshot. Forecast scope also needed one explicit, centralized contract including model publication and the exact ordered forecast-day sequence.
 
 ## Implemented rule
 
-A new deterministic `calculation_scope(body, kind)` helper is used by `Reconciliation.review_impact`.
+A deterministic calculation_scope(body, kind) helper is used by Reconciliation.review_impact.
 
 ### Snapshot
 
-Compare:
-- company;
-- snapshot kind;
-- complete normalized `inputs` object.
-
-Only `evidence_id` and `evidence_ids` are removed recursively. Dimensions, strategy parameters, alternatives, and every other input remain scope-defining.
+Compare company, snapshot kind, and the complete normalized inputs object. Only evidence_id and evidence_ids are removed recursively. Dimensions, strategy parameters, alternatives, and every other input remain scope-defining.
 
 ### Forecast
 
-Compare:
-- subject;
-- series kind;
-- training end;
-- window;
-- model;
-- model publication selection/version;
-- exact ordered forecast-day sequence.
-
-History evidence IDs and forecast values may change because corrected evidence is expected to change the calculation.
+Compare subject, series kind, training end, window, model, model publication selection/version, and exact ordered forecast-day sequence. History evidence IDs and forecast values may change because corrected evidence is expected to change the calculation.
 
 ### Atomic rejection and retry
 
@@ -42,32 +26,30 @@ A failed scope comparison raises before the review/audit event and request recei
 
 ## Tests added
 
-- Evidence-ID normalization preserves all other nested snapshot parameters.
-- Snapshot dimensions and non-evidence parameter changes are rejected as different scopes.
+- Nested evidence-ID normalization while preserving non-evidence snapshot parameters.
+- Snapshot dimension and non-evidence parameter mismatch rejection.
 - Forecast publication/version and exact forecast-day sequence are scope-defining.
-- End-to-end replacement snapshot with different dimensions is rejected.
-- Rejected attempt leaves the audit checkpoint and review history unchanged.
-- The same request ID is accepted with a valid same-scope output and replays idempotently.
+- End-to-end mismatch rejection, unchanged audit checkpoint/review history, and successful idempotent retry.
 
-## Verification status
+## Verification
 
-GitHub Actions: [Run 37 — 02E Evidence Persistence Validation](https://github.com/firstknight75-ops/Draft/actions/runs/49128536198)
+GitHub Actions Run 43, commit 0801a214dc4f9d8265ed068e95a5b00ff1f8a93:
 
-- Recalculation-scope tests are included in the full runtime suite.
-- Full runtime regression: **118/118 passed**.
-- Route-catalog tests: **5/5 passed**.
-- Deterministic CLI verification scripts: **3/3 passed**.
-- CSV persistence regression: **5/5 passed**.
-- 02E committed evidence pre-check: **PASS**.
-- 02E evidence regeneration and `evidence.py --check`: **PASS**.
-- Both required 02E CSV artifacts: present and non-empty.
-- Package `SHA256SUMS`: **98/98 entries verified**.
-- Evidence-validation and catalog-publication jobs: **SUCCESS**.
+- Runtime regression: 118/118 passed.
+- Operational route catalog tests: 5/5 passed.
+- Deterministic CLI verification scripts: 3/3 passed.
+- CSV persistence tests: 5/5 passed.
+- Generated 02E snapshot check after regeneration: PASS.
+- Required CSV files: non-empty.
+- Package SHA256 manifest: PASS.
+- The final committed-evidence precheck correctly detected that the operational entry-point inventory had become stale after the new helper was added.
 
-The generated route catalog and evidence artifacts were committed to the branch after successful validation. A subsequent CI run is being added to enforce both committed-artifact pre-checks before regeneration.
+The gated refresh job ran only after all runtime, route, CLI, CSV, snapshot, and manifest checks succeeded. It committed the regenerated OPERATIONAL_ENTRYPOINT_INVENTORY.csv (323 data records; previously 321). The applicability matrix was unchanged (798 data rows). No production logic was changed by this evidence refresh.
 
-## Scope limits
+A new CI run is required to verify the refreshed committed inventory with the final fail-closed precheck. Until that run succeeds, final evidence acceptance remains pending.
 
-This change does not close the 02E applicability matrix, historical database compatibility, Model A two-deployment acceptance, or independent review. It does not authorize production.
+## Acceptance boundary
+
+This change does not close the remaining 02E applicability conditions, historical database compatibility, Model A two-deployment acceptance, or independent review. It does not authorize production.
 
 **Gate A OPEN · Production LOCKED · Prompt 03 BLOCKED**
