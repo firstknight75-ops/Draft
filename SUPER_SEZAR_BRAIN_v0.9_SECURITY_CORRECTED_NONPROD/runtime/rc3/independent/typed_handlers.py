@@ -25,10 +25,12 @@ class TypedEventHandlers:
             return {"event_id": row["event_id"], "event_type": kind,
                     "forecast_version": result["version"], "result": result}
         if kind == "CaseSubmitted":
-            result = Cases(self.brain).create(actor, **payload)
+            result = Cases(self.brain)._create(conn, actor, **payload)
             return {"event_id": row["event_id"], "event_type": kind, **result}
         if kind in ("PolicyConflictDetected", "EvidenceConflictDetected"):
-            conflict = Reconciliation(self.brain).read(actor, payload["conflict_id"])
+            reconciliation = Reconciliation(self.brain)
+            reconciliation._scope(actor, "operator", "reviewer", "auditor")
+            conflict = reconciliation._read(conn, payload["conflict_id"])
             if conflict["state"] not in ("DETECTED", "UNDER_REVIEW"):
                 raise ValueError("conflict is no longer open")
             return {"event_id": row["event_id"], "event_type": kind,
@@ -156,7 +158,7 @@ class TypedEventHandlers:
                                 (payload["case_id"],)).fetchone()
             if case is None or case["decision_id"] != payload["decision_id"]:
                 raise ValueError("outcome event decision does not match its case")
-            result = Cases(self.brain).change(actor, payload["case_id"], "measure", payload["outcome_id"])
+            result = Cases(self.brain)._change(conn, actor, payload["case_id"], "measure", payload["outcome_id"])
             return {"event_id": row["event_id"], "decision_id": payload["decision_id"], **result}
         if kind in ("DecisionApproved", "DecisionRejected", "DecisionExecuted",
                     "DecisionOutcomeMeasured"):
