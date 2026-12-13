@@ -1,0 +1,6 @@
+operation,ordering,transaction,status,test,evidence
+DecisionWorkflow.apply approve,conflict first,two connections SQLite immediate writer transactions,PASS,test_approval_conflict_commits_first,logs/focused.log
+DecisionWorkflow.apply approve,approval first,two connections SQLite immediate writer transactions,PASS,test_approval_output_commits_first,logs/focused.log
+DecisionWorkflow.apply approve,audit abort then retry,owned transaction with real trigger then database reopen,PASS,test_audit_insert_failure_rolls_back_and_retry_survives_reopen,logs/focused.log
+Execution and outcome writes,both orderings,operation specific,NOT_TESTED,,No dedicated concurrent 02E test
+Queue and learning writes,both orderings,worker and caller owned transaction,NOT_TESTED,,No dedicated concurrent 02E test

@@ -1,0 +1,9 @@
+{
+  "operation": "DecisionWorkflow.apply approve",
+  "fault": "SQLite temporary trigger aborts workflow_approve journal insertion",
+  "rollback_observed": "workflow rows, event receipt and checkpoint equal pre-failure state",
+  "recovery_observed": "same event commits once after removing trigger; reopening database and retrying replays stored result",
+  "test": "test_audit_insert_failure_rolls_back_and_retry_survives_reopen",
+  "log": "logs/focused.log",
+  "external_failure_recovery": "NOT_TESTED"
+}
