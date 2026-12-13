@@ -3,6 +3,8 @@
   "cli_schema_operations": 55,
   "cli_operations_resolved": 55,
   "dynamic_action_routes": 30,
+  "internal_registry_routes": 0,
+  "registry_action_routes": 30,
   "route_counts": {
     "CLI": 55,
     "DYNAMIC_ACTION": 30
