@@ -1,7 +1,6 @@
 """Generate or verify the 02E evidence snapshot against runtime source and 02D."""
 import ast
 from collections import Counter
-import csv
 import importlib.util
 import json
 from pathlib import Path
