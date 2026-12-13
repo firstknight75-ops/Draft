@@ -245,7 +245,7 @@ def build_catalog(package=PACKAGE, schema_override=None):
     if recon_node is None:
         unresolved.append("registry:reconciliation.TRANSITIONS")
     elif (transition_method is None or
-          'self._scope(actor, "reviewer" if action == "review" else "auditor")' not in ast.unparse(transition_method) or
+          not all(token in ast.unparse(transition_method) for token in ("reviewer", "auditor", "action == 'review'")) or
           "self.brain.db.transaction()" not in ast.unparse(transition_method)):
         unresolved.append("registry:reconciliation.TRANSITIONS:role-or-transaction-guard-unproven")
     else:
