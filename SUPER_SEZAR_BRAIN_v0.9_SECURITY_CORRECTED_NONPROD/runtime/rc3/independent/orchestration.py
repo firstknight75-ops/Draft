@@ -118,7 +118,26 @@ class WorkflowInbox:
             if row is None:
                 return {"state": "IDLE"}
             body = json.loads(row["request"])
-            if fingerprint([row["company"], row["actor"], row["predecessor_id"], body]) != row["digest"]:
+            if row["event_type"] == "DecisionWorkflowAction":
+                integrity_value = [row["company"], row["actor"], row["predecessor_id"], body]
+            else:
+                # Typed submissions are fingerprinted as the complete canonical envelope.
+                # Cross-check its security-critical identity fields against the immutable
+                # inbox columns before trusting the stored digest.
+                if (not isinstance(body, dict)
+                        or body.get("event_id") != row["event_id"]
+                        or body.get("company_id") != row["company"]
+                        or body.get("actor_id") != row["actor"]
+                        or body.get("causation_id") != row["predecessor_id"]
+                        or body.get("event_type") != row["event_type"]
+                        or body.get("schema_version") != row["schema_version"]
+                        or body.get("idempotency_key") != row["idempotency_key"]
+                        or body.get("correlation_id") != row["correlation_id"]):
+                    raise ValueError("event integrity check failed")
+                validate_envelope(body, row["company"], row["actor"],
+                                  self.brain.principals.get(row["actor"]))
+                integrity_value = body
+            if fingerprint(integrity_value) != row["digest"]:
                 raise ValueError("event integrity check failed")
             receipt, reason = None, None
             if row["predecessor_id"] and row["prior_state"] != "COMPLETED":
