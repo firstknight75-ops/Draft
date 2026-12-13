@@ -123,10 +123,13 @@ class WorkflowInbox:
         if self.brain.company is None:
             raise PermissionError("the inbox requires company-bound deployment")
         with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE workflow_inbox SET state='FAILED',reason='RETRY_LIMIT_EXHAUSTED' "
+                         "WHERE company=? AND state='QUEUED' AND attempts>=max_attempts",
+                         (self.brain.company,))
             row = conn.execute(
                 "SELECT entry.*, parent.state AS prior_state FROM workflow_inbox AS entry"
                 " LEFT JOIN workflow_inbox AS parent ON entry.predecessor_id=parent.event_id"
-                " WHERE entry.company=? AND entry.state='QUEUED'"
+                " WHERE entry.company=? AND entry.state='QUEUED' AND entry.attempts<entry.max_attempts"
                 " AND (entry.predecessor_id IS NULL OR parent.state NOT IN "
                 "('QUEUED','RUNNING','WAITING_FOR_EVIDENCE','WAITING_FOR_DEPENDENCY'))"
                 " AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
