@@ -226,6 +226,7 @@ class WorkflowInbox:
             row = conn.execute(
                 "SELECT e.* FROM workflow_inbox e LEFT JOIN workflow_inbox p "
                 "ON e.predecessor_id=p.event_id WHERE e.company=? AND e.state='QUEUED' "
+                "AND e.attempts<e.max_attempts "
                 "AND (e.predecessor_id IS NULL OR (p.company=e.company AND p.state='COMPLETED')) "
                 "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=e.event_id "
@@ -410,12 +411,15 @@ class WorkflowInbox:
                 raise ValueError("unknown event in this company")
             if row["state"] not in ("FAILED", "BLOCKED"):
                 raise ValueError("only failed or blocked events can be retried")
+            if row["attempts"] >= row["max_attempts"]:
+                raise ValueError("event retry limit exhausted")
             if row["predecessor_id"]:
                 parent = conn.execute("SELECT state,company FROM workflow_inbox WHERE event_id=?",
                                       (row["predecessor_id"],)).fetchone()
                 if parent is None or parent["company"] != self.brain.company or parent["state"] != "COMPLETED":
                     raise ValueError("causal predecessor must be completed before retry")
-            conn.execute("UPDATE workflow_inbox SET state='QUEUED',receipt=NULL,reason=NULL WHERE event_id=?",
+            conn.execute("UPDATE workflow_inbox SET state='QUEUED',receipt=NULL,reason=NULL,"
+                         "worker_id=NULL,attempt_id=NULL,lease_token=NULL,lease_expires_at=NULL WHERE event_id=?",
                          (event_id,))
             self.brain.event(conn, actor, "inbox_retry", event_id, {"previous_state": row["state"]})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
