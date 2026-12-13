@@ -17,15 +17,16 @@ The original 02E defect was in `reports/prompt-02e/evidence.py`: `csv_file()` bu
 
 ## Verified CI run
 
-- Workflow: [02E Evidence Persistence Validation](https://github.com/firstknight75-ops/Draft/actions/runs/49121974920)
-- Tested commit: `b9d936bb3f8ed9192985de71dcf26856faeecc63`
+- Workflow: [02E Evidence Persistence Validation](https://github.com/firstknight75-ops/Draft/actions/runs/49124211778)
+- Tested commit: `3a8075ae24d147d35ea15b20c971a788dbfec1de`
 - Result: **SUCCESS**
 - Full runtime regression: **105/105 passed** (110.531 seconds).
 - CSV persistence regression: **5/5 passed**.
 - Evidence generation: **PASS**.
-- `evidence.py --check`: **PASS**.
+- Committed evidence pre-check before regeneration: **PASS**.
+- Regenerated snapshot `evidence.py --check`: **PASS**.
 - Required CSV existence/non-empty checks: **PASS**.
-- Uploaded evidence artifact: `prompt-02e-generated-evidence`, artifact ID `16679875560`.
+- Uploaded evidence artifact: `prompt-02e-generated-evidence`, artifact ID `16680014505`.
 
 ## Reconciled matrix
 
