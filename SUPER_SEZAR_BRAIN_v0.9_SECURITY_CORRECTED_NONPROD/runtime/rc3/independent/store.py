@@ -70,7 +70,7 @@ class Brain:
                         version = connection.execute("PRAGMA user_version").fetchone()[0]
             else:
                 version = self.db.one("PRAGMA user_version")[0]
-            if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9):
+            if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
                 raise ValueError(f"unsupported independent schema version: {version}")
             if require_signed_evidence and version < 5:
                 raise ValueError("upgrade to schema 5 before enforcing signed evidence")
@@ -264,10 +264,51 @@ class Brain:
             trace["catalog"] = selected
         return trace
 
-    def recommend(self, actor, evidence_id, kind="inventory"):
+    def recommend(self, actor, evidence_id, kind="inventory", idempotency_key=None):
         self.require(actor, "operator")
+        if idempotency_key is None:
+            with self.db.transaction() as connection:
+                return self._record_decision(connection, actor, evidence_id, kind)
+        if (not isinstance(idempotency_key, str) or not idempotency_key.strip()
+                or len(idempotency_key) > 128):
+            raise ValueError("idempotency_key must be a nonblank string of at most 128 characters")
         with self.db.transaction() as connection:
-            return self._record_decision(connection, actor, evidence_id, kind)
+            evidence = self.evidence(connection, evidence_id, kind, historical=True)
+            scope = evidence["data"]["company"]
+            request_key = fingerprint({
+                "scope": scope, "actor": actor, "idempotency_key": idempotency_key,
+            })
+            request_fingerprint = fingerprint({
+                "operation": "recommend", "evidence_id": evidence_id, "kind": kind,
+            })
+            saved = connection.execute(
+                "SELECT * FROM recommendation_requests WHERE request_key=?", (request_key,)
+            ).fetchone()
+            if saved is not None:
+                if (saved["scope"] != scope or saved["actor"] != actor
+                        or saved["request_fingerprint"] != request_fingerprint):
+                    raise ValueError("idempotency key already used for a different recommendation request")
+                decision = connection.execute(
+                    "SELECT * FROM decisions WHERE id=?", (saved["decision_id"],)
+                ).fetchone()
+                if decision is None:
+                    raise ValueError("idempotent recommendation receipt references a missing decision")
+                trace = json.loads(decision["trace"])
+                if fingerprint(trace) != decision["checksum"]:
+                    raise ValueError("idempotent recommendation decision integrity check failed")
+                return {
+                    "decision_id": decision["id"], "checksum": decision["checksum"], "trace": trace,
+                }
+            result = self._record_decision(
+                connection, actor, evidence_id, kind, request_key=request_key
+            )
+            connection.execute(
+                "INSERT INTO recommendation_requests "
+                "(request_key,scope,actor,request_fingerprint,decision_id,created_at) "
+                "VALUES (?,?,?,?,?,?)",
+                (request_key, scope, actor, request_fingerprint, result["decision_id"], now_iso()),
+            )
+            return result
 
     def _current_trace(self, connection, evidence_id, kind):
         evidence = self.evidence(connection, evidence_id, kind)
@@ -276,13 +317,16 @@ class Brain:
         reconciliation.require_objects_current(connection, version)
         return self._evaluate(connection, kind, evidence, version)
 
-    def _record_decision(self, connection, actor, evidence_id, kind):
+    def _record_decision(self, connection, actor, evidence_id, kind, *, request_key=None):
         trace = self._current_trace(connection, evidence_id, kind)
         decision_id = str(uuid4())
         checksum = fingerprint(trace)
         connection.execute("INSERT INTO decisions VALUES (?,?,?)",
                            (decision_id, stable(trace), checksum))
-        self.event(connection, actor, "recommend", decision_id, {"checksum": checksum})
+        details = {"checksum": checksum}
+        if request_key is not None:
+            details["idempotency_request_key"] = request_key
+        self.event(connection, actor, "recommend", decision_id, details)
         return {"decision_id": decision_id, "checksum": checksum, "trace": trace}
 
     def replay(self, actor, decision_id):
