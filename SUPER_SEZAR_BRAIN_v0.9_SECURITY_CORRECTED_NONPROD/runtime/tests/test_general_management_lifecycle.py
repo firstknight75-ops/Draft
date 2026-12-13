@@ -68,7 +68,7 @@ class ManagementAcceptance(unittest.TestCase):
                                  "public_key_file": name + ".pem", "public_key_sha256": sha256(public).hexdigest()}
         authorities["alias-observer"] = {**authorities["external-executor"], "role": "observer"}
         self.write(self.data / "execution_issuers.json", authorities)
-        self.assertEqual(self.call("auditor", "health", flags=["--initialize"])["schema"], 10)
+        self.assertEqual(self.call("auditor", "health", flags=["--initialize"])["schema"], 12)
         self.sequence = 0
         self.today = datetime.now(timezone.utc).date().isoformat()
         self.yesterday = (date.fromisoformat(self.today) - timedelta(days=1)).isoformat()
