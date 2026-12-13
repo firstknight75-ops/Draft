@@ -1,0 +1,31 @@
+{
+  "base": "e2f353a510c96b3f1054cf5426446e1d8021e808",
+  "base_tree": "dcb9e479ef6f6b524a5babeac5958e471f1183b4",
+  "matched_subtree_blobs": 96,
+  "sha256": {
+    "reports/prompt-02b/CONSUMER_ELIGIBILITY_TEST_MATRIX.csv": "18825f223ab0b1a4bc7b256af3986ec8e72e9e4a198e1b592215d2d1173fbd33",
+    "reports/prompt-02b/CONSUMER_EXECUTION_PATH_INVENTORY.md": "c70144388313c49e2dc606ec0d2dd9475754e100f5e51cd2d3d4b1157378e31c",
+    "reports/prompt-02b/COVERAGE_RECONCILIATION.md": "775049df75b3b7776c5129dc8ea2c0f9b795e1a18baed626270cec0c238b60fe",
+    "reports/prompt-02b/DEFECT_REGISTER.md": "d29b10e3f86cb10507ad33920f86c74b60e03d6f0b8bf1a866f923c995725a03",
+    "reports/prompt-02b/OPEN_DEFECTS_AND_LIMITATIONS.md": "2863ebb2f44212b308486584b3cf98130d8a87438c6b6abd61bdea6108a4a4b1",
+    "reports/prompt-02b/PROMPT_02B_EXECUTIVE_REPORT.md": "4fab5859a5e77f24d0a04081b37f19354fe33fe853e2ba906e24de4c7127cddc",
+    "reports/prompt-02b/REGRESSION_TEST_RESULTS.md": "b09e9382544b303cd464848fec81c52a644ee8f228f612b52c5c60fc3d6bbe57",
+    "reports/prompt-02b/REPRODUCIBILITY_INSTRUCTIONS.md": "08de55d5dd3004c84f0fe8b1a5f73ad91e736fda2886e58c810330f021955fe9",
+    "reports/prompt-02b/baseline.log": "a43a2057b640152cac62628860bad3122d61bca4b95efc6eb1a02d1177f3520c",
+    "reports/prompt-02b/baseline.start": "55c05df41c75ed690f5b7579a54ad0db76fc8901ecc362d16aae0cfd0b75cc38",
+    "reports/prompt-02b/focused.log": "bb3cdc909598f145c469c1eecb013dad1d9adc4c4028e2a9b6e406eea5b963a8",
+    "reports/prompt-02b/planning.log": "fd412478e61c48e71ab17ef77daf878967638a35d5d35d9e674261051bdd0e38",
+    "reports/prompt-02b/regression-1.log": "45556968a7ae94ba0248e353f7150dfd824b8dc42a424ec7326f7d960bffd452",
+    "reports/prompt-02b/regression-2.log": "dbcc9ec50be3b81b60e8252e45de5e1d9904d65dee8c95a4c89f5c122bb12b28",
+    "reports/prompt-02b/verify_cli_learning.log": "f92484ac7604ab440e41f1ba8ca9e9d2500e5718d8ff958e7e7a39762f591b3d",
+    "reports/prompt-02b/verify_forecast_cli.log": "c44502a586b314f201b94f71af47c5b71c54a1b1c635794cfedd4b6de66694ed",
+    "reports/prompt-02b/verify_representative_integration.log": "8713ea8aed84645e9400282a3c2055fcacf1144ecb4ec586f17d89b7bb930e7b",
+    "reports/prompt-02b/verify_runtime.log": "d05fe7c3a6479efed0481c7c3b28662c54baa717a6e3485fc3d04d51e3248740",
+    "reports/prompt-02b/verify_signed_source_cli.log": "722cec3a08ca2143f01dc1830c71e86e08a32a53eef179b531c79b32e7f61731",
+    "reports/prompt-02b/verify_workflow_cli.log": "d3fd8568710153ecd15b212ef201bc333b0645b9f8a5b048698b6b0dae3ac8d0",
+    "reports/prompt-02b/workflow-before.log": "0a76cf3d8d088ad40809772243cdf0fa5302911fdc9b85d70751119b7cea3387",
+    "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/workflow.py": "c15ad58f5f6a5241d8d79e23a6e1faa574947f4fbdf2c68ea3695243c6d2fdc4",
+    "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_02b_planning_eligibility.py": "17b95628797d73cab18866486c5fba81f1e85ee2625661423ca3fa47cd7e37a0",
+    "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_02b_workflow_eligibility.py": "06bfa60e185be506f661ffaf11dda2484cfb2866f62ac0d01e6323daa004571d"
+  }
+}

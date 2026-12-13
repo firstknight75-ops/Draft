@@ -62,6 +62,7 @@ class DecisionWorkflow:
                 raise ValueError("invalid new workflow")
             evidence = self.brain.evidence(connection, data["evidence_id"], data["kind"])
             self.brain.check_company(evidence["data"]["company"])
+            require_authority(self.brain, connection, evidence, data["kind"])
             connection.execute(
                 "INSERT INTO decision_workflows(id,owner,evidence_id,kind,state,revision)"
                 " VALUES (?,?,?,?,'DRAFT',1)",

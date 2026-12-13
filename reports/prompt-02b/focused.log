@@ -1,0 +1,13 @@
+test_portfolio_conflict (test_02b_planning_eligibility.PlanningEligibility.test_portfolio_conflict) ... ok
+test_portfolio_supersession (test_02b_planning_eligibility.PlanningEligibility.test_portfolio_supersession) ... ok
+test_portfolio_withdrawal (test_02b_planning_eligibility.PlanningEligibility.test_portfolio_withdrawal) ... ok
+test_scheduling_conflict (test_02b_planning_eligibility.PlanningEligibility.test_scheduling_conflict) ... ok
+test_scheduling_supersession (test_02b_planning_eligibility.PlanningEligibility.test_scheduling_supersession) ... ok
+test_scheduling_withdrawal (test_02b_planning_eligibility.PlanningEligibility.test_scheduling_withdrawal) ... ok
+test_quality_review_blocks_conflicted_decision (test_02b_workflow_eligibility.WorkflowEligibility.test_quality_review_blocks_conflicted_decision) ... ok
+test_strict_workflow_draft_rejects_unsigned_source (test_02b_workflow_eligibility.WorkflowEligibility.test_strict_workflow_draft_rejects_unsigned_source) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.093s
+
+OK

@@ -1,0 +1,11 @@
+2026-12-13T14:59:32+03:00
+{
+  "status": "PASSED",
+  "fixture": "representative",
+  "revision": 6,
+  "premature_execution_denied": true,
+  "duplicate_event_idempotent": true,
+  "linked_learning_proposal_created": true
+}
+2026-12-13T14:59:35+03:00
+exit=0
