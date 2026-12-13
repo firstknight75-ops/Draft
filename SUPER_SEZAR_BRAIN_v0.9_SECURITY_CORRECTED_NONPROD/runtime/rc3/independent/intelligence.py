@@ -13,7 +13,7 @@ def number(value, *, signed=False):
     return Decimal(decimal_string(value))
 
 
-def snapshot(brain, connection, actor, kind, company, inputs, result):
+def snapshot(brain, connection, actor, kind, company, inputs, result, recalculation_request_id=None):
     body = {"kind": kind, "company": company, "inputs": inputs, "result": result}
     version = fingerprint(body)
     stored = connection.execute("INSERT OR IGNORE INTO intelligence_snapshots VALUES (?,?,?,?)",
@@ -23,10 +23,9 @@ def snapshot(brain, connection, actor, kind, company, inputs, result):
         if kind == "performance/v1":
             from .detection import observe
             observe(connection, kind, company, version, actor)
-    # Record each actual calculation invocation, even when the immutable output
-    # already exists and INSERT OR IGNORE reuses its content-addressed version.
-    brain.event(connection, actor, "calculation_run", version,
-                {"output_id": version, "kind": kind, "company": company})
+    if recalculation_request_id is not None:
+        from .reconciliation import record_calculation_run
+        record_calculation_run(brain, connection, actor, version, kind, company, recalculation_request_id)
     return {"version": version, **body}
 
 
@@ -66,7 +65,7 @@ class Intelligence:
             raise ValueError("snapshot integrity check failed")
         return {"version": version, **body}
 
-    def performance(self, actor, company, evidence_ids, dimensions):
+    def performance(self, actor, company, evidence_ids, dimensions, recalculation_request_id=None):
         self._scope(actor, company)
         supported = {"product", "site", "channel", "day"}
         if (not isinstance(dimensions, list) or any(dim not in supported for dim in dimensions)
@@ -93,7 +92,8 @@ class Intelligence:
                                   **self._aggregate(items)} for key, items in sorted(groups.items())]}
             result["groups"].sort(key=lambda row: -abs(Decimal(row["profit_variance"])))
             return snapshot(self.brain, conn, actor, "performance/v1", company,
-                            {"evidence_ids": sorted(evidence_ids), "dimensions": dimensions}, result)
+                            {"evidence_ids": sorted(evidence_ids), "dimensions": dimensions}, result,
+                            recalculation_request_id)
 
     @staticmethod
     def _aggregate(items):
@@ -150,7 +150,7 @@ class Intelligence:
                                    "evidence_ids": inputs["alternatives"][item["alternative"]]["evidence_ids"]}
                                   for item in result["alternatives"]]}
 
-    def evaluate(self, actor, company, strategy, alternatives):
+    def evaluate(self, actor, company, strategy, alternatives, recalculation_request_id=None):
         self._scope(actor, company)
         if not isinstance(strategy, dict) or not strategy:
             raise ValueError("strategy objectives required")
@@ -217,4 +217,5 @@ class Intelligence:
                              "alternatives": alternatives}, {"alternatives": evaluated, "priority_order": priorities,
                              "ranking": [item["alternative"] for item in feasible],
                              "status": "REVIEW_REQUIRED" if feasible else "INSUFFICIENT_OR_INFEASIBLE",
-                             "impact_basis": "supplied scenario estimates with linked evidence"})
+                             "impact_basis": "supplied scenario estimates with linked evidence"},
+                            recalculation_request_id)

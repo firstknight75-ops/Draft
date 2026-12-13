@@ -59,12 +59,14 @@ class Forecasts:
         return days, values, rows, subjects.pop()
 
     def create(self, actor, evidence_ids, window, horizon, model="moving-average-daily/v1",
-               kind="demand_actual"):
+               kind="demand_actual", recalculation_request_id=None):
         self.brain.require(actor, "operator")
         with self.brain.db.transaction() as connection:
-            return self._create(connection, actor, evidence_ids, window, horizon, model, kind)
+            return self._create(connection, actor, evidence_ids, window, horizon, model, kind,
+                                recalculation_request_id=recalculation_request_id)
 
-    def _create(self, connection, actor, evidence_ids, window, horizon, model, kind, selection=None):
+    def _create(self, connection, actor, evidence_ids, window, horizon, model, kind, selection=None,
+                recalculation_request_id=None):
         if type(window) is not int or not 1 <= window <= 90 or type(horizon) is not int or not 1 <= horizon <= 90:
             raise ValueError("invalid window or horizon")
         if model not in MODELS or kind not in ("demand_actual", "business_actual"):
@@ -100,10 +102,10 @@ class Forecasts:
                                         (version, stable(forecast), now_iso()))
             if stored.rowcount:
                 self.brain.event(connection, actor, "forecast_create", version, {"horizon": horizon})
-            # Repeated identical forecasts reuse the immutable version but still
-            # represent a new calculation run for recalculation ordering.
-            self.brain.event(connection, actor, "calculation_run", version,
-                             {"output_id": version, "kind": "forecast", "company": subject[0]})
+            if recalculation_request_id is not None:
+                from .reconciliation import record_calculation_run
+                record_calculation_run(self.brain, connection, actor, version, "forecast", subject[0],
+                                       recalculation_request_id)
         return {"version": version, **forecast}
 
     def read(self, actor, version):

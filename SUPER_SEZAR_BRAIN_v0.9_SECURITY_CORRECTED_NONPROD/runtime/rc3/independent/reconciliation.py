@@ -221,6 +221,32 @@ def require_text(*values):
         raise ValueError("nonempty bounded text required")
 
 
+def record_calculation_run(brain, conn, actor, output_id, kind, company, request_id):
+    """Audit an output calculation explicitly tied to the latest review request."""
+    require_text(output_id, kind, company, request_id)
+    saved = next(events(conn, "evidence_request", request_id), None)
+    if saved is None:
+        raise ValueError("unknown recalculation request")
+    request = json.loads(saved["details"])["result"]
+    correction_id, object_id = request.get("correction_id"), request.get("object_id")
+    if request.get("action") != "request_recalculation" or not correction_id or not object_id:
+        raise ValueError("request ID is not a recalculation request")
+    requests = [
+        row for row in events(conn, "evidence_impact_review", correction_id)
+        if (details := json.loads(row["details"])).get("object_id") == object_id
+        and details.get("action") == "request_recalculation"
+    ]
+    if not requests:
+        raise ValueError("no current recalculation request")
+    latest = max(requests, key=lambda row: row["sequence"])
+    if json.loads(latest["details"]).get("request_id") != request_id:
+        raise ValueError("recalculation request is no longer current")
+    brain.event(conn, actor, "calculation_run", output_id, {
+        "output_id": output_id, "kind": kind, "company": company,
+        "request_id": request_id, "correction_id": correction_id, "object_id": object_id,
+    })
+
+
 def _without_evidence_references(value):
     if isinstance(value, dict):
         return {key: _without_evidence_references(item) for key, item in value.items()
@@ -548,14 +574,17 @@ class Reconciliation:
                 if not request_events:
                     raise ValueError("existing replacement evidence and recorded request required")
                 latest_request_sequence = max(row["sequence"] for row in request_events)
-                output_event = conn.execute(
-                    "SELECT MAX(sequence) AS sequence FROM journal "
-                    "WHERE action='calculation_run' AND reference=?",
-                    (replacement_output_id,),
-                ).fetchone()
-                if output_event["sequence"] is None or output_event["sequence"] <= latest_request_sequence:
+                latest_request_id = json.loads(latest_request["details"]).get("request_id")
+                output_events = [
+                    row for row in events(conn, "calculation_run", replacement_output_id)
+                    if (details := json.loads(row["details"])).get("request_id") == latest_request_id
+                    and details.get("correction_id") == correction_id
+                    and details.get("object_id") == object_id
+                ]
+                if not output_events or max(row["sequence"] for row in output_events) <= latest_request_sequence:
                     raise ValueError("replacement output must be generated after the latest recalculation request")
-            result = {"object_id": object_id, "action": action, "actor": actor,
+            result = {"correction_id": correction_id, "request_id": request_id,
+                      "object_id": object_id, "action": action, "actor": actor,
                       "authorization_reference": authorization_reference, "recorded_at": clock(),
                       "replacement_output_id": replacement_output_id}
             self.brain.event(conn, actor, "evidence_impact_review", correction_id, result)
