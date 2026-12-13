@@ -1,0 +1,11 @@
+python verification/verify_runtime.py
+{
+  "https_local_round_trip": "passed",
+  "https_redirect_rejected": "passed",
+  "external_provider": "not invoked",
+  "decisions": 200,
+  "median_ms": 0.223,
+  "p95_ms": 0.571,
+  "performance_scope": "serial local SQLite fixture; no SLA asserted"
+}
+exit=0

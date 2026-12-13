@@ -1,0 +1,10 @@
+python -m unittest discover -s runtime/tests -p test_02i\*.py -v
+test_generation_failure_rolls_back_output_and_allows_retry (test_02i_recalculation_ordering.RecalculationOrderingTests.test_generation_failure_rolls_back_output_and_allows_retry) ... ok
+test_newer_concurrent_request_invalidates_earlier_calculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation) ... ok
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.065s
+
+OK
+exit=0

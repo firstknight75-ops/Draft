@@ -249,6 +249,35 @@ def calculation_scope(body, kind):
     return None
 
 
+def attest_recalculation(brain, conn, actor, kind, version, body):
+    """Record actual calculation against pending requests without changing content IDs."""
+    requests = conn.execute(
+        "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' "
+        "AND json_extract(details, '$.action')='request_recalculation' ORDER BY sequence DESC"
+    )
+    seen = set()
+    scope = calculation_scope(body, kind)
+    for row in requests:
+        details = json.loads(row["details"])
+        key = row["reference"], details["object_id"]
+        if key in seen:
+            continue
+        seen.add(key)
+        replacement = details.get("replacement_evidence_id")
+        if not replacement or details.get("output_kind") != kind or details["scope"] != scope:
+            continue
+        if not any(item["object_id"] == version and item["kind"] == kind
+                   for item in dependencies(conn, [replacement])):
+            continue
+        request_sequence = row["sequence"]
+        if not any(json.loads(event["details"])["request_sequence"] == request_sequence
+                   for event in events(conn, "recalculation_generated", version)):
+            brain.event(conn, actor, "recalculation_generated", version, {
+                "request_sequence": request_sequence, "correction_id": key[0], "object_id": key[1],
+                "replacement_evidence_id": replacement,
+            })
+
+
 class Reconciliation:
     def __init__(self, brain):
         self.brain = brain
@@ -495,12 +524,24 @@ class Reconciliation:
             raise ValueError("unknown impact")
         report = records[0]
         self.brain.check_company(report["company"])
-        return {**report, "review_history": bodies(conn, "evidence_impact_review", correction_id)}
+        history = [{key: value for key, value in item.items() if key not in {
+            "replacement_evidence_id", "output_kind", "scope", "request_sequence", "generation_sequence"
+        }} for item in bodies(conn, "evidence_impact_review", correction_id)]
+        return {**report, "review_history": history}
 
     def impacts(self, actor, correction_id):
         self._scope(actor, "operator", "reviewer", "auditor")
         with self.brain.db.transaction() as conn:
             return self._impact(conn, correction_id)
+
+    @staticmethod
+    def _latest_recalculation_request(conn, correction_id, object_id):
+        return conn.execute(
+            "SELECT sequence FROM journal WHERE action='evidence_impact_review' AND reference=? "
+            "AND json_extract(details, '$.object_id')=? "
+            "AND json_extract(details, '$.action')='request_recalculation' ORDER BY sequence DESC LIMIT 1",
+            (correction_id, object_id),
+        ).fetchone()
 
     def review_impact(self, actor, correction_id, request_id, object_id, action, authorization_reference,
                       replacement_output_id=None):
@@ -523,8 +564,10 @@ class Reconciliation:
             if replacement_output_id is not None:
                 require_text(replacement_output_id)
                 replacement = impact["replacement_id"]
-                if not replacement or not any(x["object_id"] == object_id and x["action"] == "request_recalculation"
-                                              for x in impact["review_history"]):
+                if not replacement:
+                    raise ValueError("existing replacement evidence and recorded request required")
+                latest = self._latest_recalculation_request(conn, correction_id, object_id)
+                if latest is None:
                     raise ValueError("existing replacement evidence and recorded request required")
                 require_current(conn, replacement)
                 require_objects_current(conn, replacement_output_id)
@@ -541,9 +584,26 @@ class Reconciliation:
                 scope_matches = prior_scope is not None and prior_scope == newer_scope
                 if not scope_matches:
                     raise ValueError("replacement output must match calculation scope")
+                generated = next((row for row in events(conn, "recalculation_generated", replacement_output_id)
+                                  if row["sequence"] > latest["sequence"] and
+                                  json.loads(row["details"])["request_sequence"] == latest["sequence"]), None)
+                if generated is None:
+                    raise ValueError("replacement output must be generated after the latest recalculation request")
+                if any(item.get("request_sequence") == latest["sequence"]
+                       for item in bodies(conn, "evidence_impact_review", correction_id)
+                       if item["action"] == "record_recalculation"):
+                    raise ValueError("latest recalculation request already recorded")
             result = {"object_id": object_id, "action": action, "actor": actor,
                       "authorization_reference": authorization_reference, "recorded_at": clock(),
                       "replacement_output_id": replacement_output_id}
-            self.brain.event(conn, actor, "evidence_impact_review", correction_id, result)
+            details = dict(result)
+            if action == "request_recalculation":
+                table = {"snapshot": "intelligence_snapshots", "forecast": "forecast_versions"}[obj["kind"]]
+                body = json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (object_id,)).fetchone()[0])
+                details.update(replacement_evidence_id=impact["replacement_id"], output_kind=obj["kind"],
+                               scope=calculation_scope(body, obj["kind"]))
+            elif action == "record_recalculation":
+                details.update(request_sequence=latest["sequence"], generation_sequence=generated["sequence"])
+            self.brain.event(conn, actor, "evidence_impact_review", correction_id, details)
             self.brain.event(conn, actor, "evidence_request", request_id, {"digest": digest, "result": result})
             return result

@@ -4,6 +4,7 @@ from decimal import Decimal, localcontext
 import json
 
 from .authority import require_authority
+from .reconciliation import attest_recalculation
 from .data import NUMBER, decimal_string, fingerprint, stable
 
 
@@ -23,6 +24,7 @@ def snapshot(brain, connection, actor, kind, company, inputs, result):
         if kind == "performance/v1":
             from .detection import observe
             observe(connection, kind, company, version, actor)
+    attest_recalculation(brain, connection, actor, "snapshot", version, body)
     return {"version": version, **body}
 
 

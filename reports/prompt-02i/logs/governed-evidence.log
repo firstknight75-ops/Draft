@@ -1,0 +1,20 @@
+python -m unittest discover -s runtime/tests -p test_governed_evidence.py -v
+test_02a_catalog_retrieval_requires_signed_input_when_enforced (test_governed_evidence.GovernedEvidence.test_02a_catalog_retrieval_requires_signed_input_when_enforced) ... ok
+test_02a_dependency_exact_ids_duplicates_cycles_and_missing_objects (test_governed_evidence.GovernedEvidence.test_02a_dependency_exact_ids_duplicates_cycles_and_missing_objects) ... ok
+test_02a_effective_and_recorded_boundaries (test_governed_evidence.GovernedEvidence.test_02a_effective_and_recorded_boundaries) ... ok
+test_02a_forecast_score_rejects_affected_forecast_without_writing (test_governed_evidence.GovernedEvidence.test_02a_forecast_score_rejects_affected_forecast_without_writing) ... ok
+test_02a_inventory_recommendation_and_scenarios_block_superseded_evidence (test_governed_evidence.GovernedEvidence.test_02a_inventory_recommendation_and_scenarios_block_superseded_evidence) ... ok
+test_02a_receivables_blocks_withdrawn_evidence (test_governed_evidence.GovernedEvidence.test_02a_receivables_blocks_withdrawn_evidence) ... ok
+test_02a_restore_and_separate_instance_boundaries (test_governed_evidence.GovernedEvidence.test_02a_restore_and_separate_instance_boundaries) ... ok
+test_as_of_supersession_withdrawal_and_re_admission (test_governed_evidence.GovernedEvidence.test_as_of_supersession_withdrawal_and_re_admission) ... ok
+test_forecast_impact_and_historical_output (test_governed_evidence.GovernedEvidence.test_forecast_impact_and_historical_output) ... ok
+test_interruption_rolls_back_evidence_audit_and_impact (test_governed_evidence.GovernedEvidence.test_interruption_rolls_back_evidence_audit_and_impact) ... ok
+test_legacy_conflict_requires_no_fabricated_candidate (test_governed_evidence.GovernedEvidence.test_legacy_conflict_requires_no_fabricated_candidate) ... ok
+test_recalculation_receipt_requires_same_forecast_horizon (test_governed_evidence.GovernedEvidence.test_recalculation_receipt_requires_same_forecast_horizon) ... ok
+test_revision_review_multiple_sources_and_idempotent_resolution (test_governed_evidence.GovernedEvidence.test_revision_review_multiple_sources_and_idempotent_resolution) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.125s
+
+OK
+exit=0
