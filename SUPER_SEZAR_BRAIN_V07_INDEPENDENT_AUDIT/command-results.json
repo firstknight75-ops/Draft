@@ -1,0 +1,304 @@
+[
+  {
+    "name": "v07-unit",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "-m",
+      "coverage",
+      "run",
+      "--branch",
+      "--source=rc3",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "runtime/tests",
+      "-v"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 1.281,
+    "exit_code": 0,
+    "log": "logs/v07-unit.log"
+  },
+  {
+    "name": "v07-unit-clean-repeat",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/repeat/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "runtime/tests",
+      "-v"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/repeat/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 1.12,
+    "exit_code": 0,
+    "log": "logs/v07-unit-clean-repeat.log"
+  },
+  {
+    "name": "verify_cli_learning",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_cli_learning.py"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 2.541,
+    "exit_code": 0,
+    "log": "logs/verify_cli_learning.log"
+  },
+  {
+    "name": "verify_forecast_cli",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_forecast_cli.py"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 0.624,
+    "exit_code": 0,
+    "log": "logs/verify_forecast_cli.log"
+  },
+  {
+    "name": "verify_representative_integration",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_representative_integration.py"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 1.625,
+    "exit_code": 0,
+    "log": "logs/verify_representative_integration.log"
+  },
+  {
+    "name": "verify_runtime",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_runtime.py"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 0.769,
+    "exit_code": 0,
+    "log": "logs/verify_runtime.log"
+  },
+  {
+    "name": "verify_signed_source_cli",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_signed_source_cli.py"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 1.221,
+    "exit_code": 0,
+    "log": "logs/verify_signed_source_cli.log"
+  },
+  {
+    "name": "verify_workflow_cli",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_workflow_cli.py"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 1.597,
+    "exit_code": 0,
+    "log": "logs/verify_workflow_cli.log"
+  },
+  {
+    "name": "verify_v4_upgrade",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_v4_upgrade.py",
+      "/workspace/scratch/cff37448dd80/library-read-nbm5btue/SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING_V4.zip"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 0.825,
+    "exit_code": 0,
+    "log": "logs/verify_v4_upgrade.log"
+  },
+  {
+    "name": "verify_v6_upgrade",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_v4_upgrade.py",
+      "--from-schema",
+      "6",
+      "/workspace/scratch/cff37448dd80/SUPER_SEZAR_BRAIN_UNIFIED_CANDIDATE_NONPROD.zip"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 0.823,
+    "exit_code": 0,
+    "log": "logs/verify_v6_upgrade.log"
+  },
+  {
+    "name": "verify_workflow_cli-clean-repeat",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/repeat/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "verification/verify_workflow_cli.py"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/repeat/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 1.481,
+    "exit_code": 0,
+    "log": "logs/verify_workflow_cli-clean-repeat.log"
+  },
+  {
+    "name": "audit-cli",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/repeat/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "/workspace/scratch/cff37448dd80/v07-audit/evidence/tools/audit_cli.py",
+      "/workspace/scratch/cff37448dd80/v07-audit/work/repeat/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/repeat/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 4.235,
+    "exit_code": 0,
+    "log": "logs/audit-cli.log"
+  },
+  {
+    "name": "brain-v5-unit",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/brain-v5",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "runtime/tests",
+      "-v"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/brain-v5/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 0.818,
+    "exit_code": 0,
+    "log": "logs/brain-v5-unit.log"
+  },
+  {
+    "name": "rc4-targeted",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/rc4",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "-m",
+      "unittest",
+      "-v",
+      "tests.test_phase1_d01_d02_d03_d04",
+      "tests.test_phase1_d05_d06_d07_d08_d09",
+      "tests.test_phase1_d10_operational_learning",
+      "tests.test_phase1_d11_d12_d13",
+      "tests.test_phase1_d14_security_and_trust",
+      "tests.test_phase1_unified_e2e_and_ops"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/rc4",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 2.734,
+    "exit_code": 0,
+    "log": "logs/rc4-targeted.log"
+  },
+  {
+    "name": "final-blocker-targeted",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/final-blocker",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "-m",
+      "unittest",
+      "-v",
+      "tests.test_phase1_approval_integrity",
+      "tests.test_phase1_verify_stack",
+      "tests.test_phase1_security_scan_rc3",
+      "tests.test_phase1_data_understanding",
+      "tests.test_phase1_learning_adoption",
+      "tests.test_phase1_management_effectiveness",
+      "tests.test_phase1_market_intelligence",
+      "tests.test_phase1_trust_workspace"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/final-blocker",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 1.724,
+    "exit_code": 1,
+    "log": "logs/final-blocker-targeted.log"
+  },
+  {
+    "name": "v07-coverage",
+    "cwd": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+    "command": [
+      "/workspace/scratch/cff37448dd80/v07-audit/work/venv/bin/python",
+      "-m",
+      "coverage",
+      "report",
+      "-m"
+    ],
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/v07-audit/work/first/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7/runtime",
+      "COVERAGE_FILE": "/workspace/scratch/cff37448dd80/v07-audit/work/.coverage"
+    },
+    "seconds": 0.265,
+    "exit_code": 0,
+    "log": "logs/v07-coverage.log"
+  }
+]
