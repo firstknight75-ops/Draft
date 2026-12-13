@@ -56,8 +56,11 @@ class TypedEventHandlers:
             self.brain.check_company(evidence["data"]["company"])
             if requirement["evidence_kind"] != payload["evidence_kind"]:
                 raise ValueError("arrived evidence kind does not satisfy requirement")
-            if (evidence["data"].get("entity_type") not in (None, requirement["entity_type"])
-                    or evidence["data"].get("entity_id") not in (None, requirement["entity_id"])):
+            identity_fields = {"product": "product", "customer": "customer",
+                               "supplier": "supplier", "warehouse": "warehouse",
+                               "region": "region", "representative": "representative"}
+            identity_field = identity_fields.get(requirement["entity_type"])
+            if identity_field is None or evidence["data"].get(identity_field) != requirement["entity_id"]:
                 raise ValueError("arrived evidence does not match required entity")
             conn.execute("UPDATE data_requirements SET state='FULFILLED',evidence_id=? "
                          "WHERE requirement_id=? AND state='OPEN'",
@@ -99,6 +102,8 @@ class TypedEventHandlers:
                     "invalidated_event_ids": invalidated}
         if kind == "DependencyChanged":
             dependency_id = payload["dependency_id"]
+            if payload["status"] not in ("COMPLETED", "FAILED", "CANCELLED"):
+                raise ValueError("dependency target state must be terminal")
             dependent_id = payload.get("dependent_event_id")
             dependency = conn.execute(
                 "SELECT company,state FROM workflow_inbox WHERE event_id=?", (dependency_id,)).fetchone()
