@@ -1,0 +1,5 @@
+Combinations: 620 {'PASS': 47, 'NOT TESTED': 573}
+Fully complete: 0 / 31
+At least one PASS: 23 / 31
+Audit: {'NOT TESTED': 60, 'N/A': 10}
+All combination rows including N/A: 660
