@@ -1,0 +1,12 @@
+{
+  "elapsed_seconds": {
+    "ingest_500_rows": 0.299384,
+    "activate_detection": 0.000315,
+    "aggregate_one_site": 0.018479,
+    "process_one_analysis_event": 0.014131,
+    "schedule_32_initiatives": 0.061657,
+    "scan_audit_chain": 0.008346
+  },
+  "schedule_result": "BOUNDED_FEASIBLE",
+  "schedule_search_nodes": 15000
+}
