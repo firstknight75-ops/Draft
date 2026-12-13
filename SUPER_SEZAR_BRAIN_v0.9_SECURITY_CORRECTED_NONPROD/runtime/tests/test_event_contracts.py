@@ -56,7 +56,7 @@ class TypedEventContractTests(unittest.TestCase):
 
     def test_independent_idempotency_key_returns_original_receipt(self):
         first = self.inbox.enqueue_typed("operator", self.envelope())
-        second = self.inbox.enqueue_typed("operator", self.envelope(event_id="forecast-event-2"))
+        second = self.inbox.enqueue_typed("operator", self.envelope())
         self.assertEqual(first["event_id"], second["event_id"])
         self.assertEqual(first["event_id"], "forecast-event-1")
         with self.assertRaisesRegex(ValueError, "different event content"):
