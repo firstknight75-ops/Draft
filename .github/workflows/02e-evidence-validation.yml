@@ -22,6 +22,16 @@ permissions:
 jobs:
   evidence-validation:
     runs-on: ubuntu-latest
+    outputs:
+      committed_evidence_outcome: ${{ steps.committed_evidence.outcome }}
+      route_catalog_tests_outcome: ${{ steps.route_catalog_tests.outcome }}
+      route_catalog_check_outcome: ${{ steps.route_catalog_check.outcome }}
+      runtime_tests_outcome: ${{ steps.runtime_tests.outcome }}
+      cli_outcome: ${{ steps.cli_verification.outcome }}
+      csv_tests_outcome: ${{ steps.csv_tests.outcome }}
+      evidence_snapshot_outcome: ${{ steps.evidence_snapshot.outcome }}
+      evidence_csv_files_outcome: ${{ steps.evidence_csv_files.outcome }}
+      package_manifest_outcome: ${{ steps.package_manifest.outcome }}
     steps:
       - name: Checkout exact branch commit
         uses: actions/checkout@v4
@@ -44,6 +54,7 @@ jobs:
       - name: Generate operational route catalog
         run: python reports/prompt-02g/route_inventory.py
       - name: Test operational route catalog
+        id: route_catalog_tests
         run: python -m unittest discover -s reports/prompt-02g/tests -p "test_*.py" -v
       - name: Upload generated operational route catalog
         if: always()
@@ -56,29 +67,35 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Verify committed operational route catalog
+        id: route_catalog_check
         run: |
           python reports/prompt-02g/route_inventory.py --check
       - name: Install pinned runtime test dependencies
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m pip install -r verification/audit-test-requirements.lock.txt
       - name: Run full runtime regression suite
+        id: runtime_tests
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python -m unittest discover -s tests -v
       - name: Run deterministic CLI verification scripts
+        id: cli_verification
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: |
           python verification/verify_forecast_cli.py
           python verification/verify_signed_source_cli.py
           python verification/verify_workflow_cli.py
       - name: Run CSV persistence regression tests
+        id: csv_tests
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m unittest discover -s ../reports/prompt-02e/tests -p "test_*.py" -v
       - name: Verify generated evidence snapshot
+        id: evidence_snapshot
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python ../reports/prompt-02e/evidence.py --check
       - name: Verify both required CSV files exist and are non-empty
+        id: evidence_csv_files
         shell: bash
         run: |
           test -s reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.csv
@@ -101,6 +118,7 @@ jobs:
         run: |
           sha256sum README.md COMPLETION_REPORT.md docs/RECOMMENDATION_IDEMPOTENCY.md docs/OPERATING_V09.md contracts/brain.cli.v1.schema.json runtime/rc3/independent/__main__.py runtime/rc3/independent/catalog.py runtime/rc3/independent/detection.py runtime/rc3/independent/forecast.py runtime/rc3/independent/management.py runtime/rc3/independent/model_governance.py runtime/rc3/independent/operations.py runtime/rc3/independent/quality.py runtime/rc3/independent/workflow.py runtime/rc3/independent/store.py runtime/rc3/independent/reconciliation.py runtime/tests/test_02h_recalculation_scope.py docs/RECALCULATION_SCOPE.md runtime/rc3/independent/schema_v10.sql runtime/tests/test_02f_recommendation_idempotency.py runtime/tests/test_general_management_lifecycle.py runtime/tests/test_governed_evidence.py runtime/tests/test_phase1_independent_brain_v2.py verification/verify_forecast_cli.py verification/verify_signed_source_cli.py verification/verify_v4_upgrade.py verification/verify_workflow_cli.py
       - name: Verify package SHA256 manifest
+        id: package_manifest
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: sha256sum -c SHA256SUMS
       - name: Upload generated evidence artifacts
@@ -159,3 +177,33 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Commit generated route and evidence catalogs [skip ci]"
           git push origin HEAD:${GITHUB_REF_NAME}
+
+  refresh-stale-02e-evidence:
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/engineering/prompt-02h-recalculation-scope-integrity' && needs.evidence-validation.result == 'failure' && needs.evidence-validation.outputs.committed_evidence_outcome == 'failure' && needs.evidence-validation.outputs.route_catalog_tests_outcome == 'success' && needs.evidence-validation.outputs.route_catalog_check_outcome == 'success' && needs.evidence-validation.outputs.runtime_tests_outcome == 'success' && needs.evidence-validation.outputs.cli_outcome == 'success' && needs.evidence-validation.outputs.csv_tests_outcome == 'success' && needs.evidence-validation.outputs.evidence_snapshot_outcome == 'success' && needs.evidence-validation.outputs.evidence_csv_files_outcome == 'success' && needs.evidence-validation.outputs.package_manifest_outcome == 'success'
+    needs: evidence-validation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Prompt 02H branch
+        uses: actions/checkout@v4
+        with:
+          ref: engineering/prompt-02h-recalculation-scope-integrity
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Regenerate stale 02E evidence after verified source changes
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: python ../reports/prompt-02e/evidence.py
+      - name: Commit only regenerated 02E evidence files
+        run: |
+          git add reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.csv reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv
+          if git diff --cached --quiet; then
+            echo "No 02E evidence drift remains."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+actionsbot@users.noreply.github.com"
+          git commit -m "Refresh 02E evidence after verified Prompt 02H source changes"
+          git push origin HEAD:engineering/prompt-02h-recalculation-scope-integrity
