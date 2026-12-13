@@ -33,21 +33,32 @@ A failed scope comparison raises before the review/audit event and request recei
 
 ## Verification
 
-GitHub Actions Run 43, commit 0801a214dc4f9d8265ed068e95a5b00ff1f8a93:
+GitHub Actions [Run 45](https://github.com/firstknight75-ops/Draft/actions/runs/49129882865), validated code commit `4aaec7f36f69074f1dac708f2e1da41d4ce8a438`:
 
-- Runtime regression: 118/118 passed.
-- Operational route catalog tests: 5/5 passed.
-- Deterministic CLI verification scripts: 3/3 passed.
-- CSV persistence tests: 5/5 passed.
-- Generated 02E snapshot check after regeneration: PASS.
+- Runtime regression: **118/118 passed**.
+- Operational route catalog tests: **5/5 passed**.
+- Deterministic CLI verification scripts: **3/3 passed**.
+- CSV persistence tests: **5/5 passed**.
+- Generated 02E snapshot check after regeneration: **PASS**.
 - Required CSV files: non-empty.
-- Package SHA256 manifest: PASS.
-- The final committed-evidence precheck correctly detected that the operational entry-point inventory had become stale after the new helper was added.
+- Route-catalog committed pre-check: **PASS**.
+- Package SHA256 manifest: **98/98 entries verified**.
 
-The gated refresh job ran only after all runtime, route, CLI, CSV, snapshot, and manifest checks succeeded. It committed the regenerated OPERATIONAL_ENTRYPOINT_INVENTORY.csv (323 data records; previously 321). The applicability matrix was unchanged (798 data rows). No production logic was changed by this evidence refresh.
+The committed 02E evidence pre-check detected stale generated evidence: `ENTRYPOINT_INVENTORY_VALIDATION.json` no longer matched the inventory after source changes. The evidence-validation job therefore failed its final fail-closed gate, while the dedicated `refresh-stale-02e-evidence` recovery job ran only after all runtime, route, CLI, CSV, snapshot, and manifest checks had passed.
 
-A new CI run is required to verify the refreshed committed inventory with the final fail-closed precheck. Until that run succeeds, final evidence acceptance remains pending.
+The recovery job regenerated and committed all six outputs emitted by `reports/prompt-02e/evidence.py`:
 
+- `OPERATIONAL_ENTRYPOINT_INVENTORY.csv`
+- `ENTRYPOINT_INVENTORY_VALIDATION.json`
+- `APPLICABILITY_AND_EVIDENCE_MATRIX.csv`
+- `MATRIX_RECONCILIATION.json`
+- `EVIDENCE_RECONCILIATION.json`
+- `APPLICABILITY_AND_EVIDENCE_MATRIX.md`
+
+The refreshed inventory contains **323 data records** (previously 321). The applicability matrix remains at **798 data rows**, with 59 PASS, 599 NOT_TESTED, and 40 N/A. The matrix classifications were not upgraded by this evidence refresh.
+
+A new CI run is required to verify the refreshed committed outputs with both fail-closed pre-checks. Until that run succeeds, final evidence acceptance remains pending.
+ 
 ## Acceptance boundary
 
 This change does not close the remaining 02E applicability conditions, historical database compatibility, Model A two-deployment acceptance, or independent review. It does not authorize production.
