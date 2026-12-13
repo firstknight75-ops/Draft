@@ -315,6 +315,40 @@ class WorkflowInbox:
                                  {"recovered": recovered})
         return {"recovered": recovered, "count": len(recovered)}
 
+    def context_revision(self, actor, dimension, entity_type=None, entity_id=None):
+        self.brain.require(actor, "operator", "reviewer", "auditor")
+        if not isinstance(dimension, str) or not dimension.strip():
+            raise ValueError("context dimension is required")
+        if (entity_type is None) != (entity_id is None):
+            raise ValueError("entity type and identifier must be supplied together")
+        rows = self.brain.db.all(
+            "SELECT dimension,entity_type,entity_id,revision,event_id,reason,created_at "
+            "FROM context_revisions WHERE company=? AND dimension=? "
+            "AND (? IS NULL OR entity_type=?) AND (? IS NULL OR entity_id=?) "
+            "ORDER BY entity_type,entity_id,revision",
+            (self.brain.company, dimension, entity_type, entity_type, entity_id, entity_id))
+        return [dict(row) for row in rows]
+
+    def dependency_inspect(self, actor, event_id):
+        self.brain.require(actor, "operator", "reviewer", "auditor")
+        event = self.brain.db.one(
+            "SELECT event_id,state,company FROM workflow_inbox WHERE event_id=?", (event_id,))
+        if event is None or event["company"] != self.brain.company:
+            raise ValueError("unknown event in this company")
+        dependencies = self.brain.db.all(
+            "SELECT d.dependency_id,d.required_state,e.state FROM event_dependencies d "
+            "JOIN workflow_inbox e ON e.event_id=d.dependency_id "
+            "WHERE d.event_id=? AND d.company=? ORDER BY d.dependency_id",
+            (event_id, self.brain.company))
+        dependents = self.brain.db.all(
+            "SELECT d.event_id,d.required_state,e.state FROM event_dependencies d "
+            "JOIN workflow_inbox e ON e.event_id=d.event_id "
+            "WHERE d.dependency_id=? AND d.company=? ORDER BY d.event_id",
+            (event_id, self.brain.company))
+        return {"event_id": event_id, "state": event["state"],
+                "dependencies": [dict(row) for row in dependencies],
+                "dependents": [dict(row) for row in dependents]}
+
     def status(self, actor, event_id):
         self.brain.require(actor, "operator", "reviewer", "auditor")
         row = self.brain.db.one("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,))
