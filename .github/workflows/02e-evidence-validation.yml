@@ -75,6 +75,9 @@ jobs:
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: |
           sha256sum README.md COMPLETION_REPORT.md docs/RECOMMENDATION_IDEMPOTENCY.md docs/OPERATING_V09.md runtime/rc3/independent/store.py runtime/rc3/independent/schema_v10.sql runtime/tests/test_02f_recommendation_idempotency.py runtime/tests/test_general_management_lifecycle.py runtime/tests/test_governed_evidence.py runtime/tests/test_phase1_independent_brain_v2.py verification/verify_forecast_cli.py verification/verify_signed_source_cli.py verification/verify_v4_upgrade.py verification/verify_workflow_cli.py
+      - name: Verify package SHA256 manifest
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: sha256sum -c SHA256SUMS
       - name: Upload generated evidence artifacts
         if: always()
         uses: actions/upload-artifact@v4
