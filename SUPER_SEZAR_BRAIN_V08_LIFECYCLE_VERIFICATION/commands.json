@@ -1,0 +1,184 @@
+[
+  {
+    "name": "baseline-v07-unittest",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-v07-control",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "runtime/tests",
+      "-v"
+    ],
+    "exit_code": 0,
+    "seconds": 1.123,
+    "log": "logs/baseline-v07-unittest.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-v07-control/runtime"
+    }
+  },
+  {
+    "name": "v08-unittest",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "runtime/tests",
+      "-v"
+    ],
+    "exit_code": 0,
+    "seconds": 17.949,
+    "log": "logs/v08-unittest.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_cli_learning",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_cli_learning.py"
+    ],
+    "exit_code": 0,
+    "seconds": 2.844,
+    "log": "logs/verify_cli_learning.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_forecast_cli",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_forecast_cli.py"
+    ],
+    "exit_code": 0,
+    "seconds": 0.673,
+    "log": "logs/verify_forecast_cli.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_representative_integration",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_representative_integration.py"
+    ],
+    "exit_code": 0,
+    "seconds": 1.643,
+    "log": "logs/verify_representative_integration.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_runtime",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_runtime.py"
+    ],
+    "exit_code": 0,
+    "seconds": 0.782,
+    "log": "logs/verify_runtime.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_signed_source_cli",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_signed_source_cli.py"
+    ],
+    "exit_code": 0,
+    "seconds": 1.33,
+    "log": "logs/verify_signed_source_cli.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_v4_upgrade",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_v4_upgrade.py",
+      "/workspace/scratch/cff37448dd80/library-read-blaoxesu/SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING_V4.zip"
+    ],
+    "exit_code": 0,
+    "seconds": 0.872,
+    "log": "logs/verify_v4_upgrade.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_workflow_cli",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_workflow_cli.py"
+    ],
+    "exit_code": 0,
+    "seconds": 1.634,
+    "log": "logs/verify_workflow_cli.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_v6_upgrade",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_v4_upgrade.py",
+      "--from-schema",
+      "6",
+      "/workspace/scratch/cff37448dd80/library-read-5cpgvlfx/SUPER_SEZAR_BRAIN_UNIFIED_CANDIDATE_NONPROD.zip"
+    ],
+    "exit_code": 0,
+    "seconds": 0.881,
+    "log": "logs/verify_v6_upgrade.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  },
+  {
+    "name": "verify_v7_upgrade",
+    "cwd": "/workspace/scratch/cff37448dd80/lifecycle-dev",
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+      "verification/verify_v4_upgrade.py",
+      "--from-schema",
+      "7",
+      "/workspace/scratch/cff37448dd80/library-read-oitwucfc/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7.zip"
+    ],
+    "exit_code": 0,
+    "seconds": 0.88,
+    "log": "logs/verify_v7_upgrade.log",
+    "environment": {
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONPATH": "/workspace/scratch/cff37448dd80/lifecycle-dev/runtime"
+    }
+  }
+]
