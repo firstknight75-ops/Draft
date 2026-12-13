@@ -170,6 +170,53 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(self.brain.db.one(
             "SELECT COUNT(*) AS n FROM event_effects WHERE event_id='worker-recover-1'")["n"], 1)
 
+    def test_dependency_graph_inspection_and_cycle_rejection(self):
+        for event_id, key, requirement in (
+            ("dep-a", "dep-a-key", "REQ-A"), ("dep-b", "dep-b-key", "REQ-B")
+        ):
+            event = self.envelope(
+                event_id=event_id, event_type="DataRequired", idempotency_key=key,
+                priority=5,
+                payload={"requirement_id": requirement, "entity_type": "product",
+                         "entity_id": event_id, "evidence_kind": "demand_actual", "details": {}}
+            )
+            self.inbox.enqueue_typed("operator", event)
+        edge = self.envelope(
+            event_id="dep-edge-1", event_type="DependencyChanged",
+            idempotency_key="dep-edge-key", actor_id="reviewer", priority=0,
+            payload={"dependency_id": "dep-a", "dependent_event_id": "dep-b",
+                     "status": "COMPLETED", "reason": "causal prerequisite"}
+        )
+        self.inbox.enqueue_typed("reviewer", edge)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        inspected = self.inbox.dependency_inspect("auditor", "dep-b")
+        self.assertEqual(inspected["dependencies"][0]["dependency_id"], "dep-a")
+        cycle = self.envelope(
+            event_id="dep-edge-cycle", event_type="DependencyChanged",
+            idempotency_key="dep-edge-cycle-key", actor_id="reviewer", priority=0,
+            payload={"dependency_id": "dep-b", "dependent_event_id": "dep-a",
+                     "status": "COMPLETED", "reason": "must be rejected"}
+        )
+        self.inbox.enqueue_typed("reviewer", cycle)
+        failed = self.inbox.step("auditor")
+        self.assertEqual(failed["state"], "FAILED")
+        self.assertIn("cycle", failed["reason"])
+
+    def test_context_revision_query_returns_company_scoped_history(self):
+        changed = self.envelope(
+            event_id="context-history-1", event_type="ContextVersionChanged",
+            idempotency_key="context-history-key", actor_id="reviewer",
+            payload={"dimension": "pricing", "revision": 1,
+                     "entity_type": "product", "entity_id": "P-9", "reason": "price changed"}
+        )
+        self.inbox.enqueue_typed("reviewer", changed)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        history = self.inbox.context_revision("auditor", "pricing", "product", "P-9")
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["revision"], 1)
+
     def test_forecast_requested_routes_to_real_forecast_engine(self):
         evidence = self.brain.ingest("operator", "demand_actual", "fixture", [
             {"company": "A", "product": "P-1", "day": "2026-12-01", "units": "2"},
