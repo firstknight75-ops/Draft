@@ -198,6 +198,8 @@ class WorkflowInbox:
     def worker_claim(self, actor, worker_id, lease_seconds=60):
         """Atomically claim one ready event and persist a bounded worker lease."""
         self.brain.require(actor, "auditor")
+        if self.brain.company is None:
+            raise PermissionError("worker operations require company scope")
         if (not isinstance(worker_id, str) or not worker_id.strip() or len(worker_id) > 128
                 or type(lease_seconds) is not int or not 5 <= lease_seconds <= 3600):
             raise ValueError("invalid worker identity or lease duration")
@@ -256,6 +258,8 @@ class WorkflowInbox:
     def worker_process(self, actor, event_id, worker_id, lease_token):
         """Execute a previously committed claim; effects and completion commit atomically."""
         self.brain.require(actor, "auditor")
+        if self.brain.company is None:
+            raise PermissionError("worker operations require company scope")
         with self.brain.db.transaction() as conn:
             row = conn.execute("SELECT * FROM workflow_inbox WHERE event_id=? AND company=?",
                                (event_id, self.brain.company)).fetchone()
@@ -331,6 +335,8 @@ class WorkflowInbox:
     def worker_recover(self, actor):
         """Recover expired leases without duplicating committed event effects."""
         self.brain.require(actor, "auditor")
+        if self.brain.company is None:
+            raise PermissionError("worker operations require company scope")
         now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
         recovered = []
         with self.brain.db.transaction() as conn:
