@@ -127,7 +127,8 @@ class WorkflowInbox:
                 "SELECT entry.*, parent.state AS prior_state FROM workflow_inbox AS entry"
                 " LEFT JOIN workflow_inbox AS parent ON entry.predecessor_id=parent.event_id"
                 " WHERE entry.company=? AND entry.state='QUEUED'"
-                " AND (entry.predecessor_id IS NULL OR parent.state!='QUEUED')"
+                " AND (entry.predecessor_id IS NULL OR parent.state NOT IN "
+                "('QUEUED','RUNNING','WAITING_FOR_EVIDENCE','WAITING_FOR_DEPENDENCY'))"
                 " AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=entry.event_id "
                 "AND (dep.company!=entry.company OR dep.state!=d.required_state))"
@@ -208,6 +209,11 @@ class WorkflowInbox:
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
                 "AND (dep.company!=workflow_inbox.company OR dep.state!=d.required_state))",
                 (self.brain.company,))
+            conn.execute(
+                "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_FAILED' WHERE company=? "
+                "AND state='QUEUED' AND predecessor_id IN "
+                "(SELECT event_id FROM workflow_inbox WHERE company=? AND state IN ('FAILED','BLOCKED','CANCELLED'))",
+                (self.brain.company, self.brain.company))
             expired = conn.execute(
                 "SELECT event_id,attempts,max_attempts FROM workflow_inbox WHERE company=? "
                 "AND state='RUNNING' AND lease_expires_at IS NOT NULL AND lease_expires_at<=?",
