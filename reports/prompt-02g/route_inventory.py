@@ -199,6 +199,7 @@ def build_catalog(package=PACKAGE, schema_override=None):
     transitions_node = next((n for n in workflow_tree.body if isinstance(n, ast.Assign)
                              and any(isinstance(t, ast.Name) and t.id == "TRANSITIONS" for t in n.targets)), None)
     workflow_actions = {}
+    workflow_action_lines = {}
     if transitions_node is None:
         unresolved.append("registry:workflow.TRANSITIONS")
     elif (apply_event is None or advance is None or "TRANSITIONS[action][2]" not in ast.unparse(apply_event)
@@ -207,18 +208,25 @@ def build_catalog(package=PACKAGE, schema_override=None):
         unresolved.append("registry:workflow.TRANSITIONS:dispatch-role-or-transaction-guard-unproven")
     else:
         for action, value in _literal_dict(transitions_node.value).items():
+            key_node = next(k for k in transitions_node.value.keys if isinstance(k, ast.Constant) and k.value == action)
+            workflow_action_lines[action] = key_node.lineno
             try:
                 workflow_actions[action] = ast.literal_eval(value)
             except (ValueError, TypeError):
                 unresolved.append(f"workflow:{action}:invalid-transition")
     workflow_actions.update({"draft": (None, "DRAFT", "operator"), "supersede": (None, "SUPERSEDED", "reviewer")})
+    for action in ("draft", "supersede"):
+        action_nodes = [n for n in ast.walk(apply_event or ast.Module(body=[], type_ignores=[]))
+                        if isinstance(n, ast.Constant) and n.value == action]
+        if action_nodes:
+            workflow_action_lines[action] = action_nodes[0].lineno
     for action, transition in workflow_actions.items():
         if apply_event is None or advance is None:
             unresolved.append(f"workflow:{action}:handler-missing")
             continue
         current, target, role = transition
-        action_nodes = [n for n in ast.walk(apply_event) if isinstance(n, ast.Constant) and n.value == action]
-        if not action_nodes:
+        action_line = workflow_action_lines.get(action)
+        if action_line is None:
             unresolved.append(f"workflow:{action}:action-guard-unproven")
             continue
         cli_rows.append({
@@ -228,7 +236,7 @@ def build_catalog(package=PACKAGE, schema_override=None):
             "target_state": target, "required_role": role,
             "route_handler": f"DecisionWorkflow.apply -> apply_event -> _advance:{action}",
             "route_mechanism": "TRANSITIONS-registry + explicit draft/supersede",
-            "source_reference": f"runtime/rc3/independent/workflow.py:{action_nodes[0].lineno};"
+            "source_reference": f"runtime/rc3/independent/workflow.py:{action_line};"
                                 f"{apply_event.lineno};{advance.lineno}",
             "transaction_boundary": "DecisionWorkflow.apply opens one DB transaction",
             "evidence_gate": "ACTION_SPECIFIC_REVIEW_REQUIRED", "authority": role,
