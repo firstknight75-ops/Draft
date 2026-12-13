@@ -136,15 +136,28 @@ class Intelligence:
             raise ValueError("scenario explanation requires a strategic evaluation")
         result, inputs = saved["result"], saved["inputs"]
         ranking = result["ranking"]
+        rankings_by_horizon = result.get("ranking_by_horizon") or {
+            result.get("horizon_order", [""])[0]: ranking
+        }
+        ranks = {
+            horizon: {name: index + 1 for index, name in enumerate(names)}
+            for horizon, names in rankings_by_horizon.items()
+        }
         preferred = ranking[0] if ranking else None
+        recommendations = {horizon: names[0] if names else None
+                           for horizon, names in rankings_by_horizon.items()}
         return {"version": version, "status": result["status"], "recommendation": preferred,
+                "recommendations_by_horizon": recommendations,
+                "cross_horizon_rankings_diverge": result.get("cross_horizon_rankings_diverge", False),
                 "approval_required": True, "impact_basis": result["impact_basis"],
                 "strategy_version": inputs["strategy_version"], "priority_order": result["priority_order"],
-                "alternatives": [{**item, "rank": ranking.index(item["alternative"]) + 1
-                                   if item["alternative"] in ranking else None,
-                                   "assumptions": inputs["alternatives"][item["alternative"]]["assumptions"],
-                                   "evidence_ids": inputs["alternatives"][item["alternative"]]["evidence_ids"]}
-                                  for item in result["alternatives"]]}
+                "alternatives": [{**item,
+                                  "rank": ranks.get(result.get("horizon_order", [""])[0], {}).get(item["alternative"]),
+                                  "ranks_by_horizon": {h: rank.get(item["alternative"])
+                                                       for h, rank in ranks.items()},
+                                  "assumptions": inputs["alternatives"][item["alternative"]]["assumptions"],
+                                  "evidence_ids": inputs["alternatives"][item["alternative"]]["evidence_ids"]}
+                                 for item in result["alternatives"]]}
 
     def evaluate(self, actor, company, strategy, alternatives):
         self._scope(actor, company)
@@ -156,6 +169,7 @@ class Intelligence:
             ctx.prec = 64
             objectives = {}
             weights = defaultdict(Decimal)
+            horizons = set()
             for key, row in sorted(strategy.items()):
                 if not isinstance(row, dict) or row.keys() != {
                     "unit", "horizon", "direction", "reference", "scale", "weight", "priority", "minimum", "maximum"
@@ -169,15 +183,23 @@ class Intelligence:
                                             for field in ("reference", "scale", "weight"))
                 minimum, maximum = (number(row[field], signed=True) if row[field] is not None else None
                                     for field in ("minimum", "maximum"))
-                if scale <= 0 or (minimum is not None and maximum is not None and minimum > maximum):
-                    raise ValueError("invalid objective scale or bounds")
-                objectives[key] = reference, scale, weight, minimum, maximum
-                weights[row["priority"]] += weight
+                if scale <= 0 or weight < 0 or (minimum is not None and maximum is not None and minimum > maximum):
+                    raise ValueError("invalid objective scale, weight or bounds")
+                horizon = row["horizon"]
+                horizons.add(horizon)
+                objectives[key] = (reference, scale, weight, minimum, maximum, horizon)
+                weights[(horizon, row["priority"])] += weight
             if any(total != 1 for total in weights.values()):
-                raise ValueError("weights in each priority group must sum to one")
-            priorities = sorted(weights)
+                raise ValueError("weights in each horizon and priority group must sum to one")
+            horizon_order = sorted(horizons)
+            priorities_by_horizon = {
+                horizon: sorted(priority for (group_horizon, priority) in weights if group_horizon == horizon)
+                for horizon in horizon_order
+            }
             evaluated = []
             for name, row in sorted(alternatives.items()):
+                if not isinstance(name, str) or not name.strip():
+                    raise ValueError("alternative identifiers must be nonblank strings")
                 if not isinstance(row, dict) or row.keys() != {"effects", "evidence_ids", "assumptions"}:
                     raise ValueError("invalid alternative contract")
                 if not isinstance(row["effects"], dict) or row["effects"].keys() - strategy.keys():
@@ -187,30 +209,75 @@ class Intelligence:
                 ):
                     raise ValueError("explicit assumptions required")
                 self._evidence(conn, row["evidence_ids"])
-                scores = dict.fromkeys(priorities, Decimal(0))
-                missing, violations, contributions = [], [], {}
-                for key, (reference, scale, weight, minimum, maximum) in objectives.items():
+                scores = {h: dict.fromkeys(priorities_by_horizon[h], Decimal(0)) for h in horizon_order}
+                missing_by_horizon = {h: [] for h in horizon_order}
+                violations_by_horizon = {h: [] for h in horizon_order}
+                contributions = {}
+                for key, (reference, scale, weight, minimum, maximum, horizon) in objectives.items():
                     value = row["effects"].get(key)
                     if value is None:
-                        missing.append(key)
+                        missing_by_horizon[horizon].append(key)
                         continue
                     value = number(value, signed=True)
                     if (minimum is not None and value < minimum) or (maximum is not None and value > maximum):
-                        violations.append(key)
+                        violations_by_horizon[horizon].append(key)
                     objective = strategy[key]
-                    impact = (value - reference) / scale
-                    if objective["direction"] == "minimize":
-                        impact = -impact
-                    scores[objective["priority"]] += impact * weight
-                    contributions[key] = {"impact": str(impact), "weighted": str(impact * weight)}
-                evaluated.append({"alternative": name, "missing": missing, "violations": violations,
-                                  "contributions": contributions, "scores": [str(scores[p]) for p in priorities],
-                                  "status": "INFEASIBLE" if violations else ("INSUFFICIENT" if missing else "FEASIBLE")})
-            feasible = sorted((item for item in evaluated if item["status"] == "FEASIBLE"),
-                              key=lambda item: (tuple(-Decimal(x) for x in item["scores"]), item["alternative"]))
+                    raw_impact = value - reference
+                    direction = Decimal(1) if objective["direction"] == "maximize" else Decimal(-1)
+                    impact = raw_impact * direction / scale
+                    weighted = impact * weight
+                    scores[horizon][objective["priority"]] += weighted
+                    contributions[key] = {"raw_value": str(value), "reference": str(reference),
+                                          "raw_impact": str(raw_impact), "impact": str(impact),
+                                          "weighted": str(weighted), "unit": objective["unit"],
+                                          "horizon": horizon, "priority": objective["priority"],
+                                          "direction": objective["direction"]}
+                horizon_results = {}
+                for horizon in horizon_order:
+                    missing = missing_by_horizon[horizon]
+                    violations = violations_by_horizon[horizon]
+                    horizon_results[horizon] = {
+                        "scores": [str(scores[horizon][p]) for p in priorities_by_horizon[horizon]],
+                        "priority_order": priorities_by_horizon[horizon],
+                        "missing": missing, "violations": violations,
+                        "status": "INFEASIBLE" if violations else ("INSUFFICIENT" if missing else "FEASIBLE")
+                    }
+                missing_all = sorted(key for values in missing_by_horizon.values() for key in values)
+                violations_all = sorted(key for values in violations_by_horizon.values() for key in values)
+                legacy_scores = (horizon_results[horizon_order[0]]["scores"] if len(horizon_order) == 1 else None)
+                evaluated.append({"alternative": name, "missing": missing_all, "violations": violations_all,
+                                  "contributions": contributions, "scores": legacy_scores,
+                                  "scores_by_horizon": {h: horizon_results[h]["scores"] for h in horizon_order},
+                                  "horizons": horizon_results,
+                                  "status": "INFEASIBLE" if violations_all else
+                                            ("INSUFFICIENT" if missing_all else "FEASIBLE")})
+            ranking_by_horizon = {}
+            for horizon in horizon_order:
+                feasible = [item for item in evaluated if item["horizons"][horizon]["status"] == "FEASIBLE"]
+                ranking_by_horizon[horizon] = [
+                    item["alternative"] for item in sorted(
+                        feasible,
+                        key=lambda item: (
+                            tuple(-Decimal(x) for x in item["horizons"][horizon]["scores"]),
+                            item["alternative"]
+                        )
+                    )
+                ]
+            single_horizon = len(horizon_order) == 1
+            ranking = ranking_by_horizon[horizon_order[0]] if single_horizon else []
+            ranking_signatures = {tuple(names) for names in ranking_by_horizon.values()}
+            diverge = len(horizon_order) > 1 and len(ranking_signatures) > 1
+            any_ranked = any(ranking_by_horizon.values())
+            status = ("REVIEW_REQUIRED" if ranking else "INSUFFICIENT_OR_INFEASIBLE") if single_horizon else (
+                "REVIEW_REQUIRED_BY_HORIZON" if any_ranked else "INSUFFICIENT_OR_INFEASIBLE"
+            )
+            priority_order = priorities_by_horizon[horizon_order[0]] if single_horizon else priorities_by_horizon
             return snapshot(self.brain, conn, actor, "strategic_scenario/v1", company,
                             {"strategy": strategy, "strategy_version": fingerprint(strategy),
-                             "alternatives": alternatives}, {"alternatives": evaluated, "priority_order": priorities,
-                             "ranking": [item["alternative"] for item in feasible],
-                             "status": "REVIEW_REQUIRED" if feasible else "INSUFFICIENT_OR_INFEASIBLE",
-                             "impact_basis": "supplied scenario estimates with linked evidence"})
+                             "alternatives": alternatives},
+                            {"alternatives": evaluated, "priority_order": priority_order,
+                             "horizon_order": horizon_order, "ranking": ranking,
+                             "ranking_by_horizon": ranking_by_horizon,
+                             "cross_horizon_rankings_diverge": diverge,
+                             "status": status,
+                             "impact_basis": "supplied scenario estimates with linked evidence; horizons ranked independently"})

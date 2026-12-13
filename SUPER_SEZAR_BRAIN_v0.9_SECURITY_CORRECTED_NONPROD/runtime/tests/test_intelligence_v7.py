@@ -195,3 +195,61 @@ class IntelligenceV7(unittest.TestCase):
         self.assertEqual((failed["event_id"], failed["state"], failed["priority"]), ("invalid", "FAILED", 0))
         self.assertEqual(self.call("workflow_step", "audit")["state"], "BLOCKED")
         self.assertEqual(self.call("workflow_step", "audit")["state"], "IDLE")
+
+
+    def test_multiple_horizons_are_ranked_independently(self):
+        evidence = self.inventory()
+
+        def objective(horizon, reference, scale):
+            return {"unit": "index points", "horizon": horizon, "direction": "maximize",
+                    "reference": reference, "scale": scale, "weight": "1", "priority": 0,
+                    "minimum": None, "maximum": None}
+
+        def alternative(**effects):
+            return {"effects": effects, "evidence_ids": [evidence], "assumptions": ["Declared scenario"]}
+
+        result = self.call(
+            "strategic_evaluate", company="A",
+            strategy={"short_margin": objective("2027", "10", "2"),
+                      "long_market": objective("2029", "100", "20")},
+            alternatives={
+                "A": alternative(short_margin="12", long_market="80"),
+                "B": alternative(short_margin="10", long_market="120"),
+                "C": alternative(short_margin="11"),
+            },
+        )
+        body = result["result"]
+        self.assertEqual(body["ranking"], [])
+        self.assertEqual(body["ranking_by_horizon"]["2027"], ["A", "C", "B"])
+        self.assertEqual(body["ranking_by_horizon"]["2029"], ["B", "A"])
+        self.assertTrue(body["cross_horizon_rankings_diverge"])
+        self.assertEqual(body["status"], "REVIEW_REQUIRED_BY_HORIZON")
+        self.assertEqual(body["alternatives"][0]["contributions"]["short_margin"]["raw_impact"], "2")
+        self.assertEqual(body["alternatives"][0]["horizons"]["2029"]["status"], "FEASIBLE")
+        self.assertEqual(body["alternatives"][2]["horizons"]["2029"]["status"], "INSUFFICIENT")
+        explanation = self.call("strategic_explain", version=result["version"])
+        self.assertIsNone(explanation["recommendation"])
+        self.assertEqual(explanation["recommendations_by_horizon"], {"2027": "A", "2029": "B"})
+        self.assertTrue(explanation["cross_horizon_rankings_diverge"])
+
+    def test_strategic_weights_must_sum_to_one_per_horizon_and_priority(self):
+        evidence = self.inventory()
+        strategy = {
+            "short_a": {"unit": "points", "horizon": "2027", "direction": "maximize",
+                        "reference": "0", "scale": "1", "weight": "0.6", "priority": 0,
+                        "minimum": None, "maximum": None},
+            "short_b": {"unit": "points", "horizon": "2027", "direction": "maximize",
+                        "reference": "0", "scale": "1", "weight": "0.4", "priority": 0,
+                        "minimum": None, "maximum": None},
+            "long_a": {"unit": "points", "horizon": "2029", "direction": "maximize",
+                       "reference": "0", "scale": "1", "weight": "0.8", "priority": 0,
+                       "minimum": None, "maximum": None},
+        }
+        alternatives = {
+            "A": {"effects": {"short_a": "1", "short_b": "1", "long_a": "1"},
+                  "evidence_ids": [evidence], "assumptions": ["Declared scenario"]},
+            "B": {"effects": {"short_a": "2", "short_b": "2", "long_a": "2"},
+                  "evidence_ids": [evidence], "assumptions": ["Declared scenario"]},
+        }
+        with self.assertRaises(ValueError):
+            self.call("strategic_evaluate", company="A", strategy=strategy, alternatives=alternatives)
