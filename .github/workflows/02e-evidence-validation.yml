@@ -117,8 +117,8 @@ jobs:
         if: always()
         shell: bash
         env:
-          COMMITTED_EVIDENCE_OUTCOME: ${{ steps.committed_evidence.outcome }}
-          COMMITTED_ROUTE_OUTCOME: ${{ steps.committed_route.outcome }}
+          COMMITTED_EVIDENCE_OUTCOME: ${{ steps.committed_evidence.conclusion }}
+          COMMITTED_ROUTE_OUTCOME: ${{ steps.committed_route.conclusion }}
         run: |
           if [ "$COMMITTED_EVIDENCE_OUTCOME" != "success" ]; then
             echo "::error::Committed 02E evidence was stale or missing."
@@ -130,7 +130,7 @@ jobs:
           fi
 
   publish-route-catalog:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/engineering/prompt-02g-operational-route-catalog'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/engineering/prompt-02g-operational-route-catalog' || github.ref == 'refs/heads/engineering/prompt-02h-recalculation-scope-integrity')
     needs: evidence-validation
     runs-on: ubuntu-latest
     permissions:
@@ -139,7 +139,7 @@ jobs:
       - name: Checkout route catalog branch
         uses: actions/checkout@v4
         with:
-          ref: engineering/prompt-02g-operational-route-catalog
+          ref: ${{ github.ref_name }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -148,11 +148,14 @@ jobs:
         run: |
           python reports/prompt-02g/route_inventory.py
           git add reports/prompt-02g/OPERATIONAL_ROUTE_CATALOG.csv reports/prompt-02g/ROUTE_CATALOG_VALIDATION.json
+          if [ "$GITHUB_REF_NAME" = "engineering/prompt-02h-recalculation-scope-integrity" ]; then
+            git add reports/prompt-02e/APPLICABILITY_AND_EVIDENCE_MATRIX.csv reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv
+          fi
           if git diff --cached --quiet; then
             echo "Route catalog is already current."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Commit generated Prompt 02G route catalog [skip ci]"
+          git commit -m "Commit generated route and evidence catalogs [skip ci]"
           git push origin HEAD:${GITHUB_REF_NAME}
