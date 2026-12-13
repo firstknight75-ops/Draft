@@ -1,0 +1,4 @@
+# Verified on CPython 3.12, Linux x86_64.
+cryptography==50.0.0
+cffi==2.1.1
+pycparser==3.0
