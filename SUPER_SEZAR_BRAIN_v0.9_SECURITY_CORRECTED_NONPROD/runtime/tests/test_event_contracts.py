@@ -203,6 +203,36 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(failed["state"], "FAILED")
         self.assertIn("cycle", failed["reason"])
 
+    def test_waiting_dependency_wakes_after_prerequisite_completes(self):
+        prerequisite = self.envelope(
+            event_id="wake-prerequisite", event_type="DataRequired",
+            idempotency_key="wake-prerequisite-key", priority=5,
+            payload={"requirement_id": "REQ-WAKE-A", "entity_type": "product",
+                     "entity_id": "P-A", "evidence_kind": "demand_actual", "details": {}}
+        )
+        dependent = self.envelope(
+            event_id="wake-dependent", event_type="DataRequired",
+            idempotency_key="wake-dependent-key", priority=5,
+            payload={"requirement_id": "REQ-WAKE-B", "entity_type": "product",
+                     "entity_id": "P-B", "evidence_kind": "demand_actual", "details": {}}
+        )
+        self.inbox.enqueue_typed("operator", prerequisite)
+        self.inbox.enqueue_typed("operator", dependent)
+        edge = self.envelope(
+            event_id="wake-edge", event_type="DependencyChanged",
+            idempotency_key="wake-edge-key", actor_id="reviewer", priority=0,
+            payload={"dependency_id": "wake-prerequisite", "dependent_event_id": "wake-dependent",
+                     "status": "COMPLETED", "reason": "wait for prerequisite"}
+        )
+        self.inbox.enqueue_typed("reviewer", edge)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        self.assertEqual(self.inbox.status("auditor", "wake-dependent")["state"],
+                         "WAITING_FOR_DEPENDENCY")
+        self.assertEqual(self.inbox.step("auditor")["event_id"], "wake-prerequisite")
+        self.assertEqual(self.inbox.status("auditor", "wake-dependent")["state"], "QUEUED")
+        self.assertEqual(self.inbox.step("auditor")["event_id"], "wake-dependent")
+        self.assertEqual(self.inbox.status("auditor", "wake-dependent")["state"], "COMPLETED")
+
     def test_context_revision_query_returns_company_scoped_history(self):
         changed = self.envelope(
             event_id="context-history-1", event_type="ContextVersionChanged",
