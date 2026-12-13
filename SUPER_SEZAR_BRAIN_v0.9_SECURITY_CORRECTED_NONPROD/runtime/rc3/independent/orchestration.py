@@ -270,11 +270,16 @@ class WorkflowInbox:
             if not row["lease_expires_at"] or datetime.fromisoformat(
                     row["lease_expires_at"].replace("Z", "+00:00")) <= now:
                 raise PermissionError("worker lease expired")
-            execution_key = row["execution_key"] or (row["company"] + ":" + row["event_id"])
+            execution_key = row["company"] + ":" + row["event_id"]
+            if row["execution_key"] not in (None, execution_key):
+                raise ValueError("event execution key integrity check failed")
             saved = conn.execute("SELECT * FROM event_effects WHERE execution_key=?",
                                  (execution_key,)).fetchone()
             if saved:
                 receipt = json.loads(saved["receipt"])
+                if (saved["event_id"] != event_id or saved["company"] != row["company"]
+                        or fingerprint(receipt) != saved["effect_digest"]):
+                    raise ValueError("event effect ledger integrity check failed")
                 conn.execute("UPDATE workflow_inbox SET state='COMPLETED',receipt=?,reason=NULL,"
                              "processed_at=?,worker_id=NULL,attempt_id=NULL,lease_token=NULL,"
                              "lease_expires_at=NULL,execution_key=? WHERE event_id=?",
