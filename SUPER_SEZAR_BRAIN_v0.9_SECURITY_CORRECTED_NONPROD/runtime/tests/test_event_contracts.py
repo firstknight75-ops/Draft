@@ -307,6 +307,95 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(execution["state"], "COMPLETED")
         self.assertEqual(execution["receipt"]["workflow"]["state"], "EXECUTED")
 
+    def test_outcome_recorded_and_measured_events_use_case_and_decision_engines(self):
+        evidence = self.brain.ingest("operator", "inventory", "fixture", [{
+            "company": "A", "product": "P-OUT", "day": "2026-12-01",
+            "on_hand": "12", "average_daily_demand": "5",
+            "demand_sd_daily": "1", "lead_time_days": "3"
+        }], {"company": "company", "product": "product", "day": "day",
+             "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+             "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
+           "2026-12-13")["records"][0]["id"]
+        from rc3.independent.workflow import DecisionWorkflow
+        workflow = DecisionWorkflow(self.brain)
+        workflow.apply("operator", "out-draft", "WF-OUT", 0, "draft",
+                       {"evidence_id": evidence, "kind": "inventory"})
+        workflow.apply("operator", "out-evaluate", "WF-OUT", 1, "evaluate")
+        workflow.apply("operator", "out-recommend", "WF-OUT", 2, "recommend")
+        approved = self.envelope(
+            event_id="out-approve", event_type="DecisionApproved",
+            idempotency_key="out-approve-key", actor_id="reviewer",
+            payload={"workflow_id": "WF-OUT", "expected_revision": 3}
+        )
+        self.inbox.enqueue_typed("reviewer", approved)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        workflow_row = self.brain.db.one("SELECT decision_id FROM decision_workflows WHERE id='WF-OUT'")
+        from rc3.independent.operations import Cases
+        case = Cases(self.brain).create("operator", workflow_row["decision_id"], "operator",
+                                        "operations", "2026-12-20", "MINIMUM", "10")
+        Cases(self.brain).change("reviewer", case["case_id"], "approve")
+        executed = self.envelope(
+            event_id="out-execute", event_type="DecisionExecuted",
+            idempotency_key="out-execute-key",
+            payload={"workflow_id": "WF-OUT", "expected_revision": 4,
+                     "execution_ref": "OUT-EXEC-1"}
+        )
+        self.inbox.enqueue_typed("operator", executed)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        actual = self.brain.ingest("operator", "outcome", "fixture", [{
+            "company": "A", "product": "P-OUT", "day": "2026-12-10",
+            "expected": "10", "actual": "12"
+        }], {"company": "company", "product": "product", "day": "day",
+             "expected": "expected", "actual": "actual"}, "2026-12-13")["records"][0]["id"]
+        recorded = self.envelope(
+            event_id="out-recorded", event_type="OutcomeRecorded",
+            idempotency_key="out-recorded-key",
+            payload={"decision_id": workflow_row["decision_id"], "case_id": case["case_id"],
+                     "outcome_id": actual}
+        )
+        self.inbox.enqueue_typed("operator", recorded)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(result["receipt"]["state"], "MEASURED")
+        Cases(self.brain).change("reviewer", case["case_id"], "close")
+        measured = self.envelope(
+            event_id="out-measured", event_type="DecisionOutcomeMeasured",
+            idempotency_key="out-measured-key", actor_id="reviewer",
+            payload={"workflow_id": "WF-OUT", "expected_revision": 5, "case_id": case["case_id"]}
+        )
+        self.inbox.enqueue_typed("reviewer", measured)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(result["receipt"]["workflow"]["state"], "OUTCOME_EVALUATED")
+
+    def test_decision_rejected_event_preserves_reason_and_rejects_workflow(self):
+        evidence = self.brain.ingest("operator", "inventory", "fixture", [{
+            "company": "A", "product": "P-REJ", "day": "2026-12-01",
+            "on_hand": "12", "average_daily_demand": "5",
+            "demand_sd_daily": "1", "lead_time_days": "3"
+        }], {"company": "company", "product": "product", "day": "day",
+             "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+             "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
+           "2026-12-13")["records"][0]["id"]
+        from rc3.independent.workflow import DecisionWorkflow
+        workflow = DecisionWorkflow(self.brain)
+        workflow.apply("operator", "rej-draft", "WF-REJ", 0, "draft",
+                       {"evidence_id": evidence, "kind": "inventory"})
+        workflow.apply("operator", "rej-evaluate", "WF-REJ", 1, "evaluate")
+        workflow.apply("operator", "rej-recommend", "WF-REJ", 2, "recommend")
+        rejected = self.envelope(
+            event_id="wf-reject-typed", event_type="DecisionRejected",
+            idempotency_key="wf-reject-key", actor_id="reviewer",
+            payload={"workflow_id": "WF-REJ", "expected_revision": 3,
+                     "reason": "insufficient commercial justification"}
+        )
+        self.inbox.enqueue_typed("reviewer", rejected)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(result["receipt"]["workflow"]["state"], "REJECTED")
+        self.assertEqual(result["receipt"]["rejection_reason"],
+                         "insufficient commercial justification")
+
     def test_forecast_requested_routes_to_real_forecast_engine(self):
         evidence = self.brain.ingest("operator", "demand_actual", "fixture", [
             {"company": "A", "product": "P-1", "day": "2026-12-01", "units": "2"},
