@@ -1,0 +1,135 @@
+{
+  "scope": "defensive audit of the supplied offline NONPROD source; real HTTPS loopback is a representative provider",
+  "controls": [
+    {
+      "id": "SEC-01",
+      "requirement": "Authentication and MFA",
+      "status": "PARTIALLY VERIFIED",
+      "finding": "Private token hashes, constant-time comparison and configured TOTP with counter consumption. Missing/foreign token and MFA replay tests pass. MFA is optional by deployment.",
+      "evidence": [
+        "logs/audit-cli.log",
+        "logs/v07-unit.log",
+        "runtime/rc3/independent/__main__.py:119",
+        "runtime/rc3/independent/deployment.py:65"
+      ]
+    },
+    {
+      "id": "SEC-02",
+      "requirement": "RBAC and company boundary",
+      "status": "VERIFIED",
+      "finding": "Local bound DB: foreign principal, incorrect permissions and cross-company operations rejected in covered scenarios.",
+      "evidence": [
+        "logs/audit-cli.log",
+        "logs/v07-unit.log",
+        "runtime/rc3/independent/store.py:97"
+      ]
+    },
+    {
+      "id": "SEC-03",
+      "requirement": "Database, access and secrets",
+      "status": "PARTIALLY VERIFIED",
+      "finding": "POSIX owner/mode checks exercise denial; auth registry hash, encrypted MFA/Trust secrets. Evidence and backup remain ordinary private SQLite; at-rest volume encryption/key lifecycle are deployment controls.",
+      "evidence": [
+        "logs/audit-cli.log",
+        "runtime/rc3/independent/store.py:89",
+        "runtime/rc3/independent/deployment.py",
+        "runtime/rc3/independent/trust.py:58"
+      ]
+    },
+    {
+      "id": "SEC-04",
+      "requirement": "Signed evidence and execution notifications",
+      "status": "VERIFIED",
+      "finding": "Invalid signature, changed content, wrong decision hash, duplicate intake and repeat transition exercised. Scope covers local authorized fixture publisher and workflow linkage.",
+      "evidence": [
+        "logs/audit-cli.log",
+        "runtime/rc3/independent/authority.py:23",
+        "runtime/rc3/independent/workflow.py:107"
+      ]
+    },
+    {
+      "id": "SEC-05",
+      "requirement": "Offline licensing",
+      "status": "PARTIALLY VERIFIED",
+      "finding": "Unlicensed required mode denied; unit and signed-source scripts cover valid and invalid offline grants. Enforcing a grant is configuration/CLI dependent; production issuer and DR not audited.",
+      "evidence": [
+        "logs/audit-cli.log",
+        "logs/v07-unit.log",
+        "logs/verify_signed_source_cli.log"
+      ]
+    },
+    {
+      "id": "SEC-06",
+      "requirement": "AI Trust fail-closed",
+      "status": "PARTIALLY VERIFIED",
+      "finding": "Actual HTTPS loopback receives pseudonymized records, preserves facts, provider loss fails closed. Unit fake transports are supplementary only; no live provider/physical isolation/network egress assurance.",
+      "evidence": [
+        "logs/verify_representative_integration.log",
+        "logs/verify_runtime.log",
+        "logs/audit-cli.log"
+      ]
+    },
+    {
+      "id": "SEC-07",
+      "requirement": "Journal integrity",
+      "status": "PARTIALLY VERIFIED",
+      "finding": "SQLite append-only triggers exist and actual metadata observed. No cryptographic chain/sealed external anchor in v0.7; local write controls depend on owner filesystem and database.",
+      "evidence": [
+        "logs/audit-cli.log",
+        "runtime/rc3/independent/schema.sql:16",
+        "runtime/rc3/independent/store.py:110"
+      ]
+    },
+    {
+      "id": "SEC-08",
+      "requirement": "Supply-chain",
+      "status": "PARTIALLY VERIFIED",
+      "finding": "Installed exact pinned versions, pip check and recorded downloaded wheel hashes. Requirements file has versions without required package hashes; ZIP manifest unsigned. No signed SBOM or live advisory/rights verification.",
+      "evidence": [
+        "logs/install.log",
+        "logs/pip-check.log",
+        "logs/dependency-wheel-sha256.log",
+        "requirements.lock.txt"
+      ]
+    },
+    {
+      "id": "SEC-09",
+      "requirement": "Sensitive data exposure",
+      "status": "PARTIALLY VERIFIED",
+      "finding": "Observed POSIX and mapping protections and documented risks; provider sees preserved business values permitted by the Trust contract. No deployment-level egress, redaction, direct provider credentials or data-retention assurance.",
+      "evidence": [
+        "logs/verify_representative_integration.log",
+        "logs/audit-cli.log",
+        "runtime/rc3/independent/trust.py:121"
+      ]
+    },
+    {
+      "id": "SEC-10",
+      "requirement": "Production authorization and keys",
+      "status": "NOT TESTED",
+      "finding": "Only ephemeral fixture keys were created. Real keys, production configuration and network boundary testing are outside the evidence.",
+      "evidence": [
+        "logs/audit-cli.log"
+      ]
+    }
+  ],
+  "remaining_high_priority": [
+    "Trust deployment/system egress controls",
+    "Independent execution truth and signed receipt chronology against the approval",
+    "Tamper-evident audit anchoring",
+    "Mandatory production profile and key management",
+    "Reproducible, signed dependency provenance and licenses"
+  ],
+  "execution_negative_cases": {
+    "log": "logs/audit-cli.log",
+    "cases": [
+      "invalid-execution-signature",
+      "modified-signed-execution-payload",
+      "wrong-hash-signed-source-intake",
+      "duplicate-signed-source-intake",
+      "record_execution retries",
+      "new-replay"
+    ]
+  },
+  "audit_caveat": "A valid publisher signature asserts a claim; it does not independently prove the actual external action or publisher-side event identity."
+}
