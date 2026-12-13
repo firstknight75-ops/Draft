@@ -94,3 +94,45 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(result["state"], "COMPLETED")
         self.assertEqual(result["event_type"], "ForecastRequested")
         self.assertIsNotNone(result["receipt"]["forecast_version"])
+
+    def test_typed_event_integrity_accepts_unchanged_envelope(self):
+        evidence = self.brain.ingest("operator", "demand_actual", "fixture", [
+            {"company": "A", "product": "P-1", "day": "2026-12-01", "units": "2"},
+            {"company": "A", "product": "P-1", "day": "2026-12-02", "units": "4"},
+            {"company": "A", "product": "P-1", "day": "2026-12-03", "units": "6"},
+        ], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"]
+        event = self.envelope(payload={"evidence_ids": [r["id"] for r in evidence],
+                                       "window": 2, "horizon": 1})
+        self.inbox.enqueue_typed("operator", event)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+
+    def test_tampered_typed_event_payload_fails_integrity(self):
+        import json
+        self.inbox.enqueue_typed("operator", self.envelope())
+        row = self.brain.db.one("SELECT request FROM workflow_inbox WHERE event_id=?",
+                                ("forecast-event-1",))
+        body = json.loads(row["request"])
+        body["payload"]["window"] = 99
+        with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE workflow_inbox SET request=? WHERE event_id=?",
+                         (json.dumps(body, sort_keys=True, separators=(",", ":")),
+                          "forecast-event-1"))
+        with self.assertRaisesRegex(ValueError, "integrity"):
+            self.inbox.step("auditor")
+
+    def test_typed_event_security_columns_cannot_be_rebound(self):
+        self.inbox.enqueue_typed("operator", self.envelope())
+        for column, value in (("company", "B"), ("actor", "reviewer"),
+                              ("predecessor_id", "foreign-parent")):
+            with self.subTest(column=column):
+                with self.brain.db.transaction() as conn:
+                    conn.execute(f"UPDATE workflow_inbox SET {column}=? WHERE event_id=?",
+                                 (value, "forecast-event-1"))
+                with self.assertRaisesRegex(ValueError, "integrity"):
+                    self.inbox.step("auditor")
+                with self.brain.db.transaction() as conn:
+                    conn.execute(f"UPDATE workflow_inbox SET {column}=? WHERE event_id=?",
+                                 ({"company":"A","actor":"operator",
+                                   "predecessor_id":None}[column], "forecast-event-1"))
