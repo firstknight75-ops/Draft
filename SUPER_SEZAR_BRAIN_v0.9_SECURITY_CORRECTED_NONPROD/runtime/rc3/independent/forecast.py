@@ -100,6 +100,10 @@ class Forecasts:
                                         (version, stable(forecast), now_iso()))
             if stored.rowcount:
                 self.brain.event(connection, actor, "forecast_create", version, {"horizon": horizon})
+            # Repeated identical forecasts reuse the immutable version but still
+            # represent a new calculation run for recalculation ordering.
+            self.brain.event(connection, actor, "calculation_run", version,
+                             {"output_id": version, "kind": "forecast", "company": subject[0]})
         return {"version": version, **forecast}
 
     def read(self, actor, version):

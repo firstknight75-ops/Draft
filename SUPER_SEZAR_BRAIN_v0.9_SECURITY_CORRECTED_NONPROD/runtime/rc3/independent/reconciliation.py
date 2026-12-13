@@ -534,7 +534,8 @@ class Reconciliation:
                     raise ValueError("existing replacement evidence and recorded request required")
                 latest_request_sequence = max(row["sequence"] for row in request_events)
                 output_event = conn.execute(
-                    "SELECT MIN(sequence) AS sequence FROM journal WHERE reference=?",
+                    "SELECT MAX(sequence) AS sequence FROM journal "
+                    "WHERE action='calculation_run' AND reference=?",
                     (replacement_output_id,),
                 ).fetchone()
                 if output_event["sequence"] is None or output_event["sequence"] <= latest_request_sequence:

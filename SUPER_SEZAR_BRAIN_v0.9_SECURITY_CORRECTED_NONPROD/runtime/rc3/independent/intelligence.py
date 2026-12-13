@@ -23,6 +23,10 @@ def snapshot(brain, connection, actor, kind, company, inputs, result):
         if kind == "performance/v1":
             from .detection import observe
             observe(connection, kind, company, version, actor)
+    # Record each actual calculation invocation, even when the immutable output
+    # already exists and INSERT OR IGNORE reuses its content-addressed version.
+    brain.event(connection, actor, "calculation_run", version,
+                {"output_id": version, "kind": kind, "company": company})
     return {"version": version, **body}
 
 

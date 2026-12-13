@@ -100,6 +100,9 @@ class RecalculationOrderingTests(unittest.TestCase):
 
         output_after_second_request = Intelligence(self.brain).performance(
             "aud", "ACME", [replacement_id], ["site"])
+        # Content-addressed persistence reuses the same immutable output ID;
+        # the second calculation_run event must still prove a fresh invocation.
+        self.assertEqual(output_after_second_request["version"], output_after_first_request["version"])
         accepted = self.service.review_impact(
             "rev", correction_id, "record-after-second-request", object_id,
             "record_recalculation", "AUTH-RECORD-2",
