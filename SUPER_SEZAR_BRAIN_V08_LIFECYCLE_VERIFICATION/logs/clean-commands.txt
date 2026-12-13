@@ -1,8 +1,0 @@
-python lifecycle-evidence/package_source.py lifecycle-dev SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.8.zip lifecycle-clean
-cd lifecycle-clean/SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.8
-sha256sum -c SHA256SUMS
-python -m venv /workspace/scratch/cff37448dd80/lifecycle-clean-venv
-/workspace/scratch/cff37448dd80/lifecycle-clean-venv/bin/python -m pip --disable-pip-version-check install -r verification/audit-test-requirements.lock.txt
-/workspace/scratch/cff37448dd80/lifecycle-clean-venv/bin/python -m pip check
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=runtime /workspace/scratch/cff37448dd80/lifecycle-clean-venv/bin/python -m unittest discover -s runtime/tests -v
-sha256sum -c SHA256SUMS
