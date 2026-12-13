@@ -50,7 +50,7 @@ def invoke(brain, actor, operation, data):
         "quality_report": Quality(brain).report,
         "workflow_enqueue": WorkflowInbox(brain).enqueue,
         "workflow_step": WorkflowInbox(brain).step,
-        "event_submit": WorkflowInbox(brain).enqueue,
+        "event_submit": lambda actor, envelope: WorkflowInbox(brain).enqueue_typed(actor, envelope),
         "event_process": WorkflowInbox(brain).step,
         "event_status": WorkflowInbox(brain).status,
         "event_retry": WorkflowInbox(brain).retry,
