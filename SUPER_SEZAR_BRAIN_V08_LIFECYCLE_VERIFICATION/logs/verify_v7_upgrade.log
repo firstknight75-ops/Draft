@@ -1,8 +1,0 @@
-{
-  "original_sha256": "c197081e1c128e7683ae39a6b7603f48fb5eb98b283eabf1d778497f5195bc5b",
-  "schema_before": 7,
-  "schema_after": 8,
-  "historical_replay_equal": true,
-  "new_decision_same_fingerprint": true,
-  "prior_backup_running_in_separate_directory": true
-}
