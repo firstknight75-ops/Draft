@@ -1,0 +1,17 @@
+python -m unittest discover -s runtime/tests -p test_02f\*.py -v
+test_cli_recommendation_replays_with_idempotency_key (test_02f_recommendation_idempotency.RecommendationIdempotency.test_cli_recommendation_replays_with_idempotency_key) ... ok
+test_concurrent_same_key_across_independent_brain_instances (test_02f_recommendation_idempotency.RecommendationIdempotency.test_concurrent_same_key_across_independent_brain_instances) ... ok
+test_distinct_keys_create_distinct_decisions (test_02f_recommendation_idempotency.RecommendationIdempotency.test_distinct_keys_create_distinct_decisions) ... ok
+test_invalid_idempotency_keys_are_rejected (test_02f_recommendation_idempotency.RecommendationIdempotency.test_invalid_idempotency_keys_are_rejected) ... ok
+test_keyed_replay_is_stable_after_evidence_becomes_conflicted (test_02f_recommendation_idempotency.RecommendationIdempotency.test_keyed_replay_is_stable_after_evidence_becomes_conflicted) ... ok
+test_receipt_insert_failure_rolls_back_decision_and_audit_then_retries (test_02f_recommendation_idempotency.RecommendationIdempotency.test_receipt_insert_failure_rolls_back_decision_and_audit_then_retries) ... ok
+test_request_receipt_is_immutable (test_02f_recommendation_idempotency.RecommendationIdempotency.test_request_receipt_is_immutable) ... ok
+test_same_key_replays_exact_decision_after_reopen (test_02f_recommendation_idempotency.RecommendationIdempotency.test_same_key_replays_exact_decision_after_reopen) ... ok
+test_same_key_with_different_request_is_rejected_without_writes (test_02f_recommendation_idempotency.RecommendationIdempotency.test_same_key_with_different_request_is_rejected_without_writes) ... ok
+test_schema_nine_migrates_to_ten (test_02f_recommendation_idempotency.RecommendationIdempotency.test_schema_nine_migrates_to_ten) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.073s
+
+OK
+exit=0

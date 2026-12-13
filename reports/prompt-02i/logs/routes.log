@@ -1,0 +1,16 @@
+{
+  "status": "BOUNDED_ROUTE_MAP_COMPLETE",
+  "cli_schema_operations": 55,
+  "cli_operations_resolved": 55,
+  "dynamic_action_routes": 30,
+  "internal_registry_routes": 0,
+  "registry_action_routes": 30,
+  "route_counts": {
+    "CLI": 55,
+    "DYNAMIC_ACTION": 30
+  },
+  "unresolved": [],
+  "scope": "Declared CLI operations and three literal action registries only.",
+  "limitation": "This catalog proves declared dispatch routes, not all public Python entry points, complete authorization/evidence semantics, or runtime reachability."
+}
+exit=0

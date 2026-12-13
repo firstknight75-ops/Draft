@@ -1,0 +1,10 @@
+python -m unittest discover -s runtime/tests -p test_02h\*.py -v
+test_forecast_scope_includes_model_publication_and_exact_horizon (test_02h_recalculation_scope.RecalculationScopeTests.test_forecast_scope_includes_model_publication_and_exact_horizon) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.043s
+
+OK
+exit=0

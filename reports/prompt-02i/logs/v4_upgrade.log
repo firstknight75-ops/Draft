@@ -1,0 +1,4 @@
+python verification/verify_v4_upgrade.py
+usage: verify_v4_upgrade.py [-h] [--from-schema {8,4,6,7}] v4_zip
+verify_v4_upgrade.py: error: the following arguments are required: v4_zip
+exit=2

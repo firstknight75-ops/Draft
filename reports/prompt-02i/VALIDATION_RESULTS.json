@@ -1,0 +1,134 @@
+{
+  "base": "da4b1e28621cc6f9189cd8a642aaa84feba8d32d",
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "rpds-py": "2026.6.3",
+    "rpds_pin_in_CI": "2026.9.1"
+  },
+  "manifest": {
+    "entries": 99,
+    "sha256": "55c38b232df0b920b8e044d5dfecc57b9a62065648b06c39fbd0559a329765cb"
+  },
+  "checks": {
+    "02f": {
+      "log": "logs/02f.log",
+      "exit": 0,
+      "tests": 10
+    },
+    "02h": {
+      "log": "logs/02h.log",
+      "exit": 0,
+      "tests": 3
+    },
+    "02i": {
+      "log": "logs/02i.log",
+      "exit": 0,
+      "tests": 3
+    },
+    "baseline-check": {
+      "log": "logs/baseline-check.log",
+      "exit": null,
+      "tests": 1
+    },
+    "before": {
+      "log": "logs/before.log",
+      "exit": null,
+      "tests": 1
+    },
+    "cli_learning": {
+      "log": "logs/cli_learning.log",
+      "exit": 0,
+      "tests": null
+    },
+    "csv": {
+      "log": "logs/csv.log",
+      "exit": 0,
+      "tests": 5
+    },
+    "evidence-generate": {
+      "log": "logs/evidence-generate.log",
+      "exit": null,
+      "tests": null
+    },
+    "evidence": {
+      "log": "logs/evidence.log",
+      "exit": 0,
+      "tests": null
+    },
+    "forecast_cli": {
+      "log": "logs/forecast_cli.log",
+      "exit": 0,
+      "tests": null
+    },
+    "full-final": {
+      "log": "logs/full-final.log",
+      "exit": 0,
+      "tests": 121
+    },
+    "full-fixture-draft": {
+      "log": "logs/full-fixture-draft.log",
+      "exit": 1,
+      "tests": 121
+    },
+    "full-legacy-order": {
+      "log": "logs/full-legacy-order.log",
+      "exit": 1,
+      "tests": 121
+    },
+    "governed-evidence": {
+      "log": "logs/governed-evidence.log",
+      "exit": 0,
+      "tests": 13
+    },
+    "manifest": {
+      "log": "logs/manifest.log",
+      "exit": 0,
+      "tests": null
+    },
+    "representative_integration": {
+      "log": "logs/representative_integration.log",
+      "exit": 0,
+      "tests": null
+    },
+    "route-tests": {
+      "log": "logs/route-tests.log",
+      "exit": 0,
+      "tests": 5
+    },
+    "routes-generate": {
+      "log": "logs/routes-generate.log",
+      "exit": null,
+      "tests": null
+    },
+    "routes": {
+      "log": "logs/routes.log",
+      "exit": 0,
+      "tests": null
+    },
+    "runtime": {
+      "log": "logs/runtime.log",
+      "exit": 0,
+      "tests": null
+    },
+    "signed_source_cli": {
+      "log": "logs/signed_source_cli.log",
+      "exit": 0,
+      "tests": null
+    },
+    "v4_upgrade": {
+      "log": "logs/v4_upgrade.log",
+      "exit": 2,
+      "tests": null
+    },
+    "workflow_cli": {
+      "log": "logs/workflow_cli.log",
+      "exit": 0,
+      "tests": null
+    }
+  },
+  "independent_review": "PENDING",
+  "historical_compatibility": "NOT_TESTED",
+  "model_a_deployment": "NOT_VERIFIED",
+  "acceptance": "PARTIAL"
+}

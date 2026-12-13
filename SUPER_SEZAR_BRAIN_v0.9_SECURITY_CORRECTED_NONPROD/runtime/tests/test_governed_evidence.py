@@ -90,6 +90,10 @@ class GovernedEvidence(TestCase):
         new = forecasts.create("op", [earlier, result["replacement_id"]], 1, 1)
         self.assertEqual(new["forecast"][0]["units"], "3")
         self.r.review_impact("rev", cid, "recalc-request", old["version"], "request_recalculation", "approval")
+        with self.assertRaisesRegex(ValueError, "after the latest recalculation request"):
+            self.r.review_impact("rev", cid, "recalc-result", old["version"], "record_recalculation",
+                                 "approval", new["version"])
+        self.assertEqual(forecasts.create("op", [earlier, result["replacement_id"]], 1, 1), new)
         self.r.review_impact("rev", cid, "recalc-result", old["version"], "record_recalculation", "approval",
                              new["version"])
         self.assertEqual(forecasts.read("aud", old["version"]), old)
@@ -302,6 +306,11 @@ class GovernedEvidence(TestCase):
         self.assertEqual(before, checkpoint(self.brain, "aud"))
         self.assertEqual(len(self.r.impacts("aud", cid)["review_history"]), 1)
         self.assertEqual(forecasts.read("aud", version), prior)
+        with self.assertRaisesRegex(ValueError, "after the latest recalculation request"):
+            self.r.review_impact("rev", cid, "receipt", version, "record_recalculation",
+                                 "approval", matching["version"])
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+        self.assertEqual(forecasts.create("op", inputs, 1, 2), matching)
         accepted = self.r.review_impact("rev", cid, "receipt", version, "record_recalculation",
                                         "approval", matching["version"])
         self.assertEqual(accepted["replacement_output_id"], matching["version"])

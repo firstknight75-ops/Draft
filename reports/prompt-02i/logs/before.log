@@ -1,0 +1,17 @@
+test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation) ... ERROR
+
+======================================================================
+ERROR: test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/5d301be66586/work02i/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_02i_recalculation_ordering.py", line 67, in test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation
+    receipt = self.service.review_impact("rev", correction_id, "retroactive-record", object_id,
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/scratch/5d301be66586/work02i/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/reconciliation.py", line 541, in review_impact
+    raise ValueError("replacement output must be generated after the latest recalculation request")
+ValueError: replacement output must be generated after the latest recalculation request
+
+----------------------------------------------------------------------
+Ran 1 test in 0.053s
+
+FAILED (errors=1)
