@@ -510,7 +510,12 @@ class Reconciliation:
                                 for key in (object_id, replacement_output_id)]
                 fields = ("company", "kind") if obj["kind"] == "snapshot" else (
                     "subject", "series_kind", "training_end", "window", "model")
-                if any(prior.get(k) != newer.get(k) for k in fields):
+                scope_matches = all(prior.get(k) == newer.get(k) for k in fields)
+                if obj["kind"] == "forecast":
+                    prior_days = [day["day"] for day in prior["forecast"]]
+                    newer_days = [day["day"] for day in newer["forecast"]]
+                    scope_matches = scope_matches and prior_days == newer_days
+                if not scope_matches:
                     raise ValueError("replacement output must match calculation scope")
             result = {"object_id": object_id, "action": action, "actor": actor,
                       "authorization_reference": authorization_reference, "recorded_at": clock(),

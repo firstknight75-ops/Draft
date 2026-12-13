@@ -118,3 +118,30 @@ class GovernedEvidence(TestCase):
         self.assertEqual(result["state"], "REJECTED")
         self.assertEqual(self.r.inspect("aud", original, "demand_actual")["eligibility"], "ELIGIBLE")
         self.assertEqual(self.brain.db.one("PRAGMA user_version")[0], 9)
+
+    def test_recalculation_receipt_requires_same_forecast_horizon(self):
+        earlier = self.demand("1", day="2026-12-10")["id"]
+        original = self.demand("2")["id"]
+        forecasts = Forecasts(self.brain)
+        prior = forecasts.create("op", [earlier, original], 1, 2)
+        _, key, selected = self.stage()
+        correction = self.act(key, "supersede", 1, selection=selected,
+                              effective_at="2026-12-11T00:00:00Z")
+        inputs = [earlier, correction["replacement_id"]]
+        shorter = forecasts.create("op", inputs, 1, 1)
+        matching = forecasts.create("op", inputs, 1, 2)
+        cid = correction["correction_id"]
+        version = prior["version"]
+        self.r.review_impact("rev", cid, "request", version, "request_recalculation", "approval")
+        before = checkpoint(self.brain, "aud")
+        with self.assertRaisesRegex(ValueError, "replacement output must match calculation scope"):
+            self.r.review_impact("rev", cid, "receipt", version, "record_recalculation",
+                                 "approval", shorter["version"])
+        self.assertEqual(before, checkpoint(self.brain, "aud"))
+        self.assertEqual(len(self.r.impacts("aud", cid)["review_history"]), 1)
+        self.assertEqual(forecasts.read("aud", version), prior)
+        accepted = self.r.review_impact("rev", cid, "receipt", version, "record_recalculation",
+                                        "approval", matching["version"])
+        self.assertEqual(accepted["replacement_output_id"], matching["version"])
+        self.assertEqual(accepted, self.r.review_impact(
+            "rev", cid, "receipt", version, "record_recalculation", "approval", matching["version"]))

@@ -1,0 +1,8 @@
+operation,actor,scope_and_preconditions,audit_event
+ingest,operator,Instance-scoped submission with issuer provenance when configured,evidence_submission or ingest events
+review,reviewer,Separate from submitters and bound to the reviewed candidate set,evidence_transition
+retain or reject,auditor,Independent of review actor and submitters with current revision and explicit rationale,evidence_transition and evidence_impact
+supersede or withdraw,auditor,Independent resolver with current reviewed set and authorized effective cutoff,evidence_transition and evidence_correction and evidence_impact
+register policy,auditor,Explicit ordered configured issuers for company and evidence kind,evidence_policy
+inspect or read,operator reviewer auditor,Company-bound schema v9 and scoped read,No mutation
+request recalculation or acknowledge or record recalculation,reviewer,Scoped impact object and authorization reference; prior request and eligible matching replacement for recording,evidence_impact_review

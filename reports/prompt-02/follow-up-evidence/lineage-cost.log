@@ -1,0 +1,3 @@
+forecasts=10, affected=1, repeats=21, median_ms=0.249, SQL_statements=31
+forecasts=100, affected=1, repeats=21, median_ms=1.364, SQL_statements=31
+forecasts=500, affected=1, repeats=21, median_ms=6.741, SQL_statements=31
