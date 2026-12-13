@@ -87,9 +87,10 @@ class GovernedEvidence(TestCase):
         cid = result["correction_id"]
         impact = next(o for o in self.r.impacts("aud", cid)["objects"] if o["object_id"] == old["version"])
         self.assertTrue(impact["recalculation_required"])
-        new = forecasts.create("op", [earlier, result["replacement_id"]], 1, 1)
-        self.assertEqual(new["forecast"][0]["units"], "3")
         self.r.review_impact("rev", cid, "recalc-request", old["version"], "request_recalculation", "approval")
+        new = forecasts.create("op", [earlier, result["replacement_id"]], 1, 1,
+                               recalculation_request_id="recalc-request")
+        self.assertEqual(new["forecast"][0]["units"], "3")
         self.r.review_impact("rev", cid, "recalc-result", old["version"], "record_recalculation", "approval",
                              new["version"])
         self.assertEqual(forecasts.read("aud", old["version"]), old)
