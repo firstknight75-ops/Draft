@@ -1,0 +1,34 @@
+{
+  "artifact": "SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING_V5",
+  "mode": "NONPROD",
+  "acceptance": "PENDING",
+  "schema": 5,
+  "cli_contract": "brain.cli/v1",
+  "evidence_export": "brain.evidence-export/v1",
+  "source_package": "SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING_V4.zip",
+  "source_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+  "legacy_reference_sha256": "2ff5c711c986af010e79de51d63ac707f5150301deba39ba957d51f9cb20bdf9",
+  "tests": {
+    "standalone": {
+      "executed": 25,
+      "passed": 25
+    },
+    "legacy_overlay": {
+      "discovered": 679,
+      "executed": 679,
+      "passed": 678,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "blocked": 0,
+      "not_scheduled": 0,
+      "duration_s": 613.407,
+      "failed_cases": [
+        "test_every_baseline_file_is_byte_identical (tests.test_phase1_no_change.Phase1IsAdditive.test_every_baseline_file_is_byte_identical)"
+      ]
+    }
+  },
+  "release_signed": false,
+  "current_evidence": "evidence_v5",
+  "current_reports": "reports_v5"
+}
