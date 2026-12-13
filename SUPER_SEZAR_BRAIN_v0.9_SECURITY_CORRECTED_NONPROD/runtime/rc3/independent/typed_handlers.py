@@ -124,6 +124,8 @@ class TypedEventHandlers:
             if dependency is None or dependency["company"] != row["company"]:
                 raise ValueError("dependency must exist in the same company")
             if dependent_id:
+                if dependent_id == row["event_id"]:
+                    raise ValueError("dependency event cannot depend on itself")
                 dependent = conn.execute(
                     "SELECT company FROM workflow_inbox WHERE event_id=?", (dependent_id,)).fetchone()
                 if dependent is None or dependent["company"] != row["company"]:
