@@ -573,7 +573,8 @@ class Reconciliation:
                 ]
                 if not request_events:
                     raise ValueError("existing replacement evidence and recorded request required")
-                latest_request_sequence = max(row["sequence"] for row in request_events)
+                latest_request = max(request_events, key=lambda row: row["sequence"])
+                latest_request_sequence = latest_request["sequence"]
                 latest_request_id = json.loads(latest_request["details"]).get("request_id")
                 output_events = [
                     row for row in events(conn, "calculation_run", replacement_output_id)
