@@ -41,6 +41,12 @@ jobs:
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python -m unittest discover -s tests -v
+      - name: Run deterministic CLI verification scripts
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: |
+          python verification/verify_forecast_cli.py
+          python verification/verify_signed_source_cli.py
+          python verification/verify_workflow_cli.py
       - name: Run CSV persistence regression tests
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m unittest discover -s ../reports/prompt-02e/tests -p "test_*.py" -v
