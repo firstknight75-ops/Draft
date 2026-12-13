@@ -154,17 +154,36 @@ def build_catalog(package=PACKAGE, schema_override=None):
             "limitation": "Dispatch route proven from CLI schema and invoke AST; handler semantics require separate review.",
         })
 
-    # Management action registry: the implementation uses getattr(self, action).
+    # Management action registry is externally reachable through the durable GovernanceQueue.
     management_path = package / "runtime/rc3/independent/management.py"
     management_tree = _read_tree(management_path)
     management_cls = _class(management_tree, "Management")
     management_apply = _method(management_cls, "apply")
     steps_node = next((n for n in management_tree.body if isinstance(n, ast.Assign)
                        and any(isinstance(t, ast.Name) and t.id == "STEPS" for t in n.targets)), None)
+    queue_path = package / "runtime/rc3/independent/governance_queue.py"
+    queue_tree = _read_tree(queue_path)
+    queue_cls = _class(queue_tree, "GovernanceQueue")
+    queue_submit = _method(queue_cls, "_submit")
+    queue_enqueue = _method(queue_cls, "enqueue")
+    queue_step = _method(queue_cls, "step")
+    queue_process = _method(queue_cls, "_process")
+    queue_chain_ok = all((queue_submit, queue_enqueue, queue_step, queue_process, management_apply))
+    if queue_chain_ok:
+        queue_chain_ok = (
+            "STEPS[event['action']][2]" in ast.unparse(queue_submit)
+            and "self._submit(actor, event)" in ast.unparse(queue_enqueue)
+            and "self.brain.db.transaction()" in ast.unparse(queue_enqueue)
+            and "self._process(conn, row, attempts)" in ast.unparse(queue_step)
+            and "self.brain.db.transaction()" in ast.unparse(queue_step)
+            and "Management(self.brain).apply" in ast.unparse(queue_process)
+            and "getattr(self, action)" in ast.unparse(management_apply)
+            and "self.brain.require(actor, role)" in ast.unparse(management_apply)
+        )
     if steps_node is None:
         unresolved.append("registry:management.STEPS")
-    elif management_apply is None or "getattr(self, action)" not in ast.unparse(management_apply) or "self.brain.require(actor, role)" not in ast.unparse(management_apply):
-        unresolved.append("registry:management.STEPS:dispatch-or-role-guard-unproven")
+    elif not queue_chain_ok:
+        unresolved.append("registry:management.STEPS:queue-to-handler-chain-unproven")
     else:
         for action, value in _literal_dict(steps_node.value).items():
             try:
@@ -173,21 +192,24 @@ def build_catalog(package=PACKAGE, schema_override=None):
                 unresolved.append(f"management:{action}:invalid-transition")
                 continue
             handler = _method(management_cls, action)
-            if handler is None or management_apply is None:
+            if handler is None:
                 unresolved.append(f"management:{action}:handler-missing")
                 continue
             key_node = next(k for k in steps_node.value.keys if isinstance(k, ast.Constant) and k.value == action)
             cli_rows.append({
-                "route_id": f"management:{action}", "route_family": "INTERNAL_ACTION_REGISTRY",
-                "public_operation": "", "action": action,
+                "route_id": f"management:{action}", "route_family": "DYNAMIC_ACTION",
+                "public_operation": "management_enqueue + management_step", "action": action,
                 "state": current or "NEW", "target_state": target, "required_role": role,
-                "route_handler": f"Management.apply -> getattr(self, {action!r}) -> Management.{action}",
-                "route_mechanism": "STEPS-registry + getattr",
+                "route_handler": f"GovernanceQueue.enqueue -> governance_events -> GovernanceQueue.step -> "
+                                 f"_process -> Management.apply -> Management.{action}",
+                "route_mechanism": "queue + STEPS-registry + getattr",
                 "source_reference": f"runtime/rc3/independent/management.py:{key_node.lineno};"
-                                    f"{management_apply.lineno};{handler.lineno}",
-                "transaction_boundary": "CALLER_CONNECTION_SUPPLIED; OUTER_TRANSACTION_NOT_CLASSIFIED",
+                                    f"{management_apply.lineno};{handler.lineno};"
+                                    f"runtime/rc3/independent/governance_queue.py:{queue_enqueue.lineno};"
+                                    f"{queue_step.lineno};{queue_process.lineno}",
+                "transaction_boundary": "GovernanceQueue.step opens outer DB transaction; _process uses SAVEPOINT management_work",
                 "evidence_gate": "ACTION_SPECIFIC_REVIEW_REQUIRED", "authority": role,
-                "limitation": "Registry and target method proven; no CLI route to Management.apply is declared in invoke, so external operational reachability is not claimed.",
+                "limitation": "CLI-to-queue-to-handler route proven; action-specific evidence and side-effect tests remain separate.",
             })
 
     # Decision workflow transitions plus its two explicit non-registry actions.
