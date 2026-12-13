@@ -107,6 +107,17 @@ class WorkflowInbox:
                 "SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)
             ).fetchone())
 
+    @staticmethod
+    def _wake_dependents(conn, completed_event_id):
+        conn.execute(
+            "UPDATE workflow_inbox SET state='QUEUED',reason=NULL WHERE state='WAITING_FOR_DEPENDENCY' "
+            "AND reason='DEPENDENCY_NOT_SATISFIED' AND event_id IN "
+            "(SELECT event_id FROM event_dependencies WHERE dependency_id=?) "
+            "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+            "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+            "AND dep.state!=d.required_state)",
+            (completed_event_id,))
+
     def step(self, actor):
         self.brain.require(actor, "auditor")
         if self.brain.company is None:
@@ -117,6 +128,9 @@ class WorkflowInbox:
                 " LEFT JOIN workflow_inbox AS parent ON entry.predecessor_id=parent.event_id"
                 " WHERE entry.company=? AND entry.state='QUEUED'"
                 " AND (entry.predecessor_id IS NULL OR parent.state!='QUEUED')"
+                " AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=entry.event_id "
+                "AND (dep.company!=entry.company OR dep.state!=d.required_state))"
                 " ORDER BY entry.priority,entry.sequence LIMIT 1", (self.brain.company,)).fetchone()
             if row is None:
                 return {"state": "IDLE"}
@@ -170,6 +184,8 @@ class WorkflowInbox:
             conn.execute("UPDATE workflow_inbox SET state=?,receipt=?,reason=?,attempts=attempts+1,"
                          "started_at=?,processed_at=? WHERE event_id=?",
                          (state, stable(receipt) if receipt else None, reason, now_iso(), now_iso(), row["event_id"]))
+            if state == "COMPLETED":
+                self._wake_dependents(conn, row["event_id"])
             self.brain.event(conn, actor, "inbox_processed", row["event_id"],
                              {"sequence": row["sequence"], "state": state})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (row["event_id"],)).fetchone())
@@ -185,6 +201,13 @@ class WorkflowInbox:
         now_text = now.isoformat().replace("+00:00", "Z")
         expires = (now + timedelta(seconds=lease_seconds)).isoformat().replace("+00:00", "Z")
         with self.brain.db.transaction() as conn:
+            conn.execute(
+                "UPDATE workflow_inbox SET state='QUEUED',reason=NULL WHERE company=? "
+                "AND state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED' "
+                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+                "AND (dep.company!=workflow_inbox.company OR dep.state!=d.required_state))",
+                (self.brain.company,))
             expired = conn.execute(
                 "SELECT event_id,attempts,max_attempts FROM workflow_inbox WHERE company=? "
                 "AND state='RUNNING' AND lease_expires_at IS NOT NULL AND lease_expires_at<=?",
@@ -288,6 +311,7 @@ class WorkflowInbox:
                          "processed_at=?,worker_id=NULL,attempt_id=NULL,lease_token=NULL,"
                          "lease_expires_at=NULL,execution_key=? WHERE event_id=?",
                          (encoded, now_iso(), execution_key, event_id))
+            self._wake_dependents(conn, event_id)
             self.brain.event(conn, actor, "inbox_worker_completed", event_id,
                              {"worker_id": worker_id, "attempt_id": row["attempt_id"],
                               "execution_key": execution_key})
