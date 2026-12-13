@@ -42,6 +42,8 @@ class TypedEventHandlers:
                 raise ValueError("data requirement details must be an object")
             dependent_id = details.get("dependent_event_id")
             if dependent_id:
+                if dependent_id == row["event_id"]:
+                    raise ValueError("data requirement event cannot wait on itself")
                 dependent = conn.execute(
                     "SELECT company,state FROM workflow_inbox WHERE event_id=?", (dependent_id,)).fetchone()
                 if (dependent is None or dependent["company"] != row["company"]
