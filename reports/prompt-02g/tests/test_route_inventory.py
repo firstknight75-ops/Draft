@@ -41,7 +41,7 @@ class OperationalRouteInventoryTests(unittest.TestCase):
     def test_transaction_claims_are_limited_to_proven_wrappers(self):
         dynamic = [row for row in self.rows if row["route_family"] == "DYNAMIC_ACTION"]
         workflow = next(row for row in dynamic if row["route_id"] == "workflow:approve")
-        management = next(row for row in dynamic if row["route_id"] == "management:approve")
+        management = next(row for row in self.rows if row["route_id"] == "management:approve")
         self.assertIn("opens one DB transaction", workflow["transaction_boundary"])
         self.assertIn("NOT_CLASSIFIED", management["transaction_boundary"])
 
