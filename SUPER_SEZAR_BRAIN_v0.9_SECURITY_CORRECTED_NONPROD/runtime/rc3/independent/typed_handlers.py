@@ -136,6 +136,10 @@ class TypedEventHandlers:
             return {"event_id": row["event_id"], "dependency_id": dependency_id,
                     "dependent_event_id": dependent_id, "dependency_state": dependency["state"]}
         if kind == "OutcomeRecorded":
+            case = conn.execute("SELECT decision_id FROM management_cases WHERE id=?",
+                                (payload["case_id"],)).fetchone()
+            if case is None or case["decision_id"] != payload["decision_id"]:
+                raise ValueError("outcome event decision does not match its case")
             result = Cases(self.brain).change(actor, payload["case_id"], "measure", payload["outcome_id"])
             return {"event_id": row["event_id"], "decision_id": payload["decision_id"], **result}
         if kind in ("DecisionApproved", "DecisionRejected", "DecisionExecuted",
@@ -152,5 +156,8 @@ class TypedEventHandlers:
             result = DecisionWorkflow(self.brain).apply_event(
                 conn, actor, row["event_id"], payload["workflow_id"],
                 payload["expected_revision"], action, action_payload)
-            return {"event_id": row["event_id"], "event_type": kind, "workflow": result}
+            receipt = {"event_id": row["event_id"], "event_type": kind, "workflow": result}
+            if kind == "DecisionRejected" and payload.get("reason"):
+                receipt["rejection_reason"] = payload["reason"]
+            return receipt
         raise ValueError("no typed event handler registered")
