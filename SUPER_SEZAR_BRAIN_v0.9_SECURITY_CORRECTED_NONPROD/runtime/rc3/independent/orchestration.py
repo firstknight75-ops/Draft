@@ -6,6 +6,7 @@ from rc3.util import now_iso
 from .data import fingerprint, stable
 from .workflow import DecisionWorkflow, TRANSITIONS
 from .event_contracts import validate_envelope
+from .forecast import Forecasts
 
 ACTIONS = {action: role for action, (_, _, role) in TRANSITIONS.items()}
 ACTIONS.update({"draft": "operator", "supersede": "reviewer"})
@@ -120,10 +121,27 @@ class WorkflowInbox:
             if fingerprint([row["company"], row["actor"], row["predecessor_id"], body]) != row["digest"]:
                 raise ValueError("event integrity check failed")
             receipt, reason = None, None
-            if row["event_type"] != "DecisionWorkflowAction":
-                state, reason = "BLOCKED", "TYPED_HANDLER_NOT_YET_REGISTERED"
-            elif row["predecessor_id"] and row["prior_state"] != "COMPLETED":
+            if row["predecessor_id"] and row["prior_state"] != "COMPLETED":
                 state, reason = "BLOCKED", "PREDECESSOR_FAILED"
+            elif row["event_type"] == "ForecastRequested":
+                conn.execute("SAVEPOINT inbox_work")
+                try:
+                    payload = body["payload"]
+                    receipt = Forecasts(self.brain)._create(
+                        conn, row["actor"], payload["evidence_ids"], payload["window"],
+                        payload["horizon"], payload.get("model", "moving-average-daily/v1"),
+                        payload.get("kind", "demand_actual"))
+                    receipt = {"event_id": row["event_id"], "event_type": row["event_type"],
+                               "forecast_version": receipt["version"], "result": receipt}
+                except (ValueError, PermissionError, TypeError, KeyError, sqlite3.IntegrityError) as exc:
+                    conn.execute("ROLLBACK TO inbox_work")
+                    state, reason = "FAILED", str(exc)
+                else:
+                    state = "COMPLETED"
+                finally:
+                    conn.execute("RELEASE inbox_work")
+            elif row["event_type"] != "DecisionWorkflowAction":
+                state, reason = "BLOCKED", "TYPED_HANDLER_NOT_YET_REGISTERED"
             else:
                 conn.execute("SAVEPOINT inbox_work")
                 try:
