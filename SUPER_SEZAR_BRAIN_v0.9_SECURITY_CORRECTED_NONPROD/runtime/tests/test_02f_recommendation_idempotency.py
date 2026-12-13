@@ -5,6 +5,7 @@ from unittest import TestCase
 
 from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.store import Brain
+from rc3.independent.__main__ import invoke
 import test_02b_planning_eligibility as planning
 
 
@@ -29,6 +30,14 @@ class RecommendationIdempotency(TestCase):
             self.brain.db.one("SELECT count(*) FROM recommendation_requests")[0],
             self.brain.db.one("SELECT count(*) FROM journal WHERE action='recommend'")[0],
         )
+
+    def test_cli_recommendation_replays_with_idempotency_key(self):
+        evidence = self.inventory_evidence()
+        request = {"evidence_id": evidence, "idempotency_key": "cli-request-001"}
+        first = invoke(self.brain, "op", "recommend", request)
+        second = invoke(self.brain, "op", "recommend", request)
+        self.assertEqual(second, first)
+        self.assertEqual(self.counts(), (1, 1, 1))
 
     def test_same_key_replays_exact_decision_after_reopen(self):
         evidence = self.inventory_evidence()
