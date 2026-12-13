@@ -6,9 +6,11 @@ on:
       - fix/02e-csv-evidence-persistence
       - engineering/prompt-02f-recommendation-idempotency
       - engineering/prompt-02g-operational-route-catalog
+      - engineering/prompt-02h-recalculation-scope-integrity
     paths:
       - "reports/prompt-02e/**"
       - "reports/prompt-02g/**"
+      - "reports/prompt-02h/**"
       - ".github/workflows/**"
       - "reports/prompt-02d/**"
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"
@@ -119,7 +121,7 @@ jobs:
           fi
 
   publish-route-catalog:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/engineering/prompt-02g-operational-route-catalog'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/engineering/prompt-02g-operational-route-catalog' || github.ref == 'refs/heads/engineering/prompt-02h-recalculation-scope-integrity')
     needs: evidence-validation
     runs-on: ubuntu-latest
     permissions:
@@ -128,7 +130,7 @@ jobs:
       - name: Checkout route catalog branch
         uses: actions/checkout@v4
         with:
-          ref: engineering/prompt-02g-operational-route-catalog
+          ref: ${{ github.ref_name }}
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -144,4 +146,4 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Commit generated Prompt 02G route catalog [skip ci]"
-          git push origin HEAD:engineering/prompt-02g-operational-route-catalog
+          git push origin HEAD:${GITHUB_REF_NAME}
