@@ -1,0 +1,216 @@
+"""Evidence-bound scenario evaluation and operational intelligence snapshots."""
+from collections import defaultdict
+from decimal import Decimal, localcontext
+import json
+
+from .authority import require_authority
+from .data import NUMBER, decimal_string, fingerprint, stable
+
+
+def number(value, *, signed=False):
+    if signed and type(value) in (int, str) and str(value).startswith("-") and NUMBER.fullmatch(str(value)):
+        return -Decimal(decimal_string(str(value)[1:]))
+    return Decimal(decimal_string(value))
+
+
+def snapshot(brain, connection, actor, kind, company, inputs, result):
+    body = {"kind": kind, "company": company, "inputs": inputs, "result": result}
+    version = fingerprint(body)
+    stored = connection.execute("INSERT OR IGNORE INTO intelligence_snapshots VALUES (?,?,?,?)",
+                                (version, company, kind, stable(body)))
+    if stored.rowcount:
+        brain.event(connection, actor, kind, version, {})
+        if kind == "performance/v1":
+            from .detection import observe
+            observe(connection, kind, company, version, actor)
+    return {"version": version, **body}
+
+
+class Intelligence:
+    def __init__(self, brain):
+        self.brain = brain
+
+    def _scope(self, actor, company):
+        self.brain.require(actor, "operator", "reviewer", "auditor")
+        if not isinstance(company, str) or not company.strip() or self.brain.company is None:
+            raise PermissionError("a company-bound deployment is required")
+        self.brain.check_company(company)
+
+    def _evidence(self, connection, ids, kind=None):
+        if (not isinstance(ids, list) or not 1 <= len(ids) <= 10000
+                or any(not isinstance(key, str) for key in ids) or len(set(ids)) != len(ids)):
+            raise ValueError("distinct evidence identifiers are required")
+        records = []
+        for key in sorted(ids):
+            row = connection.execute("SELECT kind FROM evidence WHERE id=?", (key,)).fetchone()
+            if row is None or (kind and row["kind"] != kind):
+                raise ValueError("missing evidence or wrong kind")
+            record = self.brain.evidence(connection, key, row["kind"])
+            self.brain.check_company(record["data"]["company"])
+            require_authority(self.brain, connection, record, row["kind"])
+            records.append(record)
+        return records
+
+    def read(self, actor, version):
+        self.brain.require(actor, "operator", "reviewer", "auditor")
+        row = self.brain.db.one("SELECT * FROM intelligence_snapshots WHERE id=?", (version,))
+        if row is None:
+            raise ValueError("unknown snapshot")
+        self._scope(actor, row["company"])
+        body = json.loads(row["body"])
+        if fingerprint(body) != version or body["company"] != row["company"] or body["kind"] != row["kind"]:
+            raise ValueError("snapshot integrity check failed")
+        return {"version": version, **body}
+
+    def performance(self, actor, company, evidence_ids, dimensions):
+        self._scope(actor, company)
+        supported = {"product", "site", "channel", "day"}
+        if (not isinstance(dimensions, list) or any(dim not in supported for dim in dimensions)
+                or len(set(dimensions)) != len(dimensions)):
+            raise ValueError("invalid performance dimensions")
+        dimensions = sorted(dimensions)
+        with self.brain.db.transaction() as conn, localcontext() as ctx:
+            ctx.prec = 64
+            records = self._evidence(conn, evidence_ids, "performance")
+            groups = defaultdict(list)
+            totals = defaultdict(list)
+            entities = set()
+            for record in records:
+                data = record["data"]
+                key = tuple(data[field] for field in ("product", "day", "site", "channel", "currency"))
+                if key in entities:
+                    raise ValueError("duplicate performance observation")
+                entities.add(key)
+                groups[(data["currency"], *(data[dim] for dim in dimensions))].append(record)
+                totals[data["currency"]].append(record)
+            result = {"evidence_basis": "accounting decomposition; causal attribution not established",
+                      "totals": {unit: self._aggregate(items) for unit, items in sorted(totals.items())},
+                      "groups": [{"currency": key[0], "segment": dict(zip(dimensions, key[1:])),
+                                  **self._aggregate(items)} for key, items in sorted(groups.items())]}
+            result["groups"].sort(key=lambda row: -abs(Decimal(row["profit_variance"])))
+            return snapshot(self.brain, conn, actor, "performance/v1", company,
+                            {"evidence_ids": sorted(evidence_ids), "dimensions": dimensions}, result)
+
+    @staticmethod
+    def _aggregate(items):
+        fields = ("units", "planned_units", "revenue", "planned_revenue", "cost", "planned_cost")
+        sums = {name: sum(Decimal(row["data"][name]) for row in items) for name in fields}
+        revenue_delta = sums["revenue"] - sums["planned_revenue"]
+        cost_delta = sums["cost"] - sums["planned_cost"]
+        profit_delta = revenue_delta - cost_delta
+        return {**{name: str(value) for name, value in sums.items()},
+                "profit": str(sums["revenue"] - sums["cost"]), "revenue_variance": str(revenue_delta),
+                "cost_variance": str(cost_delta), "profit_variance": str(profit_delta),
+                "revenue_bridge": Intelligence._revenue_bridge(items, revenue_delta),
+                "signal": "RISK" if profit_delta < 0 else ("OPPORTUNITY" if profit_delta > 0 else "ON_PLAN"),
+                "evidence_ids": [item["id"] for item in items]}
+
+    @staticmethod
+    def _revenue_bridge(items, variance):
+        # Compute effects per homogeneous source row before aggregation.
+        volume = price = interaction = unavailable = Decimal(0)
+        missing = []
+        for item in items:
+            row = item["data"]
+            actual_q, planned_q, actual_r, planned_r = (Decimal(row[f]) for f in
+                                                       ("units", "planned_units", "revenue", "planned_revenue"))
+            if not actual_q or not planned_q:
+                unavailable += actual_r - planned_r
+                missing.append(item["id"])
+                continue
+            planned_p = planned_r / planned_q
+            change_p = actual_r / actual_q - planned_p
+            change_q = actual_q - planned_q
+            volume += change_q * planned_p
+            price += planned_q * change_p
+            interaction += change_q * change_p
+        rounded_effects = {label: str(value.quantize(Decimal("0.000000000001"))) for label, value in
+                           [("volume", volume), ("price", price), ("interaction", interaction)]}
+        rounding = variance - unavailable - sum(map(Decimal, rounded_effects.values()))
+        return {**rounded_effects, "unallocated_zero_volume": str(unavailable),
+                "rounding": str(rounding), "unallocated_evidence_ids": missing}
+
+    def explain(self, actor, version):
+        saved = self.read(actor, version)
+        if saved["kind"] != "strategic_scenario/v1":
+            raise ValueError("scenario explanation requires a strategic evaluation")
+        result, inputs = saved["result"], saved["inputs"]
+        ranking = result["ranking"]
+        preferred = ranking[0] if ranking else None
+        return {"version": version, "status": result["status"], "recommendation": preferred,
+                "approval_required": True, "impact_basis": result["impact_basis"],
+                "strategy_version": inputs["strategy_version"], "priority_order": result["priority_order"],
+                "alternatives": [{**item, "rank": ranking.index(item["alternative"]) + 1
+                                   if item["alternative"] in ranking else None,
+                                   "assumptions": inputs["alternatives"][item["alternative"]]["assumptions"],
+                                   "evidence_ids": inputs["alternatives"][item["alternative"]]["evidence_ids"]}
+                                  for item in result["alternatives"]]}
+
+    def evaluate(self, actor, company, strategy, alternatives):
+        self._scope(actor, company)
+        if not isinstance(strategy, dict) or not strategy:
+            raise ValueError("strategy objectives required")
+        if not isinstance(alternatives, dict) or not 2 <= len(alternatives) <= 100:
+            raise ValueError("at least two named alternatives required")
+        with self.brain.db.transaction() as conn, localcontext() as ctx:
+            ctx.prec = 64
+            objectives = {}
+            weights = defaultdict(Decimal)
+            for key, row in sorted(strategy.items()):
+                if not isinstance(row, dict) or row.keys() != {
+                    "unit", "horizon", "direction", "reference", "scale", "weight", "priority", "minimum", "maximum"
+                } or row["direction"] not in ("maximize", "minimize"):
+                    raise ValueError("invalid objective contract")
+                if any(not isinstance(row[field], str) or not row[field].strip() for field in ("unit", "horizon")):
+                    raise ValueError("unit and horizon required")
+                if type(row["priority"]) is not int or not 0 <= row["priority"] <= 100:
+                    raise ValueError("invalid objective priority")
+                reference, scale, weight = (number(row[field], signed=field == "reference")
+                                            for field in ("reference", "scale", "weight"))
+                minimum, maximum = (number(row[field], signed=True) if row[field] is not None else None
+                                    for field in ("minimum", "maximum"))
+                if scale <= 0 or (minimum is not None and maximum is not None and minimum > maximum):
+                    raise ValueError("invalid objective scale or bounds")
+                objectives[key] = reference, scale, weight, minimum, maximum
+                weights[row["priority"]] += weight
+            if any(total != 1 for total in weights.values()):
+                raise ValueError("weights in each priority group must sum to one")
+            priorities = sorted(weights)
+            evaluated = []
+            for name, row in sorted(alternatives.items()):
+                if not isinstance(row, dict) or row.keys() != {"effects", "evidence_ids", "assumptions"}:
+                    raise ValueError("invalid alternative contract")
+                if not isinstance(row["effects"], dict) or row["effects"].keys() - strategy.keys():
+                    raise ValueError("invalid objective impact references")
+                if not isinstance(row["assumptions"], list) or not row["assumptions"] or any(
+                    not isinstance(item, str) or not item.strip() for item in row["assumptions"]
+                ):
+                    raise ValueError("explicit assumptions required")
+                self._evidence(conn, row["evidence_ids"])
+                scores = dict.fromkeys(priorities, Decimal(0))
+                missing, violations, contributions = [], [], {}
+                for key, (reference, scale, weight, minimum, maximum) in objectives.items():
+                    value = row["effects"].get(key)
+                    if value is None:
+                        missing.append(key)
+                        continue
+                    value = number(value, signed=True)
+                    if (minimum is not None and value < minimum) or (maximum is not None and value > maximum):
+                        violations.append(key)
+                    objective = strategy[key]
+                    impact = (value - reference) / scale
+                    if objective["direction"] == "minimize":
+                        impact = -impact
+                    scores[objective["priority"]] += impact * weight
+                    contributions[key] = {"impact": str(impact), "weighted": str(impact * weight)}
+                evaluated.append({"alternative": name, "missing": missing, "violations": violations,
+                                  "contributions": contributions, "scores": [str(scores[p]) for p in priorities],
+                                  "status": "INFEASIBLE" if violations else ("INSUFFICIENT" if missing else "FEASIBLE")})
+            feasible = sorted((item for item in evaluated if item["status"] == "FEASIBLE"),
+                              key=lambda item: (tuple(-Decimal(x) for x in item["scores"]), item["alternative"]))
+            return snapshot(self.brain, conn, actor, "strategic_scenario/v1", company,
+                            {"strategy": strategy, "strategy_version": fingerprint(strategy),
+                             "alternatives": alternatives}, {"alternatives": evaluated, "priority_order": priorities,
+                             "ranking": [item["alternative"] for item in feasible],
+                             "status": "REVIEW_REQUIRED" if feasible else "INSUFFICIENT_OR_INFEASIBLE",
+                             "impact_basis": "supplied scenario estimates with linked evidence"})
