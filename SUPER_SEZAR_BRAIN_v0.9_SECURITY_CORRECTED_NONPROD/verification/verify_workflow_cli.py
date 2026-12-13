@@ -42,7 +42,7 @@ def verify():
             return call(actor, "workflow_event", {"workflow_id": "D-1", "event_id": action,
                         "action": action, "expected_revision": revision, "payload": payload}, allow=allow)
 
-        assert call("auditor", "health", initialize=True)["schema"] == 10
+        assert call("auditor", "health", initialize=True)["schema"] == 12
         evidence = ingest("inventory", {"company": "A", "product": "P", "day": "2026-12-01",
                           "on_hand": "12", "average_daily_demand": "5",
                           "demand_sd_daily": "1", "lead_time_days": "3"})
