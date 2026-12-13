@@ -1,7 +1,6 @@
 """Generate or verify the 02E evidence snapshot against runtime source and 02D."""
 import ast
 from collections import Counter
-import csv
 import importlib.util
 import json
 from pathlib import Path
@@ -30,12 +29,8 @@ def json_file(name, data):
 
 
 def csv_file(name, rows):
-    from io import StringIO
-    stream = StringIO(newline="")
-    writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
-    writer.writeheader()
-    writer.writerows(rows)
-
+    from evidence_artifacts import write_or_check_csv
+    write_or_check_csv(REPORT, name, rows, check=CHECK)
 
 files = sorted(path for path in Path("runtime").rglob("*.py") if "tests" not in path.parts)
 trees = {path: ast.parse(path.read_text()) for path in files}
