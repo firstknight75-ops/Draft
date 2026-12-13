@@ -1,6 +1,8 @@
 """A company-scoped durable inbox for the managed decision workflow."""
 import json
 import sqlite3
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from rc3.util import now_iso
 from .data import fingerprint, stable
@@ -172,6 +174,146 @@ class WorkflowInbox:
                              {"sequence": row["sequence"], "state": state})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (row["event_id"],)).fetchone())
 
+
+    def worker_claim(self, actor, worker_id, lease_seconds=60):
+        """Atomically claim one ready event and persist a bounded worker lease."""
+        self.brain.require(actor, "auditor")
+        if (not isinstance(worker_id, str) or not worker_id.strip() or len(worker_id) > 128
+                or type(lease_seconds) is not int or not 5 <= lease_seconds <= 3600):
+            raise ValueError("invalid worker identity or lease duration")
+        now = datetime.now(UTC)
+        now_text = now.isoformat().replace("+00:00", "Z")
+        expires = (now + timedelta(seconds=lease_seconds)).isoformat().replace("+00:00", "Z")
+        with self.brain.db.transaction() as conn:
+            expired = conn.execute(
+                "SELECT event_id,attempts,max_attempts FROM workflow_inbox WHERE company=? "
+                "AND state='RUNNING' AND lease_expires_at IS NOT NULL AND lease_expires_at<=?",
+                (self.brain.company, now_text)).fetchall()
+            for item in expired:
+                next_state = "QUEUED" if item["attempts"] < item["max_attempts"] else "FAILED"
+                conn.execute("UPDATE workflow_inbox SET state=?,worker_id=NULL,attempt_id=NULL,"
+                             "lease_token=NULL,lease_expires_at=NULL,reason=? WHERE event_id=?",
+                             (next_state, "LEASE_EXPIRED_RECOVERED", item["event_id"]))
+            row = conn.execute(
+                "SELECT e.* FROM workflow_inbox e LEFT JOIN workflow_inbox p "
+                "ON e.predecessor_id=p.event_id WHERE e.company=? AND e.state='QUEUED' "
+                "AND (e.predecessor_id IS NULL OR (p.company=e.company AND p.state='COMPLETED')) "
+                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=e.event_id "
+                "AND (dep.company!=e.company OR dep.state!=d.required_state)) "
+                "ORDER BY e.priority,e.sequence LIMIT 1", (self.brain.company,)).fetchone()
+            if row is None:
+                return {"state": "IDLE"}
+            attempt_id, lease_token = str(uuid4()), str(uuid4())
+            updated = conn.execute(
+                "UPDATE workflow_inbox SET state='RUNNING',worker_id=?,attempt_id=?,lease_token=?,"
+                "lease_expires_at=?,attempts=attempts+1,started_at=?,reason=NULL "
+                "WHERE event_id=? AND company=? AND state='QUEUED'",
+                (worker_id, attempt_id, lease_token, expires, now_text, row["event_id"]))
+            if updated.rowcount != 1:
+                return {"state": "IDLE"}
+            self.brain.event(conn, actor, "inbox_worker_claim", row["event_id"],
+                             {"worker_id": worker_id, "attempt_id": attempt_id,
+                              "lease_expires_at": expires})
+            return {"state": "CLAIMED", "event_id": row["event_id"],
+                    "worker_id": worker_id, "attempt_id": attempt_id,
+                    "lease_token": lease_token, "lease_expires_at": expires,
+                    "attempt": row["attempts"] + 1}
+
+    def worker_process(self, actor, event_id, worker_id, lease_token):
+        """Execute a previously committed claim; effects and completion commit atomically."""
+        self.brain.require(actor, "auditor")
+        with self.brain.db.transaction() as conn:
+            row = conn.execute("SELECT * FROM workflow_inbox WHERE event_id=? AND company=?",
+                               (event_id, self.brain.company)).fetchone()
+            if (row is None or row["state"] != "RUNNING" or row["worker_id"] != worker_id
+                    or row["lease_token"] != lease_token):
+                raise PermissionError("worker lease is not owned by this worker")
+            now = datetime.now(UTC)
+            if not row["lease_expires_at"] or datetime.fromisoformat(
+                    row["lease_expires_at"].replace("Z", "+00:00")) <= now:
+                raise PermissionError("worker lease expired")
+            execution_key = row["execution_key"] or (row["company"] + ":" + row["event_id"])
+            saved = conn.execute("SELECT * FROM event_effects WHERE execution_key=?",
+                                 (execution_key,)).fetchone()
+            if saved:
+                receipt = json.loads(saved["receipt"])
+                conn.execute("UPDATE workflow_inbox SET state='COMPLETED',receipt=?,reason=NULL,"
+                             "processed_at=?,worker_id=NULL,attempt_id=NULL,lease_token=NULL,"
+                             "lease_expires_at=NULL,execution_key=? WHERE event_id=?",
+                             (saved["receipt"], now.isoformat().replace("+00:00", "Z"),
+                              execution_key, event_id))
+                return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?",
+                                                  (event_id,)).fetchone())
+            body = json.loads(row["request"])
+            if row["event_type"] == "DecisionWorkflowAction":
+                if fingerprint([row["company"], row["actor"], row["predecessor_id"], body]) != row["digest"]:
+                    raise ValueError("event integrity check failed")
+            else:
+                if (not isinstance(body, dict) or body.get("event_id") != row["event_id"]
+                        or body.get("company_id") != row["company"] or body.get("actor_id") != row["actor"]
+                        or body.get("causation_id") != row["predecessor_id"]
+                        or body.get("event_type") != row["event_type"]
+                        or body.get("schema_version") != row["schema_version"]
+                        or body.get("idempotency_key") != row["idempotency_key"]
+                        or body.get("correlation_id") != row["correlation_id"]):
+                    raise ValueError("event integrity check failed")
+                validate_envelope(body, row["company"], row["actor"],
+                                  self.brain.principals.get(row["actor"]))
+                if fingerprint(body) != row["digest"]:
+                    raise ValueError("event integrity check failed")
+            conn.execute("SAVEPOINT worker_effect")
+            try:
+                if row["event_type"] == "DecisionWorkflowAction":
+                    receipt = DecisionWorkflow(self.brain).apply_event(conn, row["actor"], **body)
+                else:
+                    receipt = TypedEventHandlers(self.brain).execute(conn, row, body)
+                encoded = stable(receipt)
+                conn.execute("INSERT INTO event_effects(execution_key,event_id,company,effect_type,"
+                             "effect_digest,receipt,created_at) VALUES(?,?,?,?,?,?,?)",
+                             (execution_key, event_id, row["company"], row["event_type"],
+                              fingerprint(receipt), encoded, now_iso()))
+            except (ValueError, PermissionError, TypeError, KeyError, sqlite3.IntegrityError) as exc:
+                conn.execute("ROLLBACK TO worker_effect")
+                conn.execute("RELEASE worker_effect")
+                conn.execute("UPDATE workflow_inbox SET state='FAILED',reason=?,processed_at=?,"
+                             "worker_id=NULL,attempt_id=NULL,lease_token=NULL,lease_expires_at=NULL "
+                             "WHERE event_id=?", (str(exc), now_iso(), event_id))
+                self.brain.event(conn, actor, "inbox_worker_failed", event_id,
+                                 {"worker_id": worker_id, "attempt_id": row["attempt_id"]})
+                return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?",
+                                                  (event_id,)).fetchone())
+            conn.execute("RELEASE worker_effect")
+            conn.execute("UPDATE workflow_inbox SET state='COMPLETED',receipt=?,reason=NULL,"
+                         "processed_at=?,worker_id=NULL,attempt_id=NULL,lease_token=NULL,"
+                         "lease_expires_at=NULL,execution_key=? WHERE event_id=?",
+                         (encoded, now_iso(), execution_key, event_id))
+            self.brain.event(conn, actor, "inbox_worker_completed", event_id,
+                             {"worker_id": worker_id, "attempt_id": row["attempt_id"],
+                              "execution_key": execution_key})
+            return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?",
+                                              (event_id,)).fetchone())
+
+    def worker_recover(self, actor):
+        """Recover expired leases without duplicating committed event effects."""
+        self.brain.require(actor, "auditor")
+        now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        recovered = []
+        with self.brain.db.transaction() as conn:
+            rows = conn.execute(
+                "SELECT event_id,attempts,max_attempts FROM workflow_inbox WHERE company=? "
+                "AND state='RUNNING' AND lease_expires_at IS NOT NULL AND lease_expires_at<=?",
+                (self.brain.company, now)).fetchall()
+            for row in rows:
+                state = "QUEUED" if row["attempts"] < row["max_attempts"] else "FAILED"
+                conn.execute("UPDATE workflow_inbox SET state=?,reason='LEASE_EXPIRED_RECOVERED',"
+                             "worker_id=NULL,attempt_id=NULL,lease_token=NULL,lease_expires_at=NULL "
+                             "WHERE event_id=?", (state, row["event_id"]))
+                recovered.append({"event_id": row["event_id"], "state": state})
+            if recovered:
+                self.brain.event(conn, actor, "inbox_worker_recovery", self.brain.company,
+                                 {"recovered": recovered})
+        return {"recovered": recovered, "count": len(recovered)}
 
     def status(self, actor, event_id):
         self.brain.require(actor, "operator", "reviewer", "auditor")
