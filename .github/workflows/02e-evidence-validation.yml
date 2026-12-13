@@ -61,6 +61,10 @@ jobs:
               assert rows, f"{name}: no data rows"
               print(f"{name}: {len(rows)} data rows")
           PY
+      - name: Print release manifest hashes for changed package files
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: |
+          sha256sum README.md COMPLETION_REPORT.md docs/RECOMMENDATION_IDEMPOTENCY.md runtime/rc3/independent/store.py runtime/rc3/independent/schema_v10.sql runtime/tests/test_02f_recommendation_idempotency.py
       - name: Upload generated evidence artifacts
         uses: actions/upload-artifact@v4
         with:

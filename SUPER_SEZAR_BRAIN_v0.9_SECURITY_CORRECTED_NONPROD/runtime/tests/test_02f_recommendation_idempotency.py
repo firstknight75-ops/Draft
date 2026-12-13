@@ -33,10 +33,10 @@ class RecommendationIdempotency(TestCase):
     def test_same_key_replays_exact_decision_after_reopen(self):
         evidence = self.inventory_evidence()
         first = self.brain.recommend("op", evidence, idempotency_key="req-001")
+        audit = checkpoint(self.brain, "aud")
         second = self.brain.recommend("op", evidence, idempotency_key="req-001")
         self.assertEqual(second, first)
         self.assertEqual(self.counts(), (1, 1, 1))
-        audit = checkpoint(self.brain, "aud")
         self.assertEqual(checkpoint(self.brain, "aud"), audit)
 
         self.brain.db.close()
