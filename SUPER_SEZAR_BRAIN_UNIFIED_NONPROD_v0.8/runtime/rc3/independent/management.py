@@ -1,0 +1,439 @@
+"""General decision lifecycle using the existing analytic, evidence and decision spine."""
+from datetime import date
+from decimal import Decimal, localcontext
+import json
+
+from .authority import require_authority
+from .data import fingerprint, stable
+from .entitlement import utc
+from .execution_adapter import FileOutbox, check_receipt, new_timestamp, verify_historical_receipt
+from .intelligence import Intelligence, number
+
+STEPS = {
+    "open": (None, "OPEN", "operator"),
+    "propose": ("OPEN", "PROPOSED", "operator"),
+    "approve": ("PROPOSED", "APPROVED", "reviewer"),
+    "reject": ("PROPOSED", "OPEN", "reviewer"),
+    "assign": ("APPROVED", "ASSIGNED", "reviewer"),
+    "request": ("ASSIGNED", "REQUESTED", "operator"),
+    "dispatch": ("REQUESTED", "DISPATCHED", "auditor"),
+    "acknowledge": ("DISPATCHED", "ACKNOWLEDGED", "operator"),
+    "claim": ("ACKNOWLEDGED", "CLAIMED", "operator"),
+    "corroborate": ("CLAIMED", "CORROBORATED", "operator"),
+    "measure": ("CORROBORATED", "MEASURED", "operator"),
+    "close": ("MEASURED", "CLOSED", "reviewer"),
+    "learn": ("CLOSED", "LEARNING_PROPOSED", "operator"),
+    "approve_learning": ("LEARNING_PROPOSED", "LEARNING_APPROVED", "reviewer"),
+    "publish_learning": ("LEARNING_APPROVED", "LEARNING_ACTIVE", "reviewer"),
+    "rollback_learning": ("LEARNING_ACTIVE", "LEARNING_ROLLED_BACK", "reviewer"),
+}
+CLASSIFICATIONS = {"deviation", "risk", "opportunity", "data_conflict"}
+FIELDSETS = {
+    "open": "snapshot_id classification severity subject dimensions start end",
+    "propose": "strategy_snapshot_id measurement",
+    "approve": "decision_hash",
+    "reject": "decision_hash reason",
+    "assign": "owner responsibilities deadline",
+    "request": "adapter",
+    "acknowledge": "receipt signature",
+    "claim": "receipt signature",
+    "corroborate": "receipt signature",
+    "measure": "evidence_id external_factors uncertainty",
+    "learn": "lesson priority",
+}
+
+
+def check_fields(data, fields):
+    if not isinstance(data, dict) or data.keys() != set(fields.split()):
+        raise ValueError("invalid fields for the versioned contract")
+
+
+def label(value):
+    if not isinstance(value, str) or not value.strip() or len(value) > 512:
+        raise ValueError("expected a nonblank bounded string")
+    return value
+
+
+def day(value):
+    value = label(value)
+    if date.fromisoformat(value).isoformat() != value:
+        raise ValueError("expected ISO calendar day")
+    return value
+
+
+class Management:
+    def __init__(self, brain):
+        self.brain = brain
+
+    def read(self, actor, issue_id):
+        self.brain.require(actor, "operator", "reviewer", "auditor")
+        with self.brain.db.transaction() as conn:
+            issue = self.issue(conn, issue_id)
+            records = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? ORDER BY rowid",
+                                   (issue_id,)).fetchall()
+            revisions = conn.execute("SELECT id,issue_revision,proposer FROM general_decision_revisions"
+                                     " WHERE issue_id=? ORDER BY issue_revision", (issue_id,)).fetchall()
+            events = conn.execute("SELECT id,sequence,action,state,attempts,reason FROM governance_events"
+                                  " WHERE issue_id=? AND company=? ORDER BY sequence",
+                                  (issue_id, issue["company"])).fetchall()
+            return {"issue": {**dict(issue), "body": json.loads(issue["body"])},
+                    "artifacts": [self.artifact(conn, row["id"]) for row in records],
+                    "revisions": [dict(row) for row in revisions], "events": [dict(row) for row in events]}
+
+    def issue(self, conn, issue_id):
+        row = conn.execute("SELECT * FROM management_issues WHERE id=?", (issue_id,)).fetchone()
+        if row is None or fingerprint(json.loads(row["body"])) != row["body_hash"]:
+            raise ValueError("unknown or invalid issue")
+        self.brain.check_company(row["company"])
+        body = json.loads(row["body"])
+        if body["snapshot_id"] != row["snapshot_id"] or body["company"] != row["company"]:
+            raise ValueError("issue identity mismatch")
+        return row
+
+    def artifact(self, conn, artifact_id):
+        row = conn.execute("SELECT * FROM general_artifacts WHERE id=?", (artifact_id,)).fetchone()
+        if row is None:
+            raise ValueError("unknown management artifact")
+        body = json.loads(row["body"])
+        if fingerprint([row["issue_id"], row["decision_id"], row["kind"], body]) != artifact_id:
+            raise ValueError("management artifact integrity check failed")
+        if row["kind"] == "ExecutionReceipt/v1":
+            verify_historical_receipt(body)
+        return {**dict(row), "body": body}
+
+    def _save(self, conn, issue, kind, body):
+        body = {"contract": kind, **body}
+        identifier = fingerprint([issue["id"], issue["decision_id"], kind, body])
+        conn.execute("INSERT OR IGNORE INTO general_artifacts VALUES (?,?,?,?,?)",
+                     (identifier, issue["id"], issue["decision_id"], kind, stable(body)))
+        return {"id": identifier, "body": body}
+
+    def _latest(self, conn, issue, kind):
+        row = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind=? ORDER BY rowid DESC LIMIT 1",
+                           (issue["id"], kind)).fetchone()
+        if row is None:
+            raise ValueError("required artifact not recorded")
+        return self.artifact(conn, row["id"])
+
+    def apply(self, conn, actor, issue_id, action, revision, payload):
+        current, target, role = STEPS[action]
+        self.brain.require(actor, role)
+        check_fields(payload, FIELDSETS.get(action, ""))
+        if action == "open":
+            if revision != 0:
+                raise ValueError("new issue revision must be zero")
+            if conn.execute("SELECT 1 FROM management_issues WHERE id=?", (issue_id,)).fetchone():
+                raise ValueError("issue already exists")
+            result = self.open(conn, actor, issue_id, payload)
+        else:
+            issue = self.issue(conn, issue_id)
+            if issue["stage"] != current or issue["revision"] != revision:
+                raise ValueError("stale revision or lifecycle transition out of order")
+            decision = self._decision(conn, issue) if issue["decision_id"] else None
+            result = getattr(self, action)(conn, actor, issue, decision, payload)
+            conn.execute("UPDATE management_issues SET stage=?,revision=? WHERE id=?",
+                         (target, revision + 1, issue_id))
+        self.brain.event(conn, actor, "management_" + action, issue_id,
+                         {"stage": target, "revision": revision + 1, "artifact": result.get("id")})
+        return {"stage": target, "revision": revision + 1, "artifact": result}
+
+    def open(self, conn, actor, issue_id, data):
+        bundle = Intelligence(self.brain).read(actor, data["snapshot_id"])
+        if data["classification"] not in CLASSIFICATIONS or data["severity"] not in ("low", "medium", "high"):
+            raise ValueError("unknown issue type or severity")
+        if (bundle["kind"] == "data_conflict/v1") != (data["classification"] == "data_conflict"):
+            raise ValueError("data conflicts require an unresolved intake snapshot")
+        if not isinstance(data["dimensions"], dict):
+            raise ValueError("dimensions must be an object")
+        for key, value in data["dimensions"].items():
+            label(key)
+            label(value)
+        start, end = day(data["start"]), day(data["end"])
+        if start > end:
+            raise ValueError("issue period reversed")
+        ids = bundle["inputs"].get("evidence_ids", [])
+        if bundle["kind"] in ("strategic_scenario/v1", "portfolio/v1"):
+            field = "alternatives" if bundle["kind"] == "strategic_scenario/v1" else "decisions"
+            ids = sorted({key for alt in bundle["inputs"][field].values() for key in alt["evidence_ids"]})
+        if not ids and bundle["kind"] != "data_conflict/v1":
+            raise ValueError("analytical snapshot lacks evidence")
+        records = Intelligence(self.brain)._evidence(conn, ids) if ids else []
+        if records and not any(start <= item["data"]["day"] <= end for item in records):
+            raise ValueError("no evidence within the issue period")
+        if bundle["kind"] == "data_conflict/v1" and not start <= bundle["result"]["record_day"] <= end:
+            raise ValueError("conflicting input does not match the issue period")
+        finding = {"analysis_kind": bundle["kind"], "basis": bundle["version"]}
+        if bundle["kind"] == "performance/v1":
+            groups = [group for group in bundle["result"]["groups"] if all(
+                (group["currency"] if key == "currency" else group["segment"].get(key)) == value
+                for key, value in data["dimensions"].items())]
+            if len(groups) != 1:
+                raise ValueError("use issue dimensions that identify one performance group and currency")
+            group = groups[0]
+            variance = Decimal(group["profit_variance"])
+            if not variance or (data["classification"] == "risk" and variance >= 0) or (
+                    data["classification"] == "opportunity" and variance <= 0):
+                raise ValueError("issue classification does not match the detected performance variance")
+            relevant = set(group["evidence_ids"])
+            records = [record for record in records if record["id"] in relevant]
+            if not records or any(not start <= item["data"]["day"] <= end for item in records):
+                raise ValueError("issue period must cover the evidence for the selected group")
+            ids = sorted(relevant)
+            finding.update({"metric": "profit_variance", "value": group["profit_variance"],
+                            "unit": group["currency"], "signal": group["signal"]})
+        active = self._active(conn, bundle["company"], data["classification"])
+        lesson = self.artifact(conn, active) if active else None
+        body = {"contract": "ManagementIssue/v1", "company": bundle["company"], **data,
+                "subject": label(data["subject"]), "evidence_ids": sorted(set(ids)), "finding": finding,
+                "lineage": {r["id"]: r["lineage"] for r in records},
+                "confidence_limitations": "analytical association or declared scenario; causation unverified",
+                "conflict_details": bundle["result"] if bundle["kind"] == "data_conflict/v1" else None,
+                "advisory_lesson": lesson}
+        conn.execute("INSERT INTO management_issues VALUES (?,?,?,?,?,?,?, ?,NULL)",
+                     (issue_id, bundle["company"], data["snapshot_id"], actor, 1, "OPEN", stable(body), fingerprint(body)))
+        return {"id": issue_id, "body": body}
+
+    def propose(self, conn, actor, issue, previous, data):
+        context = json.loads(issue["body"])
+        strategy = Intelligence(self.brain).read(actor, data["strategy_snapshot_id"])
+        if strategy["kind"] != "strategic_scenario/v1" or strategy["company"] != issue["company"]:
+            raise ValueError("a same-company strategic evaluation is required")
+        result, inputs = strategy["result"], strategy["inputs"]
+        alternatives = inputs["alternatives"]
+        if not result["ranking"] or "inaction" not in alternatives:
+            raise ValueError("a feasible recommendation and explicit inaction alternative are required")
+        issue_evidence = set(context["evidence_ids"])
+        for option in alternatives.values():
+            if issue_evidence and not issue_evidence.intersection(option["evidence_ids"]):
+                raise ValueError("every alternative must reference issue evidence")
+            Intelligence(self.brain)._evidence(conn, option["evidence_ids"])
+        m = data["measurement"]
+        check_fields(m, "subject metric unit baseline target expected start end")
+        for field in ("subject", "metric", "unit"):
+            label(m[field])
+        if m["subject"] != context["subject"] or day(m["start"]) <= context["end"] or m["start"] > day(m["end"]):
+            raise ValueError("measurement must bind to the issue subject and a later period")
+        for field in ("baseline", "target", "expected"):
+            number(m[field])
+        proposal = self._save(conn, {**dict(issue), "decision_id": None}, "DecisionProposal/v1",
+                              {"issue_id": issue["id"], "strategy_snapshot_id": strategy["version"],
+                               "recommendation": result["ranking"][0], "measurement": m})
+        identifier = fingerprint([issue["id"], issue["revision"], proposal["id"]])
+        trace = {"contract": "DecisionRevision/v1", "company": issue["company"], "decision_id": identifier,
+                 "issue_id": issue["id"], "revision": issue["revision"] + 1, "proposal_id": proposal["id"],
+                 "snapshot_id": issue["snapshot_id"], "strategy_snapshot_id": strategy["version"],
+                 "alternatives": alternatives, "evaluation": result, "objectives": inputs["strategy"],
+                 "recommendation": result["ranking"][0], "measurement": m,
+                 "uncertainty": "scenario impacts are supplied estimates, not attributed causal effects"}
+        conn.execute("INSERT INTO decisions VALUES (?,?,?)", (identifier, stable(trace), fingerprint(trace)))
+        conn.execute("INSERT INTO general_decision_revisions VALUES (?,?,?,?)",
+                     (identifier, issue["id"], trace["revision"], actor))
+        conn.execute("UPDATE management_issues SET decision_id=? WHERE id=?", (identifier, issue["id"]))
+        return {"id": identifier, "decision_hash": fingerprint(trace), "body": trace}
+
+    def _decision(self, conn, issue):
+        row = conn.execute("SELECT d.trace,d.checksum,r.proposer FROM decisions d JOIN general_decision_revisions r"
+                           " ON r.id=d.id WHERE d.id=? AND r.issue_id=?",
+                           (issue["decision_id"], issue["id"])).fetchone()
+        if row is None:
+            raise ValueError("unlinked decision revision")
+        trace = json.loads(row["trace"])
+        if (fingerprint(trace) != row["checksum"] or trace["company"] != issue["company"]
+                or trace["issue_id"] != issue["id"] or trace["decision_id"] != issue["decision_id"]):
+            raise ValueError("decision trace integrity check failed")
+        return {"trace": trace, "hash": row["checksum"], "proposer": row["proposer"]}
+
+    def approve(self, conn, actor, issue, decision, data):
+        if actor == decision["proposer"] or data["decision_hash"] != decision["hash"]:
+            raise PermissionError("reviewer or decision checksum invalid")
+        Intelligence(self.brain).read(actor, decision["trace"]["strategy_snapshot_id"])
+        for alternative in decision["trace"]["alternatives"].values():
+            Intelligence(self.brain)._evidence(conn, alternative["evidence_ids"])
+        return self._save(conn, issue, "Approval/v1", {"reviewer": actor, "decision_hash": decision["hash"],
+                                                     "approved_at": new_timestamp()})
+
+    def reject(self, conn, actor, issue, decision, data):
+        if actor == decision["proposer"] or data["decision_hash"] != decision["hash"]:
+            raise PermissionError("reviewer or decision checksum invalid")
+        result = self._save(conn, issue, "DecisionRejection/v1",
+                            {"reviewer": actor, "reason": label(data["reason"]), "decision_hash": decision["hash"]})
+        conn.execute("UPDATE management_issues SET decision_id=NULL WHERE id=?", (issue["id"],))
+        return result
+
+    def assign(self, conn, actor, issue, decision, data):
+        self.brain.require(data["owner"], "operator")
+        if (not isinstance(data["responsibilities"], list) or not data["responsibilities"]
+                or len(data["responsibilities"]) > 20):
+            raise ValueError("responsibilities must be a bounded nonempty list")
+        deadline = utc(data["deadline"])
+        approved = self._latest(conn, issue, "Approval/v1")
+        if deadline < utc(approved["body"]["approved_at"]):
+            raise ValueError("deadline precedes the approval")
+        return self._save(conn, issue, "ResponsibilityAssignment/v1",
+                          {"owner": data["owner"], "responsibilities": list(map(label, data["responsibilities"])),
+                           "deadline": data["deadline"], "assigned_by": actor,
+                           "approval_id": approved["id"], "required_evidence": ["acknowledgement", "claim", "corroboration", "measurement"]})
+
+    def _assigned(self, conn, issue, actor):
+        assignment = self._latest(conn, issue, "ResponsibilityAssignment/v1")
+        if assignment["body"]["owner"] != actor:
+            raise PermissionError("assigned owner required")
+        return assignment
+
+    def request(self, conn, actor, issue, decision, data):
+        assignment = self._assigned(conn, issue, actor)
+        if data["adapter"] != "file-outbox/v1":
+            raise ValueError("unknown execution adapter")
+        release = new_timestamp()
+        if utc(release) > utc(assignment["body"]["deadline"]):
+            raise ValueError("execution assignment has expired")
+        request = self._save(conn, issue, "ExecutionRequest/v1",
+                             {"company": issue["company"], "decision_hash": decision["hash"], "adapter": data["adapter"],
+                              "released_at": release, "assignment_id": assignment["id"],
+                              "deadline": assignment["body"]["deadline"],
+                              "alternative": decision["trace"]["recommendation"],
+                              "alternative_inputs": decision["trace"]["alternatives"][decision["trace"]["recommendation"]],
+                              "responsibilities": assignment["body"]["responsibilities"],
+                              "subject": decision["trace"]["measurement"]["subject"]})
+        conn.execute("INSERT INTO management_execution(request_id,issue_id) VALUES (?,?)", (request["id"], issue["id"]))
+        return request
+
+    def dispatch(self, conn, actor, issue, decision, data):
+        request = self._latest(conn, issue, "ExecutionRequest/v1")
+        for alternative in decision["trace"]["alternatives"].values():
+            Intelligence(self.brain)._evidence(conn, alternative["evidence_ids"])
+        if utc(new_timestamp()) > utc(request["body"]["deadline"]):
+            raise ValueError("execution authorization expired before dispatch")
+        sent = FileOutbox(self.brain).publish(request["id"], {"id": request["id"], "body": request["body"]})
+        if utc(sent) < utc(request["body"]["released_at"]):
+            raise ValueError("outbox receipt timestamp precedes the authorized release")
+        conn.execute("UPDATE management_execution SET sent_at=? WHERE request_id=?", (sent, request["id"]))
+        return {"id": request["id"], "sent_at": sent, "status": "OUTBOX_PUBLISHED"}
+
+    def acknowledge(self, conn, actor, issue, decision, data):
+        return self._receive(conn, actor, issue, data, "acknowledgement", "acknowledgement_id")
+
+    def claim(self, conn, actor, issue, decision, data):
+        return self._receive(conn, actor, issue, data, "claim", "claim_id")
+
+    def corroborate(self, conn, actor, issue, decision, data):
+        return self._receive(conn, actor, issue, data, "corroboration", "corroboration_id")
+
+    def _receive(self, conn, actor, issue, data, phase, column):
+        self._assigned(conn, issue, actor)
+        row = conn.execute("SELECT * FROM management_execution WHERE issue_id=?", (issue["id"],)).fetchone()
+        request = self.artifact(conn, row["request_id"])
+        if not row["sent_at"]:
+            raise ValueError("execution request has not been dispatched")
+        previous_id = row["claim_id"] or row["acknowledgement_id"]
+        previous = self.artifact(conn, previous_id)["body"] if previous_id else None
+        earliest = previous["receipt"]["occurred_at"] if previous else row["sent_at"]
+        verified = check_receipt(self.brain, data["receipt"], data["signature"], phase=phase,
+                                 request=request, earliest=earliest)
+        if phase in ("acknowledgement", "claim") and utc(verified["receipt"]["occurred_at"]) > utc(request["body"]["deadline"]):
+            raise ValueError("execution phase missed the authorized deadline")
+        if previous and previous["receipt"]["external_reference"] != verified["receipt"]["external_reference"]:
+            raise ValueError("execution reference changed across phases")
+        if phase == "corroboration":
+            acknowledgement = self.artifact(conn, row["acknowledgement_id"])["body"]
+            if (verified["issuer_key"] in {previous["issuer_key"], acknowledgement["issuer_key"]}
+                    or verified["receipt"]["observation_reference"] in {
+                        previous["receipt"]["observation_reference"], acknowledgement["receipt"]["observation_reference"]}):
+                raise PermissionError("an independent issuer key and observation reference are required")
+        status = {"acknowledgement": "ACKNOWLEDGED", "claim": "SIGNED_EXECUTOR_CLAIM",
+                  "corroboration": "INDEPENDENT_SIGNED_CORROBORATION"}[phase]
+        result = self._save(conn, issue, "ExecutionReceipt/v1", {**verified, "status": status})
+        conn.execute(f"UPDATE management_execution SET {column}=? WHERE issue_id=?", (result["id"], issue["id"]))
+        return result
+
+    def measure(self, conn, actor, issue, decision, data):
+        self._assigned(conn, issue, actor)
+        measurement = decision["trace"]["measurement"]
+        record = self.brain.evidence(conn, data["evidence_id"], "business_actual")
+        require_authority(self.brain, conn, record, "business_actual")
+        actual = record["data"]
+        if (actual["company"] != issue["company"] or actual["product"] != measurement["subject"]
+                or actual["metric"] != measurement["metric"] or actual["unit"] != measurement["unit"]
+                or not measurement["start"] <= actual["day"] <= measurement["end"]):
+            raise ValueError("observed actual does not match the approved subject, metric, unit or period")
+        execution = conn.execute("SELECT corroboration_id FROM management_execution WHERE issue_id=?",
+                                 (issue["id"],)).fetchone()
+        corroboration = self.artifact(conn, execution["corroboration_id"])["body"]
+        if actual["day"] < utc(corroboration["receipt"]["occurred_at"]).date().isoformat():
+            raise ValueError("measurement precedes corroborated execution")
+        if not isinstance(data["external_factors"], list) or len(data["external_factors"]) > 20:
+            raise ValueError("external factors must be an explicit list")
+        for factor in data["external_factors"]:
+            check_fields(factor, "description evidence_ids")
+            label(factor["description"])
+            Intelligence(self.brain)._evidence(conn, factor["evidence_ids"])
+        with localcontext() as context:
+            context.prec = 64
+            value = Decimal(actual["units"])
+            deltas = {field: str(value - number(measurement[field])) for field in ("baseline", "target", "expected")}
+        return self._save(conn, issue, "OutcomeMeasurement/v1",
+                          {"measurement": measurement, "observed_value": actual["units"], "observed_on": actual["day"],
+                           "evidence_id": record["id"], "corroboration_id": execution["corroboration_id"],
+                           "deltas": deltas, "external_factors": data["external_factors"],
+                           "uncertainty": label(data["uncertainty"]), "attributed_impact": None})
+
+    def close(self, conn, actor, issue, decision, data):
+        outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
+        return self._save(conn, issue, "OutcomeReview/v1", {"reviewer": actor, "measurement_id": outcome["id"]})
+
+    @staticmethod
+    def _active(conn, company, classification):
+        row = conn.execute("SELECT lesson_id FROM active_issue_lessons WHERE company=? AND classification=?",
+                           (company, classification)).fetchone()
+        return row["lesson_id"] if row else None
+
+    def learn(self, conn, actor, issue, decision, data):
+        self._assigned(conn, issue, actor)
+        if data["priority"] not in ("low", "medium", "high"):
+            raise ValueError("invalid advisory priority")
+        outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
+        review = self._latest(conn, issue, "OutcomeReview/v1")
+        classification = json.loads(issue["body"])["classification"]
+        return self._save(conn, issue, "LearningProposal/v1",
+                          {"proposer": actor, "track": "issue_advisory/v1", "classification": classification,
+                           "outcome_id": outcome["id"], "review_id": review["id"], "lesson": label(data["lesson"]),
+                           "priority": data["priority"], "replaces": self._active(conn, issue["company"], classification)})
+
+    def approve_learning(self, conn, actor, issue, decision, data):
+        proposal = self._latest(conn, issue, "LearningProposal/v1")
+        outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
+        if actor == proposal["body"]["proposer"] or outcome["id"] != proposal["body"]["outcome_id"]:
+            raise PermissionError("separate learning reviewer and matched outcome required")
+        record = self.brain.evidence(conn, outcome["body"]["evidence_id"], "business_actual")
+        require_authority(self.brain, conn, record, "business_actual")
+        return self._save(conn, issue, "LearningApproval/v1",
+                          {"proposal_id": proposal["id"], "reviewer": actor, "validation": "closed-outcome-evidence/v1"})
+
+    def publish_learning(self, conn, actor, issue, decision, data):
+        proposal = self._latest(conn, issue, "LearningProposal/v1")
+        approval = self._latest(conn, issue, "LearningApproval/v1")
+        lesson = proposal["body"]
+        if approval["body"]["proposal_id"] != proposal["id"] or (
+                self._active(conn, issue["company"], lesson["classification"]) != lesson["replaces"]):
+            raise ValueError("advisory lesson baseline has changed")
+        outcome = self.artifact(conn, lesson["outcome_id"])["body"]
+        record = self.brain.evidence(conn, outcome["evidence_id"], "business_actual")
+        require_authority(self.brain, conn, record, "business_actual")
+        conn.execute("INSERT INTO active_issue_lessons VALUES (?,?,?) ON CONFLICT(company,classification)"
+                     " DO UPDATE SET lesson_id=excluded.lesson_id",
+                     (issue["company"], lesson["classification"], proposal["id"]))
+        return self._save(conn, issue, "LearningPublication/v1", {"proposal_id": proposal["id"], "publisher": actor})
+
+    def rollback_learning(self, conn, actor, issue, decision, data):
+        proposal = self._latest(conn, issue, "LearningProposal/v1")
+        lesson = proposal["body"]
+        if self._active(conn, issue["company"], lesson["classification"]) != proposal["id"]:
+            raise ValueError("advisory lesson no longer active")
+        if lesson["replaces"]:
+            conn.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                         (lesson["replaces"], issue["company"], lesson["classification"]))
+        else:
+            conn.execute("DELETE FROM active_issue_lessons WHERE company=? AND classification=?",
+                         (issue["company"], lesson["classification"]))
+        return self._save(conn, issue, "LearningRollback/v1",
+                          {"proposal_id": proposal["id"], "restored": lesson["replaces"], "reviewer": actor})
