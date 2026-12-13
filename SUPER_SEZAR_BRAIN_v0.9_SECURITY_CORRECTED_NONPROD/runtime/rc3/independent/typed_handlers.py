@@ -65,8 +65,20 @@ class TypedEventHandlers:
             conn.execute("UPDATE data_requirements SET state='FULFILLED',evidence_id=? "
                          "WHERE requirement_id=? AND state='OPEN'",
                          (payload["evidence_id"], payload["requirement_id"]))
+            waiting = conn.execute(
+                "SELECT event_id,request FROM workflow_inbox WHERE company=? "
+                "AND state='WAITING_FOR_EVIDENCE'",
+                (row["company"],)).fetchall()
+            awakened = []
+            for candidate in waiting:
+                waiting_body = json.loads(candidate["request"])
+                if waiting_body.get("payload", {}).get("requirement_id") == payload["requirement_id"]:
+                    conn.execute("UPDATE workflow_inbox SET state='QUEUED',reason=NULL WHERE event_id=?",
+                                 (candidate["event_id"],))
+                    awakened.append(candidate["event_id"])
             return {"event_id": row["event_id"], "requirement_id": payload["requirement_id"],
-                    "evidence_id": payload["evidence_id"], "state": "FULFILLED"}
+                    "evidence_id": payload["evidence_id"], "state": "FULFILLED",
+                    "awakened_event_ids": awakened}
         if kind == "ContextVersionChanged":
             entity_type = payload.get("entity_type") or ""
             entity_id = payload.get("entity_id") or ""
@@ -133,6 +145,10 @@ class TypedEventHandlers:
                     conn.execute("UPDATE workflow_inbox SET state='WAITING_FOR_DEPENDENCY',"
                                  "reason='DEPENDENCY_NOT_SATISFIED' WHERE event_id=? AND state='QUEUED'",
                                  (dependent_id,))
+                else:
+                    conn.execute("UPDATE workflow_inbox SET state='QUEUED',reason=NULL "
+                                 "WHERE event_id=? AND state='WAITING_FOR_DEPENDENCY' "
+                                 "AND reason='DEPENDENCY_NOT_SATISFIED'", (dependent_id,))
             return {"event_id": row["event_id"], "dependency_id": dependency_id,
                     "dependent_event_id": dependent_id, "dependency_state": dependency["state"]}
         if kind == "OutcomeRecorded":
