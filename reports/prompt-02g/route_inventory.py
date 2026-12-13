@@ -132,7 +132,7 @@ def build_catalog(package=PACKAGE, schema_override=None):
         operation = test.comparators[0].value
         returns = [child for child in ast.walk(ast.Module(body=node.body, type_ignores=[]))
                    if isinstance(child, ast.Return) and child.value is not None]
-        handler = " | ".join(ast.unparse(child.value) for child in returns) or "NO_RETURN_FOUND"
+        handler = " OR ".join(ast.unparse(child.value) for child in returns) or "NO_RETURN_FOUND"
         routes[operation] = {
             "handler": handler, "mechanism": "direct-operation-branch", "line": node.lineno,
         }
@@ -163,6 +163,8 @@ def build_catalog(package=PACKAGE, schema_override=None):
                        and any(isinstance(t, ast.Name) and t.id == "STEPS" for t in n.targets)), None)
     if steps_node is None:
         unresolved.append("registry:management.STEPS")
+    elif management_apply is None or "getattr(self, action)" not in ast.unparse(management_apply) or "self.brain.require(actor, role)" not in ast.unparse(management_apply):
+        unresolved.append("registry:management.STEPS:dispatch-or-role-guard-unproven")
     else:
         for action, value in _literal_dict(steps_node.value).items():
             try:
@@ -174,13 +176,14 @@ def build_catalog(package=PACKAGE, schema_override=None):
             if handler is None or management_apply is None:
                 unresolved.append(f"management:{action}:handler-missing")
                 continue
+            key_node = next(k for k in steps_node.value.keys if isinstance(k, ast.Constant) and k.value == action)
             cli_rows.append({
                 "route_id": f"management:{action}", "route_family": "DYNAMIC_ACTION",
                 "public_operation": "management_step", "action": action,
                 "state": current or "NEW", "target_state": target, "required_role": role,
                 "route_handler": f"Management.apply -> getattr(self, {action!r}) -> Management.{action}",
                 "route_mechanism": "STEPS-registry + getattr",
-                "source_reference": f"runtime/rc3/independent/management.py:{steps_node.lineno};"
+                "source_reference": f"runtime/rc3/independent/management.py:{key_node.lineno};"
                                     f"{management_apply.lineno};{handler.lineno}",
                 "transaction_boundary": "CALLER_CONNECTION_SUPPLIED; OUTER_TRANSACTION_NOT_CLASSIFIED",
                 "evidence_gate": "ACTION_SPECIFIC_REVIEW_REQUIRED", "authority": role,
@@ -198,6 +201,10 @@ def build_catalog(package=PACKAGE, schema_override=None):
     workflow_actions = {}
     if transitions_node is None:
         unresolved.append("registry:workflow.TRANSITIONS")
+    elif (apply_event is None or advance is None or "TRANSITIONS[action][2]" not in ast.unparse(apply_event)
+          or "self.brain.require(actor" not in ast.unparse(apply_event)
+          or "self.brain.db.transaction()" not in ast.unparse(_method(workflow_cls, "apply") or ast.Module(body=[], type_ignores=[]))):
+        unresolved.append("registry:workflow.TRANSITIONS:dispatch-role-or-transaction-guard-unproven")
     else:
         for action, value in _literal_dict(transitions_node.value).items():
             try:
@@ -210,6 +217,10 @@ def build_catalog(package=PACKAGE, schema_override=None):
             unresolved.append(f"workflow:{action}:handler-missing")
             continue
         current, target, role = transition
+        action_nodes = [n for n in ast.walk(apply_event) if isinstance(n, ast.Constant) and n.value == action]
+        if not action_nodes:
+            unresolved.append(f"workflow:{action}:action-guard-unproven")
+            continue
         cli_rows.append({
             "route_id": f"workflow:{action}", "route_family": "DYNAMIC_ACTION",
             "public_operation": "workflow_event", "action": action,
@@ -217,7 +228,7 @@ def build_catalog(package=PACKAGE, schema_override=None):
             "target_state": target, "required_role": role,
             "route_handler": f"DecisionWorkflow.apply -> apply_event -> _advance:{action}",
             "route_mechanism": "TRANSITIONS-registry + explicit draft/supersede",
-            "source_reference": f"runtime/rc3/independent/workflow.py:{transitions_node.lineno if transitions_node else apply_event.lineno};"
+            "source_reference": f"runtime/rc3/independent/workflow.py:{action_nodes[0].lineno};"
                                 f"{apply_event.lineno};{advance.lineno}",
             "transaction_boundary": "DecisionWorkflow.apply opens one DB transaction",
             "evidence_gate": "ACTION_SPECIFIC_REVIEW_REQUIRED", "authority": role,
@@ -233,9 +244,15 @@ def build_catalog(package=PACKAGE, schema_override=None):
                        and any(isinstance(t, ast.Name) and t.id == "TRANSITIONS" for t in n.targets)), None)
     if recon_node is None:
         unresolved.append("registry:reconciliation.TRANSITIONS")
+    elif (transition_method is None or
+          'self._scope(actor, "reviewer" if action == "review" else "auditor")' not in ast.unparse(transition_method) or
+          "self.brain.db.transaction()" not in ast.unparse(transition_method)):
+        unresolved.append("registry:reconciliation.TRANSITIONS:role-or-transaction-guard-unproven")
     else:
         for state, value in _literal_dict(recon_node.value).items():
+            state_node = next(k for k in recon_node.value.keys if isinstance(k, ast.Constant) and k.value == state)
             for action, target_node in _literal_dict(value).items():
+                action_node = next(k for k in value.keys if isinstance(k, ast.Constant) and k.value == action)
                 target = ast.literal_eval(target_node)
                 if transition_method is None:
                     unresolved.append(f"reconciliation:{state}/{action}:handler-missing")
@@ -247,7 +264,8 @@ def build_catalog(package=PACKAGE, schema_override=None):
                     "state": state, "target_state": target, "required_role": role,
                     "route_handler": f"Reconciliation.transition -> TRANSITIONS[{state!r}][{action!r}]",
                     "route_mechanism": "state/action TRANSITIONS registry",
-                    "source_reference": f"runtime/rc3/independent/reconciliation.py:{recon_node.lineno};{transition_method.lineno}",
+                    "source_reference": f"runtime/rc3/independent/reconciliation.py:{state_node.lineno};"
+                                        f"{action_node.lineno};{transition_method.lineno}",
                     "transaction_boundary": "Reconciliation.transition opens one DB transaction",
                     "evidence_gate": "ACTION_SPECIFIC_REVIEW_REQUIRED", "authority": role,
                     "limitation": "Dispatch and transaction wrapper proven; adjudication rules require separate review.",
