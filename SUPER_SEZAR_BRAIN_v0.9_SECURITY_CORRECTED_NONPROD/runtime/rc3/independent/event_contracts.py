@@ -8,7 +8,7 @@ EVENTS = {
     "DataRequired": ("operator", {"requirement_id", "entity_type", "entity_id", "evidence_kind"}, {"details"}),
     "DataArrived": ("operator", {"requirement_id", "evidence_id", "evidence_kind"}, set()),
     "ContextVersionChanged": ("reviewer", {"dimension", "revision"}, {"entity_type", "entity_id", "reason"}),
-    "DependencyChanged": ("reviewer", {"dependency_id", "status"}, {"dependent_event_id", "reason"}),
+    "DependencyChanged": ("reviewer", {"dependency_id", "status", "dependent_event_id"}, {"reason"}),
     "OutcomeRecorded": ("operator", {"decision_id", "case_id", "outcome_id"}, set()),
     "DecisionApproved": ("reviewer", {"workflow_id", "expected_revision"}, set()),
     "DecisionRejected": ("reviewer", {"workflow_id", "expected_revision"}, {"reason"}),
