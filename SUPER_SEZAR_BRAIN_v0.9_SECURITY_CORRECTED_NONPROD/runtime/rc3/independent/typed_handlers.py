@@ -1,0 +1,151 @@
+"""Typed event handlers backed by existing Brain engines and governed records."""
+import json
+
+from rc3.util import now_iso
+from .data import stable
+from .forecast import Forecasts
+from .operations import Cases
+from .reconciliation import Reconciliation
+from .workflow import DecisionWorkflow
+
+
+class TypedEventHandlers:
+    """Execute typed events transactionally; never acknowledge an unperformed effect."""
+
+    def __init__(self, brain):
+        self.brain = brain
+
+    def execute(self, conn, row, envelope):
+        kind, payload, actor = row["event_type"], envelope["payload"], row["actor"]
+        if kind == "ForecastRequested":
+            result = Forecasts(self.brain)._create(
+                conn, actor, payload["evidence_ids"], payload["window"], payload["horizon"],
+                payload.get("model", "moving-average-daily/v1"),
+                payload.get("kind", "demand_actual"))
+            return {"event_id": row["event_id"], "event_type": kind,
+                    "forecast_version": result["version"], "result": result}
+        if kind == "CaseSubmitted":
+            result = Cases(self.brain).create(actor, **payload)
+            return {"event_id": row["event_id"], "event_type": kind, **result}
+        if kind in ("PolicyConflictDetected", "EvidenceConflictDetected"):
+            conflict = Reconciliation(self.brain).read(actor, payload["conflict_id"])
+            if conflict["state"] not in ("DETECTED", "UNDER_REVIEW"):
+                raise ValueError("conflict is no longer open")
+            return {"event_id": row["event_id"], "event_type": kind,
+                    "conflict_id": conflict["conflict_id"], "state": conflict["state"],
+                    "revision": conflict["revision"]}
+        if kind == "DataRequired":
+            conn.execute(
+                "INSERT INTO data_requirements(requirement_id,company,entity_type,entity_id,evidence_kind,"
+                "details,requested_by,requested_at,state) VALUES(?,?,?,?,?,?,?,?, 'OPEN')",
+                (payload["requirement_id"], row["company"], payload["entity_type"],
+                 payload["entity_id"], payload["evidence_kind"],
+                 stable(payload.get("details", {})), actor, now_iso()))
+            self.brain.event(conn, actor, "data_required", payload["requirement_id"],
+                             {"entity_type": payload["entity_type"], "entity_id": payload["entity_id"],
+                              "evidence_kind": payload["evidence_kind"]})
+            return {"event_id": row["event_id"], "requirement_id": payload["requirement_id"],
+                    "state": "OPEN"}
+        if kind == "DataArrived":
+            requirement = conn.execute(
+                "SELECT * FROM data_requirements WHERE requirement_id=? AND company=?",
+                (payload["requirement_id"], row["company"])).fetchone()
+            if requirement is None or requirement["state"] != "OPEN":
+                raise ValueError("open company-scoped data requirement not found")
+            evidence = self.brain.evidence(conn, payload["evidence_id"], payload["evidence_kind"])
+            self.brain.check_company(evidence["data"]["company"])
+            if requirement["evidence_kind"] != payload["evidence_kind"]:
+                raise ValueError("arrived evidence kind does not satisfy requirement")
+            if (evidence["data"].get("entity_type") not in (None, requirement["entity_type"])
+                    or evidence["data"].get("entity_id") not in (None, requirement["entity_id"])):
+                raise ValueError("arrived evidence does not match required entity")
+            conn.execute("UPDATE data_requirements SET state='FULFILLED',evidence_id=? "
+                         "WHERE requirement_id=? AND state='OPEN'",
+                         (payload["evidence_id"], payload["requirement_id"]))
+            return {"event_id": row["event_id"], "requirement_id": payload["requirement_id"],
+                    "evidence_id": payload["evidence_id"], "state": "FULFILLED"}
+        if kind == "ContextVersionChanged":
+            entity_type = payload.get("entity_type") or ""
+            entity_id = payload.get("entity_id") or ""
+            previous = conn.execute(
+                "SELECT MAX(revision) FROM context_revisions WHERE company=? AND dimension=? "
+                "AND entity_type=? AND entity_id=?",
+                (row["company"], payload["dimension"], entity_type, entity_id)).fetchone()[0] or 0
+            if payload["revision"] != previous + 1:
+                raise ValueError("context revision must be the next contiguous revision")
+            conn.execute(
+                "INSERT INTO context_revisions(company,dimension,entity_type,entity_id,revision,event_id,reason,created_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (row["company"], payload["dimension"], entity_type, entity_id,
+                 payload["revision"], row["event_id"], payload.get("reason"), now_iso()))
+            # Invalidate only queued work explicitly bound to this exact context entity.
+            rows = conn.execute(
+                "SELECT event_id,request FROM workflow_inbox WHERE company=? AND event_id!=? "
+                "AND state IN ('QUEUED','WAITING_FOR_EVIDENCE','WAITING_FOR_DEPENDENCY')",
+                (row["company"], row["event_id"])).fetchall()
+            invalidated = []
+            for candidate in rows:
+                body = json.loads(candidate["request"])
+                if (body.get("entity_type") == entity_type and body.get("entity_id") == entity_id
+                        and body.get("entity_revision") != payload["revision"]):
+                    conn.execute("UPDATE workflow_inbox SET state='WAITING_FOR_DEPENDENCY',"
+                                 "reason='CONTEXT_REVISION_CHANGED' WHERE event_id=?",
+                                 (candidate["event_id"],))
+                    invalidated.append(candidate["event_id"])
+            self.brain.event(conn, actor, "context_revision_changed", row["event_id"],
+                             {"dimension": payload["dimension"], "revision": payload["revision"],
+                              "invalidated": invalidated})
+            return {"event_id": row["event_id"], "revision": payload["revision"],
+                    "invalidated_event_ids": invalidated}
+        if kind == "DependencyChanged":
+            dependency_id = payload["dependency_id"]
+            dependent_id = payload.get("dependent_event_id")
+            dependency = conn.execute(
+                "SELECT company,state FROM workflow_inbox WHERE event_id=?", (dependency_id,)).fetchone()
+            if dependency is None or dependency["company"] != row["company"]:
+                raise ValueError("dependency must exist in the same company")
+            if dependent_id:
+                dependent = conn.execute(
+                    "SELECT company FROM workflow_inbox WHERE event_id=?", (dependent_id,)).fetchone()
+                if dependent is None or dependent["company"] != row["company"]:
+                    raise ValueError("dependent event must exist in the same company")
+                if dependent_id == dependency_id:
+                    raise ValueError("dependency cycle")
+                cycle = conn.execute(
+                    "WITH RECURSIVE reach(id) AS (SELECT dependency_id FROM event_dependencies "
+                    "WHERE event_id=? UNION SELECT d.dependency_id FROM event_dependencies d "
+                    "JOIN reach r ON d.event_id=r.id WHERE d.company=?) "
+                    "SELECT 1 FROM reach WHERE id=? LIMIT 1",
+                    (dependency_id, row["company"], dependent_id)).fetchone()
+                if cycle:
+                    raise ValueError("dependency cycle")
+                conn.execute(
+                    "INSERT INTO event_dependencies(event_id,dependency_id,company,required_state,created_at) "
+                    "VALUES(?,?,?,?,?) ON CONFLICT(event_id,dependency_id) DO UPDATE SET "
+                    "required_state=excluded.required_state",
+                    (dependent_id, dependency_id, row["company"], payload["status"], now_iso()))
+                if dependency["state"] != payload["status"]:
+                    conn.execute("UPDATE workflow_inbox SET state='WAITING_FOR_DEPENDENCY',"
+                                 "reason='DEPENDENCY_NOT_SATISFIED' WHERE event_id=? AND state='QUEUED'",
+                                 (dependent_id,))
+            return {"event_id": row["event_id"], "dependency_id": dependency_id,
+                    "dependent_event_id": dependent_id, "dependency_state": dependency["state"]}
+        if kind == "OutcomeRecorded":
+            result = Cases(self.brain).change(actor, payload["case_id"], "measure", payload["outcome_id"])
+            return {"event_id": row["event_id"], "decision_id": payload["decision_id"], **result}
+        if kind in ("DecisionApproved", "DecisionRejected", "DecisionExecuted",
+                    "DecisionOutcomeMeasured"):
+            actions = {"DecisionApproved": "approve", "DecisionRejected": "reject",
+                       "DecisionExecuted": "record_execution",
+                       "DecisionOutcomeMeasured": "evaluate_outcome"}
+            action = actions[kind]
+            action_payload = ({"execution_ref": payload["execution_ref"],
+                               **({"execution_evidence_id": payload["execution_evidence_id"]}
+                                  if "execution_evidence_id" in payload else {})}
+                              if kind == "DecisionExecuted" else
+                              {"case_id": payload["case_id"]} if kind == "DecisionOutcomeMeasured" else {})
+            result = DecisionWorkflow(self.brain).apply_event(
+                conn, actor, row["event_id"], payload["workflow_id"],
+                payload["expected_revision"], action, action_payload)
+            return {"event_id": row["event_id"], "event_type": kind, "workflow": result}
+        raise ValueError("no typed event handler registered")
