@@ -1,0 +1,602 @@
+{
+  "archive_filename": "SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7.zip",
+  "bytes": 141157,
+  "archive_sha256": "c197081e1c128e7683ae39a6b7603f48fb5eb98b283eabf1d778497f5195bc5b",
+  "git_blob_sha1_of_zip_bytes_not_archive_sha256": "5e748a3da41a4eb975d93806cf0a561b38ae277c",
+  "zip_integrity": {
+    "result": "PASSED",
+    "bad_crc_entry": null
+  },
+  "root_directory": "SUPER_SEZAR_BRAIN_UNIFIED_NONPROD_v0.7",
+  "file_count": 73,
+  "directory_zip_entries": 0,
+  "source_code_count_excluding_test_tree": 40,
+  "source_definition": "Python, SQL and shell files outside runtime/tests; includes verification tools",
+  "source_code_paths": [
+    "runtime/rc3/__init__.py",
+    "runtime/rc3/db.py",
+    "runtime/rc3/edksl/__init__.py",
+    "runtime/rc3/edksl/methods.py",
+    "runtime/rc3/independent/__init__.py",
+    "runtime/rc3/independent/__main__.py",
+    "runtime/rc3/independent/analytics.py",
+    "runtime/rc3/independent/authority.py",
+    "runtime/rc3/independent/catalog.py",
+    "runtime/rc3/independent/data.py",
+    "runtime/rc3/independent/deployment.py",
+    "runtime/rc3/independent/engine.py",
+    "runtime/rc3/independent/entitlement.py",
+    "runtime/rc3/independent/forecast.py",
+    "runtime/rc3/independent/intelligence.py",
+    "runtime/rc3/independent/model_governance.py",
+    "runtime/rc3/independent/operations.py",
+    "runtime/rc3/independent/orchestration.py",
+    "runtime/rc3/independent/portfolio.py",
+    "runtime/rc3/independent/quality.py",
+    "runtime/rc3/independent/schema.sql",
+    "runtime/rc3/independent/schema_v2.sql",
+    "runtime/rc3/independent/schema_v3.sql",
+    "runtime/rc3/independent/schema_v4.sql",
+    "runtime/rc3/independent/schema_v5.sql",
+    "runtime/rc3/independent/schema_v6.sql",
+    "runtime/rc3/independent/schema_v7.sql",
+    "runtime/rc3/independent/store.py",
+    "runtime/rc3/independent/trust.py",
+    "runtime/rc3/independent/workflow.py",
+    "runtime/rc3/util.py",
+    "verification/sign_evidence_export.py",
+    "verification/verify_cli_learning.py",
+    "verification/verify_forecast_cli.py",
+    "verification/verify_overlay.sh",
+    "verification/verify_representative_integration.py",
+    "verification/verify_runtime.py",
+    "verification/verify_signed_source_cli.py",
+    "verification/verify_v4_upgrade.py",
+    "verification/verify_workflow_cli.py"
+  ],
+  "all_code_including_test_tree_count": 48,
+  "runtime_implementation_python_count": 24,
+  "test_file_count": 7,
+  "test_paths": [
+    "runtime/tests/test_intelligence_v7.py",
+    "runtime/tests/test_phase1_independent_brain.py",
+    "runtime/tests/test_phase1_independent_brain_v2.py",
+    "runtime/tests/test_phase1_independent_brain_v3.py",
+    "runtime/tests/test_phase1_independent_brain_v4.py",
+    "runtime/tests/test_phase1_independent_brain_v5.py",
+    "runtime/tests/test_unified_workflow.py"
+  ],
+  "test_tree_including_initializer_count": 8,
+  "tree": [
+    "COMPLETION_REPORT.md",
+    "README.md",
+    "SHA256SUMS",
+    "config/deployment.example.json",
+    "config/principals.example.json",
+    "contracts/brain.cli.v1.schema.json",
+    "contracts/brain.evidence-export.v1.schema.json",
+    "contracts/brain.workflow-event.v1.schema.json",
+    "docs/DECISION_WORKFLOW.md",
+    "docs/INTELLIGENCE_V7.md",
+    "evidence/v7-unittest.log",
+    "evidence/verify_cli_learning.log",
+    "evidence/verify_forecast_cli.log",
+    "evidence/verify_representative_integration.log",
+    "evidence/verify_runtime.log",
+    "evidence/verify_signed_source_cli.log",
+    "evidence/verify_v4_upgrade.log",
+    "evidence/verify_v6_upgrade.log",
+    "evidence/verify_workflow_cli.log",
+    "provenance/BRAIN_V5_DELIVERY_MANIFEST.json",
+    "provenance/SUPER_SEZAR_BRAIN_GATE_A_RECONCILIATION_ADDENDUM.md",
+    "provenance/SUPER_SEZAR_MASTER_UNIFIED_BRAIN_SPECIFICATION_v1.0.md",
+    "requirements.lock.txt",
+    "runtime/rc3/__init__.py",
+    "runtime/rc3/db.py",
+    "runtime/rc3/edksl/__init__.py",
+    "runtime/rc3/edksl/methods.py",
+    "runtime/rc3/independent/__init__.py",
+    "runtime/rc3/independent/__main__.py",
+    "runtime/rc3/independent/analytics.py",
+    "runtime/rc3/independent/authority.py",
+    "runtime/rc3/independent/catalog.py",
+    "runtime/rc3/independent/data.py",
+    "runtime/rc3/independent/deployment.py",
+    "runtime/rc3/independent/engine.py",
+    "runtime/rc3/independent/entitlement.py",
+    "runtime/rc3/independent/forecast.py",
+    "runtime/rc3/independent/intelligence.py",
+    "runtime/rc3/independent/model_governance.py",
+    "runtime/rc3/independent/operations.py",
+    "runtime/rc3/independent/orchestration.py",
+    "runtime/rc3/independent/portfolio.py",
+    "runtime/rc3/independent/quality.py",
+    "runtime/rc3/independent/schema.sql",
+    "runtime/rc3/independent/schema_v2.sql",
+    "runtime/rc3/independent/schema_v3.sql",
+    "runtime/rc3/independent/schema_v4.sql",
+    "runtime/rc3/independent/schema_v5.sql",
+    "runtime/rc3/independent/schema_v6.sql",
+    "runtime/rc3/independent/schema_v7.sql",
+    "runtime/rc3/independent/store.py",
+    "runtime/rc3/independent/trust.py",
+    "runtime/rc3/independent/workflow.py",
+    "runtime/rc3/util.py",
+    "runtime/tests/__init__.py",
+    "runtime/tests/test_intelligence_v7.py",
+    "runtime/tests/test_phase1_independent_brain.py",
+    "runtime/tests/test_phase1_independent_brain_v2.py",
+    "runtime/tests/test_phase1_independent_brain_v3.py",
+    "runtime/tests/test_phase1_independent_brain_v4.py",
+    "runtime/tests/test_phase1_independent_brain_v5.py",
+    "runtime/tests/test_unified_workflow.py",
+    "verification/independent_test_requirements.txt",
+    "verification/legacy_test_requirements.txt",
+    "verification/sign_evidence_export.py",
+    "verification/verify_cli_learning.py",
+    "verification/verify_forecast_cli.py",
+    "verification/verify_overlay.sh",
+    "verification/verify_representative_integration.py",
+    "verification/verify_runtime.py",
+    "verification/verify_signed_source_cli.py",
+    "verification/verify_v4_upgrade.py",
+    "verification/verify_workflow_cli.py"
+  ],
+  "file_counts_by_top_level": {
+    "COMPLETION_REPORT.md": 1,
+    "README.md": 1,
+    "SHA256SUMS": 1,
+    "config": 2,
+    "contracts": 3,
+    "docs": 2,
+    "evidence": 9,
+    "provenance": 3,
+    "requirements.lock.txt": 1,
+    "runtime": 39,
+    "verification": 11
+  },
+  "manifest": {
+    "name": "SHA256SUMS",
+    "manifest_sha256": "fb3a7020868a75fa500802a87ecedccf0b640a6fea917d10153a42cf753cba44",
+    "entries": 72,
+    "matched": 72,
+    "details": [
+      {
+        "path": "COMPLETION_REPORT.md",
+        "expected_sha256": "76190d9b87148ab6e0ecc5d443fbbbddd7a344ccf71f7d175df79f88192ab408",
+        "observed_sha256": "76190d9b87148ab6e0ecc5d443fbbbddd7a344ccf71f7d175df79f88192ab408",
+        "status": "MATCH"
+      },
+      {
+        "path": "README.md",
+        "expected_sha256": "4f33c64e2789fea5b4fa3f2f8ddc2d2c70ed14389dcbdd019fdda2d7689a787b",
+        "observed_sha256": "4f33c64e2789fea5b4fa3f2f8ddc2d2c70ed14389dcbdd019fdda2d7689a787b",
+        "status": "MATCH"
+      },
+      {
+        "path": "config/deployment.example.json",
+        "expected_sha256": "4405cce8ee2d9b461e097680bcd44d0600b7cba26bc2cb0bb225925c3a04f8c4",
+        "observed_sha256": "4405cce8ee2d9b461e097680bcd44d0600b7cba26bc2cb0bb225925c3a04f8c4",
+        "status": "MATCH"
+      },
+      {
+        "path": "config/principals.example.json",
+        "expected_sha256": "279a4f8f0045a226a854bbc52475fa02992eae60b53e37111a0edb90eef930ea",
+        "observed_sha256": "279a4f8f0045a226a854bbc52475fa02992eae60b53e37111a0edb90eef930ea",
+        "status": "MATCH"
+      },
+      {
+        "path": "contracts/brain.cli.v1.schema.json",
+        "expected_sha256": "1a6182ec3da869696ce9c39e311da75d516e2cbb80c9d99eff9ffa1b36af7cda",
+        "observed_sha256": "1a6182ec3da869696ce9c39e311da75d516e2cbb80c9d99eff9ffa1b36af7cda",
+        "status": "MATCH"
+      },
+      {
+        "path": "contracts/brain.evidence-export.v1.schema.json",
+        "expected_sha256": "b2ba040eb49aa08e87a090948182e72aecd69aaa840fec7253cdb61b673e4fab",
+        "observed_sha256": "b2ba040eb49aa08e87a090948182e72aecd69aaa840fec7253cdb61b673e4fab",
+        "status": "MATCH"
+      },
+      {
+        "path": "contracts/brain.workflow-event.v1.schema.json",
+        "expected_sha256": "650546e7a0ff8e3769f39502a93d283ebc60c638d9d7389e1d1935708e37b76c",
+        "observed_sha256": "650546e7a0ff8e3769f39502a93d283ebc60c638d9d7389e1d1935708e37b76c",
+        "status": "MATCH"
+      },
+      {
+        "path": "docs/DECISION_WORKFLOW.md",
+        "expected_sha256": "1994a1f981a5c5f0a535962e542bd1fe479cc7802124591cf7b8a6cec654442e",
+        "observed_sha256": "1994a1f981a5c5f0a535962e542bd1fe479cc7802124591cf7b8a6cec654442e",
+        "status": "MATCH"
+      },
+      {
+        "path": "docs/INTELLIGENCE_V7.md",
+        "expected_sha256": "ca82ce6a3fe3a2162cb3e08de166a1de8be0cea7a27240de207a0f6769aecfca",
+        "observed_sha256": "ca82ce6a3fe3a2162cb3e08de166a1de8be0cea7a27240de207a0f6769aecfca",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/v7-unittest.log",
+        "expected_sha256": "045ea816be5377692d1d01ce52acd4afc36fddd86ebd1bb7d80fa7a1c5232adc",
+        "observed_sha256": "045ea816be5377692d1d01ce52acd4afc36fddd86ebd1bb7d80fa7a1c5232adc",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/verify_cli_learning.log",
+        "expected_sha256": "0cd782680c64bb65a4d1bdcf9659a613b64dec02c958626c2913403c24a58409",
+        "observed_sha256": "0cd782680c64bb65a4d1bdcf9659a613b64dec02c958626c2913403c24a58409",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/verify_forecast_cli.log",
+        "expected_sha256": "1959bfc640301d65f7a8e0d0553115c0fd4d501e8fac9842fd2744994b04bf75",
+        "observed_sha256": "1959bfc640301d65f7a8e0d0553115c0fd4d501e8fac9842fd2744994b04bf75",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/verify_representative_integration.log",
+        "expected_sha256": "b0dbfd89ed3d2963f9c21879d787b2d2c56b6635e983aff4fef35dc77abe5766",
+        "observed_sha256": "b0dbfd89ed3d2963f9c21879d787b2d2c56b6635e983aff4fef35dc77abe5766",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/verify_runtime.log",
+        "expected_sha256": "ae2401e85a15b68ffa20b0a9a42f6a3cd8523a0c7e0cd13f07a6e84bf19c365f",
+        "observed_sha256": "ae2401e85a15b68ffa20b0a9a42f6a3cd8523a0c7e0cd13f07a6e84bf19c365f",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/verify_signed_source_cli.log",
+        "expected_sha256": "0e0e86b70dc79eb7874c895d181331662bf74101792aeb6ffc52068862de170b",
+        "observed_sha256": "0e0e86b70dc79eb7874c895d181331662bf74101792aeb6ffc52068862de170b",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/verify_v4_upgrade.log",
+        "expected_sha256": "942a2435d5fadc0638e118bf8d5c8bc21d2986b85128f07170057147a4e4915c",
+        "observed_sha256": "942a2435d5fadc0638e118bf8d5c8bc21d2986b85128f07170057147a4e4915c",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/verify_v6_upgrade.log",
+        "expected_sha256": "a9c62a1e25b476d922d61d80e69311e65af2f755d7d13e69d1bbbdf4c4074cf8",
+        "observed_sha256": "a9c62a1e25b476d922d61d80e69311e65af2f755d7d13e69d1bbbdf4c4074cf8",
+        "status": "MATCH"
+      },
+      {
+        "path": "evidence/verify_workflow_cli.log",
+        "expected_sha256": "5523e30000adf31cd0a99520888b347d7fd7a22f58b29ef8483cd80e6e9046c2",
+        "observed_sha256": "5523e30000adf31cd0a99520888b347d7fd7a22f58b29ef8483cd80e6e9046c2",
+        "status": "MATCH"
+      },
+      {
+        "path": "provenance/BRAIN_V5_DELIVERY_MANIFEST.json",
+        "expected_sha256": "b2df9edfcfc105baf48176516cf3b0c928f06b18dbdb185a8588db911b99de4d",
+        "observed_sha256": "b2df9edfcfc105baf48176516cf3b0c928f06b18dbdb185a8588db911b99de4d",
+        "status": "MATCH"
+      },
+      {
+        "path": "provenance/SUPER_SEZAR_BRAIN_GATE_A_RECONCILIATION_ADDENDUM.md",
+        "expected_sha256": "82fc672a67e1130dce95c47bc273c54eb4b5b91661cc3c9c944cd32225e24d83",
+        "observed_sha256": "82fc672a67e1130dce95c47bc273c54eb4b5b91661cc3c9c944cd32225e24d83",
+        "status": "MATCH"
+      },
+      {
+        "path": "provenance/SUPER_SEZAR_MASTER_UNIFIED_BRAIN_SPECIFICATION_v1.0.md",
+        "expected_sha256": "a50f7701e66d820126e1c4e5bd6024eb0b5c0b461d6705f1038849def61d8119",
+        "observed_sha256": "a50f7701e66d820126e1c4e5bd6024eb0b5c0b461d6705f1038849def61d8119",
+        "status": "MATCH"
+      },
+      {
+        "path": "requirements.lock.txt",
+        "expected_sha256": "9bfd7c4097286373e1b30a60b697e7c3f418a8be255ccded5cf45636253ff8ec",
+        "observed_sha256": "9bfd7c4097286373e1b30a60b697e7c3f418a8be255ccded5cf45636253ff8ec",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/__init__.py",
+        "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "observed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/db.py",
+        "expected_sha256": "b5a4a25ae19cd3c7cc4961293b7ee7a4406299b060d010fdd1f15e4b8eb83c0f",
+        "observed_sha256": "b5a4a25ae19cd3c7cc4961293b7ee7a4406299b060d010fdd1f15e4b8eb83c0f",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/edksl/__init__.py",
+        "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "observed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/edksl/methods.py",
+        "expected_sha256": "bc280f1a47a6eae5269d741979cb0994e37e4cec86d990d548f187cf97a3f7bd",
+        "observed_sha256": "bc280f1a47a6eae5269d741979cb0994e37e4cec86d990d548f187cf97a3f7bd",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/__init__.py",
+        "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "observed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/__main__.py",
+        "expected_sha256": "79f854fed689058f954f5154123fce1ea68bb5fcc056dad8a82e1868b50115eb",
+        "observed_sha256": "79f854fed689058f954f5154123fce1ea68bb5fcc056dad8a82e1868b50115eb",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/analytics.py",
+        "expected_sha256": "4dbe79b8494c96d307f11d2aa4fe86e4cd35d9872cbdcbecb4a355c9ce3849aa",
+        "observed_sha256": "4dbe79b8494c96d307f11d2aa4fe86e4cd35d9872cbdcbecb4a355c9ce3849aa",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/authority.py",
+        "expected_sha256": "adf4418b994705b2d77cf395c1419ef28abe5f77894d3bc8472613a834c6ef40",
+        "observed_sha256": "adf4418b994705b2d77cf395c1419ef28abe5f77894d3bc8472613a834c6ef40",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/catalog.py",
+        "expected_sha256": "e2a908e6f266abfb18f48eb62ef01633ea4814ff1b600ec53c2391002efddd51",
+        "observed_sha256": "e2a908e6f266abfb18f48eb62ef01633ea4814ff1b600ec53c2391002efddd51",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/data.py",
+        "expected_sha256": "984885f5bc11c99cacef141fa6726d4bb45cc15638b9bc552f75d384bf38c37f",
+        "observed_sha256": "984885f5bc11c99cacef141fa6726d4bb45cc15638b9bc552f75d384bf38c37f",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/deployment.py",
+        "expected_sha256": "5d0782d53f072d14c8fb396b3e34cb65a2d8ce0955247e82779c6237b7a95f12",
+        "observed_sha256": "5d0782d53f072d14c8fb396b3e34cb65a2d8ce0955247e82779c6237b7a95f12",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/engine.py",
+        "expected_sha256": "5a8cdc1cc6b8df220d7ef1041d9393573bd716421fc4a6e0adf27dd466df4ad6",
+        "observed_sha256": "5a8cdc1cc6b8df220d7ef1041d9393573bd716421fc4a6e0adf27dd466df4ad6",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/entitlement.py",
+        "expected_sha256": "2b07755c3de539f168b56c411fa5261075b36d89071b5b5b7f9d66a471c0b121",
+        "observed_sha256": "2b07755c3de539f168b56c411fa5261075b36d89071b5b5b7f9d66a471c0b121",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/forecast.py",
+        "expected_sha256": "44d4ebfb536910f8396b6ea25c27b2fdcf7dc9f8cd3fc7b2bdd12534c32c23b8",
+        "observed_sha256": "44d4ebfb536910f8396b6ea25c27b2fdcf7dc9f8cd3fc7b2bdd12534c32c23b8",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/intelligence.py",
+        "expected_sha256": "13702a0beb9954041f4f6054de333708ccca856225d664eae38b415d6fe3b851",
+        "observed_sha256": "13702a0beb9954041f4f6054de333708ccca856225d664eae38b415d6fe3b851",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/model_governance.py",
+        "expected_sha256": "39f950fd628038e2703a257a2fbc6018f18a4906e6cff2e84d3f7f7bcdb52209",
+        "observed_sha256": "39f950fd628038e2703a257a2fbc6018f18a4906e6cff2e84d3f7f7bcdb52209",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/operations.py",
+        "expected_sha256": "f3a1bfcea2a4b87a2fb4ff4818ecad9c5d95ee32a18dad6be4e7d4a6c9729956",
+        "observed_sha256": "f3a1bfcea2a4b87a2fb4ff4818ecad9c5d95ee32a18dad6be4e7d4a6c9729956",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/orchestration.py",
+        "expected_sha256": "09f27a017ff71978186d4179d9d71b7979a75e7d61f2e0768d217fa75cdaed48",
+        "observed_sha256": "09f27a017ff71978186d4179d9d71b7979a75e7d61f2e0768d217fa75cdaed48",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/portfolio.py",
+        "expected_sha256": "9382ac04d4e18782060d1d3166aa8e9d55cebe6affebd5f7e2430fd76e81ceea",
+        "observed_sha256": "9382ac04d4e18782060d1d3166aa8e9d55cebe6affebd5f7e2430fd76e81ceea",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/quality.py",
+        "expected_sha256": "f7c174fedbcada5deddc7644854322492664cc55072c03201c89a073d3375383",
+        "observed_sha256": "f7c174fedbcada5deddc7644854322492664cc55072c03201c89a073d3375383",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/schema.sql",
+        "expected_sha256": "7411eeadce14bf4e60980a6ae2148ed98325b310ac5cf928a8e0d272e845d9c6",
+        "observed_sha256": "7411eeadce14bf4e60980a6ae2148ed98325b310ac5cf928a8e0d272e845d9c6",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/schema_v2.sql",
+        "expected_sha256": "5ee710c37aa0769fe7aa49af62bfc4dbd3336fb21b756e31008954431122daa1",
+        "observed_sha256": "5ee710c37aa0769fe7aa49af62bfc4dbd3336fb21b756e31008954431122daa1",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/schema_v3.sql",
+        "expected_sha256": "1f7b0cc660f617687e1005920664d87261aec3d926cd23d17686276a9b73004b",
+        "observed_sha256": "1f7b0cc660f617687e1005920664d87261aec3d926cd23d17686276a9b73004b",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/schema_v4.sql",
+        "expected_sha256": "885fc54fd61aff01ce3c626b35f8e63d4654f85a4c188b23f76e4ff39fb7bd0d",
+        "observed_sha256": "885fc54fd61aff01ce3c626b35f8e63d4654f85a4c188b23f76e4ff39fb7bd0d",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/schema_v5.sql",
+        "expected_sha256": "03c7e47b30ac2ce3d42c01e332b78f1e12f86b1bc14d5c3b368656826fc68914",
+        "observed_sha256": "03c7e47b30ac2ce3d42c01e332b78f1e12f86b1bc14d5c3b368656826fc68914",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/schema_v6.sql",
+        "expected_sha256": "af91c365b5cacbee344793e3ae34342916d6a28bd19910906f08ff741fb9eaea",
+        "observed_sha256": "af91c365b5cacbee344793e3ae34342916d6a28bd19910906f08ff741fb9eaea",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/schema_v7.sql",
+        "expected_sha256": "44293dbe245ba7f38a43dfaf6ac62b8d1a6f335f0cbdd81e041fe2b98214c18e",
+        "observed_sha256": "44293dbe245ba7f38a43dfaf6ac62b8d1a6f335f0cbdd81e041fe2b98214c18e",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/store.py",
+        "expected_sha256": "865b89f4c104f1989a06282e774855cb5110591c5f708c2fa7ed555d174f7eb1",
+        "observed_sha256": "865b89f4c104f1989a06282e774855cb5110591c5f708c2fa7ed555d174f7eb1",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/trust.py",
+        "expected_sha256": "41bb25f5b1483705229e59542642286ef68a2ea35cdb45864d5979bd8d9cc31e",
+        "observed_sha256": "41bb25f5b1483705229e59542642286ef68a2ea35cdb45864d5979bd8d9cc31e",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/independent/workflow.py",
+        "expected_sha256": "48fdaeddf984b0c9810cd29f01a5b2080837da2da93b12dec3f2ceb875d7703e",
+        "observed_sha256": "48fdaeddf984b0c9810cd29f01a5b2080837da2da93b12dec3f2ceb875d7703e",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/rc3/util.py",
+        "expected_sha256": "55ff49ff6e83e2873ac5b83e74dabc5e1d463f163163be3ed4d7d2047007ed64",
+        "observed_sha256": "55ff49ff6e83e2873ac5b83e74dabc5e1d463f163163be3ed4d7d2047007ed64",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/tests/__init__.py",
+        "expected_sha256": "239b479afe095c35fd36293ec37fd776a51398b82d03f7eb242bd0d7e7d1ece8",
+        "observed_sha256": "239b479afe095c35fd36293ec37fd776a51398b82d03f7eb242bd0d7e7d1ece8",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/tests/test_intelligence_v7.py",
+        "expected_sha256": "5fbece969889372c2156d2ad5bdd524001b6026406324d86076341ee63ca799e",
+        "observed_sha256": "5fbece969889372c2156d2ad5bdd524001b6026406324d86076341ee63ca799e",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/tests/test_phase1_independent_brain.py",
+        "expected_sha256": "b75fc66ab6e98e9cd9535b8ddee4a70a215fe8cf873001f87026489cd3560403",
+        "observed_sha256": "b75fc66ab6e98e9cd9535b8ddee4a70a215fe8cf873001f87026489cd3560403",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/tests/test_phase1_independent_brain_v2.py",
+        "expected_sha256": "cd2f3b17937824ebd50cbbb32b3299f58d8f6cf7b17d6fff7cd9b8bb6ca3c0d5",
+        "observed_sha256": "cd2f3b17937824ebd50cbbb32b3299f58d8f6cf7b17d6fff7cd9b8bb6ca3c0d5",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/tests/test_phase1_independent_brain_v3.py",
+        "expected_sha256": "acfd07aca44c7c3e98ffdac0d50437b1afe34ef768afe1ee3c8491572906b054",
+        "observed_sha256": "acfd07aca44c7c3e98ffdac0d50437b1afe34ef768afe1ee3c8491572906b054",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/tests/test_phase1_independent_brain_v4.py",
+        "expected_sha256": "d146a3845ccb1c34985bb26e53076311126423005a1d5dd9d453f1e9d209d1b9",
+        "observed_sha256": "d146a3845ccb1c34985bb26e53076311126423005a1d5dd9d453f1e9d209d1b9",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/tests/test_phase1_independent_brain_v5.py",
+        "expected_sha256": "c599cadbdbcbb8a323fed75c059ca1cdaf5c9c153b9aa2c096ae034ab6aa2df1",
+        "observed_sha256": "c599cadbdbcbb8a323fed75c059ca1cdaf5c9c153b9aa2c096ae034ab6aa2df1",
+        "status": "MATCH"
+      },
+      {
+        "path": "runtime/tests/test_unified_workflow.py",
+        "expected_sha256": "03953c2686c58054eee0f11e0c69e6a2275272a8421596e2cea31afb8c459367",
+        "observed_sha256": "03953c2686c58054eee0f11e0c69e6a2275272a8421596e2cea31afb8c459367",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/independent_test_requirements.txt",
+        "expected_sha256": "56e6301f491d336997805ec0e824b163ce5797a708440d68f52b6c3e60d63909",
+        "observed_sha256": "56e6301f491d336997805ec0e824b163ce5797a708440d68f52b6c3e60d63909",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/legacy_test_requirements.txt",
+        "expected_sha256": "5046b8c3f28a9ef8591ebb929c2f99e8658037d0a3fdb235b475da6383c319ff",
+        "observed_sha256": "5046b8c3f28a9ef8591ebb929c2f99e8658037d0a3fdb235b475da6383c319ff",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/sign_evidence_export.py",
+        "expected_sha256": "152e45758625718cb8a31c47a7ac535472b1cbdc66772aac2ff863f77f42846f",
+        "observed_sha256": "152e45758625718cb8a31c47a7ac535472b1cbdc66772aac2ff863f77f42846f",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/verify_cli_learning.py",
+        "expected_sha256": "f3924f3badb980f470346d5aa384d8c90cfe30077b5c26616c2bc6d1b208a326",
+        "observed_sha256": "f3924f3badb980f470346d5aa384d8c90cfe30077b5c26616c2bc6d1b208a326",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/verify_forecast_cli.py",
+        "expected_sha256": "747bb5f698bc636238669f68d24e011a9bc1144af9d6452caafd861781cc3db6",
+        "observed_sha256": "747bb5f698bc636238669f68d24e011a9bc1144af9d6452caafd861781cc3db6",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/verify_overlay.sh",
+        "expected_sha256": "ac250f5beeecb7bc370ef5b5e8227f95329b2abb0d427c7a6cd2acdc0769df9c",
+        "observed_sha256": "ac250f5beeecb7bc370ef5b5e8227f95329b2abb0d427c7a6cd2acdc0769df9c",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/verify_representative_integration.py",
+        "expected_sha256": "16c49806720f174b353c272d3c202b9d73ba937431df77f414d87645620b0385",
+        "observed_sha256": "16c49806720f174b353c272d3c202b9d73ba937431df77f414d87645620b0385",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/verify_runtime.py",
+        "expected_sha256": "d28f5c67158a684070a23fab474931a22c30eae9ba6e1de9e6e8f16dae5f24b3",
+        "observed_sha256": "d28f5c67158a684070a23fab474931a22c30eae9ba6e1de9e6e8f16dae5f24b3",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/verify_signed_source_cli.py",
+        "expected_sha256": "436758cfa652bd4f5219d6ba55c04239bf77b272ed560aafeecb11d4e10e9be8",
+        "observed_sha256": "436758cfa652bd4f5219d6ba55c04239bf77b272ed560aafeecb11d4e10e9be8",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/verify_v4_upgrade.py",
+        "expected_sha256": "a70c0d9aa7670bfb6319ffc9304e245bfd12e09b7b74e3ca5bfcc561ff9c5437",
+        "observed_sha256": "a70c0d9aa7670bfb6319ffc9304e245bfd12e09b7b74e3ca5bfcc561ff9c5437",
+        "status": "MATCH"
+      },
+      {
+        "path": "verification/verify_workflow_cli.py",
+        "expected_sha256": "322e99f59aab7c74120464de2304013069b88777b7b964a0598a202f630e834b",
+        "observed_sha256": "322e99f59aab7c74120464de2304013069b88777b7b964a0598a202f630e834b",
+        "status": "MATCH"
+      }
+    ],
+    "missing": [],
+    "extra_excluding_manifest": [],
+    "mismatched": [],
+    "duplicate_zip_paths": []
+  }
+}
