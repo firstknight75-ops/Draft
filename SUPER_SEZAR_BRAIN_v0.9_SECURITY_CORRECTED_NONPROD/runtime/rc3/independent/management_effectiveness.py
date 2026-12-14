@@ -89,9 +89,17 @@ class ManagementEffectiveness:
             has_assignment_event = any(event["action"] == "case_assign" for event in history)
             has_measure_event = any(event["action"] == "case_measure" for event in history)
             history_complete = has_assignment_event and (not item["outcome_id"] or has_measure_event)
+            has_future_state_event = any(event["recorded_at"][:10] > as_of for event in history)
             if not history_complete:
-                state_at_cutoff = item["state"]
-            if history_complete and not any(event["action"] == "case_measure" for event in visible_history):
+                if has_future_state_event:
+                    state_at_cutoff = (state_map[visible_history[-1]["action"]]
+                                       if visible_history else "UNKNOWN_HISTORY")
+                else:
+                    state_at_cutoff = item["state"]
+            if (any(event["action"] == "case_measure" and event["recorded_at"][:10] > as_of
+                    for event in history)
+                    or (history_complete and not any(event["action"] == "case_measure"
+                                                      for event in visible_history))):
                 outcome = None
             assigned_at = next((event["recorded_at"] for event in visible_history
                                 if event["action"] == "case_assign"), None)
@@ -195,7 +203,8 @@ class ManagementEffectiveness:
                     relative_variance_reason = "ZERO_TARGET"
             rows.append({
                 "id": item["id"], "source": "management_case", "department": item["department"],
-                "owner": item["owner"], "state": state, "assigned": state != "NOT_YET_ASSIGNED",
+                "owner": item["owner"], "state": state,
+                "assigned": state not in ("NOT_YET_ASSIGNED", "UNKNOWN_HISTORY"),
                 "state_history_complete": item.get("state_history_complete", False),
                 "approved": state in ("APPROVED", "MEASURED", "CLOSED"),
                 "executed": state in ("MEASURED", "CLOSED") or item.get("executed_at") is not None,
@@ -252,7 +261,9 @@ class ManagementEffectiveness:
                 "assigned_at": None, "completed_at": None,
             })
         counts = {
-            "planned": len(inputs["captured"]["issues"]),
+            "planned": len(rows),
+            "planned_cases": len(inputs["captured"]["cases"]),
+            "planned_issues": len(inputs["captured"]["issues"]),
             "assigned": sum(row["assigned"] for row in rows),
             "approved": sum(row["approved"] for row in rows),
             "executed": sum(row["executed"] for row in rows),
@@ -266,6 +277,7 @@ class ManagementEffectiveness:
             "unmeasured": sum(not row["measured"] for row in rows),
             "state_history_incomplete": sum(row.get("state_history_complete") is False
                                             for row in rows if row["source"] == "management_case"),
+            "unknown_historical_state": sum(row["state"] == "UNKNOWN_HISTORY" for row in rows),
         }
         denominator = counts["assigned"]
         plan_execution = (str((Decimal(counts["executed"]) / denominator * 100).quantize(Decimal("0.01")))
@@ -342,7 +354,8 @@ class ManagementEffectiveness:
                 except ValueError:
                     pass
         return {
-            "period": {"start": start, "end": end, "as_of": as_of},
+            "period": {"start": start, "end": end, "as_of": as_of,
+                       "status": "COMPLETE" if as_of >= end else "INCOMPLETE"},
             "counts": counts, "plan_vs_execution": {"execution_rate_percent": plan_execution,
                 "definition": "executed commitments / assigned commitments; separate from target achievement"},
             "target_achievement": {"rate_percent": target_achievement, "eligible_measured": eligible,
@@ -380,8 +393,8 @@ class ManagementEffectiveness:
                  department=None, owner=None, context_version="CURRENT", policy_version="management-effectiveness/v1"):
         self._scope(actor, company)
         start, end, cut = self._day(period_start), self._day(period_end), self._day(as_of)
-        if start > end or cut < end:
-            raise ValueError("period must be ordered and the cut-off must include the complete period")
+        if start > end or cut < start:
+            raise ValueError("period must be ordered and the cut-off must not precede its start")
         if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
             raise ValueError("bounded request_id is required for idempotency")
         for value in (department, owner, context_version, policy_version):
@@ -461,6 +474,18 @@ class ManagementEffectiveness:
             raise ValueError("period comparison requires identical scope and policy/context versions")
         if a["period_end"] >= b["period_start"] and b["period_end"] >= a["period_start"]:
             raise ValueError("periods must not overlap")
+        if (first["result"]["period"]["status"] != "COMPLETE"
+                or second["result"]["period"]["status"] != "COMPLETE"):
+            raise ValueError("period comparison is unavailable while either period is incomplete")
+        from calendar import monthrange
+        def full_month(period):
+            first_day, last_day = date.fromisoformat(period["period_start"]), date.fromisoformat(period["period_end"])
+            return first_day.day == 1 and last_day.day == monthrange(last_day.year, last_day.month)[1]
+        same_calendar_month_shape = full_month(a) and full_month(b)
+        same_duration = (date.fromisoformat(a["period_end"]) - date.fromisoformat(a["period_start"])) == (
+            date.fromisoformat(b["period_end"]) - date.fromisoformat(b["period_start"]))
+        if not (same_calendar_month_shape or same_duration):
+            raise ValueError("period comparison requires equal-duration or complete-calendar-month periods")
         first_metrics = first["result"]["target_achievement"]["metric_definitions"]
         second_metrics = second["result"]["target_achievement"]["metric_definitions"]
         if first_metrics and second_metrics and first_metrics != second_metrics:
