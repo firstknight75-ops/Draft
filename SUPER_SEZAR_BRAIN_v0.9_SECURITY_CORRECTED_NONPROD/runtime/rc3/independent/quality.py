@@ -8,7 +8,7 @@ from .intelligence import Intelligence, snapshot
 from .operations import Cases
 
 RUBRIC = {"evidence", "assumptions", "alternatives", "risk", "policy", "traceability"}
-RATINGS = {"ADEQUATE", "WEAK", "UNKNOWN"}
+RATINGS = {"ADEQUATE", "WEAK", "UNKNOWN", "NOT_ASSESSABLE"}
 
 
 class Quality(Intelligence):
@@ -274,6 +274,21 @@ class Quality(Intelligence):
             delta = actual - expected
             forecast_accuracy = {"status": "NOT_ASSESSABLE",
                                  "reason": "NO_LINKED_MULTI_PERIOD_FORECAST"}
+            forecast_version = trace.get("forecast_version")
+            if forecast_version is not None:
+                from .forecast import Forecasts
+
+                forecasts = Forecasts(self.brain)
+                forecast = forecasts.read(actor, forecast_version)
+                scored = forecasts._score(conn, forecast_version, evidence_ids)
+                if scored["unmatched_forecast_days"]:
+                    forecast_accuracy = {"status": "NOT_ASSESSABLE", "reason": "INCOMPLETE_HORIZON",
+                                         "forecast_version": forecast_version}
+                else:
+                    forecast_accuracy = {"status": "ASSESSABLE", "forecast_version": forecast_version,
+                                         "actual_evidence_ids": scored["actual_evidence_ids"],
+                                         "metrics": scored["metrics"], "unit": forecast["subject"][-1],
+                                         "horizon": len(forecast["forecast"])}
             learning_body = {
                 "decision_id": decision_id, "decision_checksum": row["checksum"],
                 "outcome_artifact_id": outcome["id"], "outcome_evidence_ids": evidence_ids,

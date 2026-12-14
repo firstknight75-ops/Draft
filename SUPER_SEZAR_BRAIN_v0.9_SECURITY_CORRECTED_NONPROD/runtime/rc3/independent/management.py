@@ -125,7 +125,7 @@ class Management:
         elif action == "propose":
             base = {"strategy_snapshot_id", "measurement"}
             integrated = base | {"conflict_snapshot_id", "portfolio_snapshot_id"}
-            if not isinstance(payload, dict) or payload.keys() not in (base, integrated):
+            if not isinstance(payload, dict) or payload.keys() - {"forecast_version"} not in (base, integrated):
                 raise ValueError("proposal requires strategy and measurement, with both conflict and portfolio snapshots when integrated")
         elif action == "learn":
             base = {"lesson", "priority"}
@@ -272,6 +272,19 @@ class Management:
             raise ValueError("measurement must bind to the issue subject and a later period")
         for field in ("baseline", "target", "expected"):
             number(m[field],signed=bool(PLAN_FIELDS.intersection(m)))
+        forecast_link = {}
+        if "forecast_version" in data:
+            from .forecast import Forecasts
+
+            version = label(data["forecast_version"])
+            require_objects_current(conn, version)
+            forecast = Forecasts(self.brain).read(actor, version)
+            if (PLAN_FIELDS.intersection(m) or forecast.get("series_kind") != "business_actual"
+                    or forecast["subject"] != [issue["company"], m["subject"], m["metric"], m["unit"]]
+                    or forecast["forecast"][0]["day"] != m["start"]
+                    or forecast["forecast"][-1]["day"] != m["end"]):
+                raise ValueError("forecast must match the approved observation subject, metric, unit and period")
+            forecast_link["forecast_version"] = version
         conflict_version = data.get("conflict_snapshot_id")
         portfolio_version = data.get("portfolio_snapshot_id")
         if (conflict_version is None) != (portfolio_version is None):
@@ -286,7 +299,7 @@ class Management:
                                "conflict_snapshot_id": conflict_version,
                                "portfolio_snapshot_id": portfolio_version,
                                "integration_status": "COMPLETE" if integration else "INCOMPLETE",
-                               "recommendation": result["ranking"][0], "measurement": m})
+                               "recommendation": result["ranking"][0], "measurement": m, **forecast_link})
         identifier = fingerprint([issue["id"], issue["revision"], proposal["id"]])
         trace = {"contract": "DecisionRevision/v1", "company": issue["company"], "decision_id": identifier,
                  "issue_id": issue["id"], "revision": issue["revision"] + 1, "proposal_id": proposal["id"],
@@ -294,7 +307,7 @@ class Management:
                  "conflict_snapshot_id": conflict_version, "portfolio_snapshot_id": portfolio_version,
                  "integration_status": "COMPLETE" if integration else "INCOMPLETE",
                  "alternatives": alternatives, "evaluation": result, "objectives": inputs["strategy"],
-                 "recommendation": result["ranking"][0], "measurement": m,
+                 "recommendation": result["ranking"][0], "measurement": m, **forecast_link,
                  "uncertainty": "scenario impacts are supplied estimates, not attributed causal effects"}
         conn.execute("INSERT INTO decisions VALUES (?,?,?)", (identifier, stable(trace), fingerprint(trace)))
         conn.execute("INSERT INTO general_decision_revisions VALUES (?,?,?,?)",
@@ -322,6 +335,8 @@ class Management:
             raise PermissionError("human approval requires linked strategic, conflict and portfolio snapshots")
         require_objects_current(conn, issue["id"], trace["strategy_snapshot_id"],
                                  trace["conflict_snapshot_id"], trace["portfolio_snapshot_id"])
+        if "forecast_version" in trace:
+            require_objects_current(conn, trace["forecast_version"])
         self._validate_decision_intelligence(
             actor, issue["company"], trace["strategy_snapshot_id"], trace["conflict_snapshot_id"],
             trace["portfolio_snapshot_id"], trace["recommendation"])

@@ -108,7 +108,9 @@ The existing `management_enqueue`, `management_step`, and `management_read` oper
 A proposal may be created from a strategic snapshot alone for compatibility, but its trace is marked `INCOMPLETE` and it cannot be human-approved. An integrated proposal supplies all of:
 - `strategy_snapshot_id`
 - `conflict_snapshot_id`
-- `portfolio_snapshot_id)
+- `portfolio_snapshot_id`
+
+A proposal may pin an existing `forecast_version` on its immutable decision trace. For the business-actual measurement contract, the forecast must match company, subject, metric, unit and the entire approved measurement period. Entity-observation forecasts are outside this input contract.
 
 The three snapshots must be same-company, use the same context revision, have approved policies, and the portfolio's feasible allocation must contain the recommendation. The immutable `DecisionRevision/v1` trace records all three identifiers. Approval revalidates the linked snapshots and requires a different reviewer from the proposer.
 
@@ -123,7 +125,7 @@ The following operations accept a general management `decision_id`:
 
 ### `quality_review_decision`
 
-Input: `decision_id`, six independent ratings (`evidence`, `assumptions`, `alternatives`, `risk`, `policy`, `traceability`) with values `ADEQUATE`, `WEAK`, or `UNKNOWN), and rationale.
+Input: `decision_id`, six independent ratings (`evidence`, `assumptions`, `alternatives`, `risk`, `policy`, `traceability`) with values `ADEQUATE`, `WEAK`, `UNKNOWN`, or `NOT_ASSESSABLE`), and rationale.
 
 Output: Immutable `decision_quality/v1` snapshot bound to the decision checksum. It must be recorded before execution and cannot be overwritten.
 
@@ -135,7 +137,7 @@ Output:
 - Immutable realized-outcome receipt bound to the decision checksum and measured outcome artifact.
 - Expected versus actual value and delta, independently corroborated execution reference, external factors, and forecast accuracy status.
 - Forecast accuracy is `NOT_ASSESSABLE` unless a compatible forecast/evidence horizon is available.
-- A `decision_learning_input/v1` snapshot is created with publication explicitly `NOT_AUTHORIZED`. In this management-specific operation, forecast accuracy remains `NOT_ASSESSABLE` because no linked multi-period forecast input is accepted by the contract.
+- The learning input records forecast metrics when the proposal pinned a compatible business forecast and the measured evidence covers its complete horizon. Historical decisions without a link remain readable and report `NOT_ASSESSABLE`.
 
 Errors and escalation:
 - Measurement is rejected if decision-time quality was not frozen, execution lacks independent corroboration, outcome evidence does not match the approved measurement, or external-factor evidence is invalid.

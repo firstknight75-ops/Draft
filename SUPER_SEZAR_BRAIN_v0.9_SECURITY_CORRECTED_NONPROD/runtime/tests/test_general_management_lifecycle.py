@@ -116,6 +116,12 @@ class ManagementAcceptance(unittest.TestCase):
         return row
 
     def apply(self, actor, issue, action, revision, payload=None, state="COMPLETED"):
+        if action == "learn" and state == "COMPLETED" and "quality_input_snapshot_id" not in payload:
+            decision_id = self.call("auditor", "management_read", {"issue_id": issue})["issue"]["decision_id"]
+            assessment = self.call("auditor", "quality_measure_decision", {
+                "decision_id": decision_id, "request_id": "quality-" + issue,
+                "external_factors": [], "attribution": "UNKNOWN", "rationale": "Measured fixture"})
+            payload = {**payload, "quality_input_snapshot_id": assessment["learning_input"]["snapshot_id"]}
         token = self.enqueue(actor, issue, action, revision, payload)
         row = self.step()
         self.assertEqual((row["event_id"], row["state"]), (token["event_id"], state), row)
@@ -156,16 +162,56 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(opened["body"]["lineage"][evidence["id"]]["revenue"]["column"], "revenue")
         options = {name: {"effects": {"value": value}, "evidence_ids": [evidence["id"]],
                           "assumptions": ["bound scenario estimate"]} for name, value in (("adjust", 30), ("inaction", 0))}
-        strategy = self.call("owner", "strategic_evaluate", {"company": "ACME", "strategy": {
-            "value": {"unit": "IQD", "horizon": "short", "direction": "maximize", "reference": 0,
-                      "scale": 10, "weight": 1, "priority": 0, "minimum": 0, "maximum": None}},
-            "alternatives": options})
+        objectives = {"value": {"unit": "IQD", "horizon": "short", "direction": "maximize",
+                                "reference": 0, "scale": 10, "weight": 1, "priority": 0,
+                                "minimum": 0, "maximum": None}}
+        context_version = "management-acceptance/v1"
+
+        def approve(kind, definition):
+            return self.call("approver", "policy_approve", {
+                "company": "ACME", "kind": kind, "definition": definition,
+                "approval_reference": "fixture-independent-approval"})["policy_version"]
+
+        strategic_policy = approve("strategic_alignment", {"strategy": objectives, "constraints": []})
+        strategy = self.call("owner", "strategic_evaluate", {
+            "company": "ACME", "strategy": objectives, "alternatives": options,
+            "policy_version": strategic_policy, "context_version": context_version})
+        capacities = {"crew": 1}
+        conflict_policy = {
+            "horizon": "day", "capacity": capacities, "relationships": [],
+            "strategy_snapshot_id": strategy["version"], "context_version": context_version,
+        }
+        issues = {key: {"value": value, "priority": value, "resources": {"crew": 1},
+                        "objectives": ["value"]} for key, value in (("adjust", 30), ("inaction", 0))}
+        conflict = self.call("owner", "conflict_evaluate", {
+            **conflict_policy, "company": "ACME", "issues": issues,
+            "policy_version": approve("conflict_resolution", conflict_policy)})
+        decisions = {key: {"value": item["value"], "attention": item["priority"],
+                           "resources": item["resources"], "requires": [],
+                           "evidence_ids": [evidence["id"]],
+                           "attention_factors": dict.fromkeys(
+                               ("impact", "expected_loss", "risk", "urgency", "dependency_impact", "confidence"),
+                               "0.5")} for key, item in issues.items()}
+        portfolio_policy = {
+            "horizon": "day", "unit": "IQD", "capacity": capacities, "decisions": decisions,
+            "conflicts": [], "conflict_snapshot_id": conflict["version"],
+            "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
+            "context_version": context_version,
+        }
+        allocation = self.call("owner", "portfolio_evaluate", {
+            **portfolio_policy, "company": "ACME", "policy_version": approve("portfolio_allocation", portfolio_policy)})
         measurement = {"subject": subject, "metric": "contribution", "unit": "IQD",
                        "baseline": 40, "target": 60, "expected": 65, "start": self.today, "end": self.today}
         if entity_type:
             measurement.update(entity_type=entity_type,currency="IQD",aggregation="sum")
         decision = self.apply("owner", subject, "propose", 1,
-                              {"strategy_snapshot_id": strategy["version"], "measurement": measurement})
+                              {"strategy_snapshot_id": strategy["version"], "measurement": measurement,
+                               "conflict_snapshot_id": conflict["version"],
+                               "portfolio_snapshot_id": allocation["version"]})
+        self.call("approver", "quality_review_decision", {
+            "decision_id": decision["id"],
+            "ratings": dict.fromkeys(("evidence", "assumptions", "alternatives", "risk", "policy", "traceability"), "ADEQUATE"),
+            "rationale": "Independent acceptance fixture"})
         self.validate("DecisionRevision", decision["body"])
         self.assertEqual(decision["body"]["recommendation"], "adjust")
         self.assertEqual(self.call("auditor", "replay", {"decision_id": decision["id"]}), decision["body"])
@@ -352,7 +398,7 @@ class ManagementAcceptance(unittest.TestCase):
         rejected, _ = self.prepare("replaceable")
         self.apply("approver", "replaceable", "reject", 2,
                    {"decision_hash": rejected["decision_hash"], "reason": "Review alternatives again"})
-        payload = {key: rejected["body"][key] for key in ("strategy_snapshot_id", "measurement")}
+        payload = {key: rejected["body"][key] for key in ("strategy_snapshot_id", "conflict_snapshot_id", "portfolio_snapshot_id", "measurement")}
         replacement = self.apply("owner", "replaceable", "propose", 3, payload)
         self.assertNotEqual(rejected["id"], replacement["id"])
         self.apply("approver", "replaceable", "approve", 4,

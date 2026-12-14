@@ -303,6 +303,38 @@
         },
         "measurement": {
           "$ref": "#/$defs/MeasurementPlan"
+        },
+        "forecast_version": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "conflict_snapshot_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "portfolio_snapshot_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "integration_status": {
+          "enum": [
+            "COMPLETE",
+            "INCOMPLETE"
+          ]
         }
       },
       "additionalProperties": false
@@ -384,6 +416,38 @@
           "minLength": 1,
           "maxLength": 512,
           "pattern": "\\S"
+        },
+        "forecast_version": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "conflict_snapshot_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "portfolio_snapshot_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "integration_status": {
+          "enum": [
+            "COMPLETE",
+            "INCOMPLETE"
+          ]
         }
       },
       "additionalProperties": false
@@ -804,6 +868,12 @@
               "type": "null"
             }
           ]
+        },
+        "quality_assessment": {
+          "type": [
+            "object",
+            "null"
+          ]
         }
       },
       "additionalProperties": false
@@ -1043,9 +1113,29 @@
                   },
                   "measurement": {
                     "$ref": "#/$defs/MeasurementPlan"
+                  },
+                  "conflict_snapshot_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "portfolio_snapshot_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "forecast_version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
                   }
                 },
-                "additionalProperties": false
+                "additionalProperties": false,
+                "dependentRequired": {
+                  "conflict_snapshot_id": [
+                    "portfolio_snapshot_id"
+                  ],
+                  "portfolio_snapshot_id": [
+                    "conflict_snapshot_id"
+                  ]
+                }
               }
             },
             "required": [
@@ -1306,6 +1396,10 @@
                       "medium",
                       "high"
                     ]
+                  },
+                  "quality_input_snapshot_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
                   }
                 },
                 "additionalProperties": false

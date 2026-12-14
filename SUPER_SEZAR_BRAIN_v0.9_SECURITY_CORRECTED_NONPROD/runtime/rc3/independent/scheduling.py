@@ -2,6 +2,7 @@
 from decimal import Decimal, localcontext
 import heapq
 
+from .data import fingerprint
 from .intelligence import Intelligence, number, snapshot
 
 
@@ -160,6 +161,14 @@ class Scheduling(Intelligence):
                     "search_method":"deterministic_branch_and_bound",
                     "search_exact":result["status"]=="OPTIMAL",
                     "search_limit":node_budget}
+            return snapshot(self.brain,conn,actor,"period_schedule/v1",company,
+                            {"periods":periods,"capacities":capacities,"initiatives":initiatives,
+                             "node_budget":node_budget,
+                             "priority_policy_version":priority_policy_version,
+                             "policy_version":active_policy_version,
+                             "policy_approval_status":policy_approval_status,
+                             "context_version":context_version},result)
+
     def explain(self, actor, version):
         saved = self.read(actor, version)
         if saved["kind"] != "period_schedule/v1":
@@ -176,11 +185,3 @@ class Scheduling(Intelligence):
                 "policy_approval_status": saved["result"]["policy_approval_status"],
                 "schedule_eligible": saved["result"]["schedule_eligible"],
                 "escalation_required": saved["result"]["escalation_required"]}
-
-            return snapshot(self.brain,conn,actor,"period_schedule/v1",company,
-                            {"periods":periods,"capacities":capacities,"initiatives":initiatives,
-                             "node_budget":node_budget,
-                             "priority_policy_version":priority_policy_version,
-                             "policy_version":active_policy_version,
-                             "policy_approval_status":policy_approval_status,
-                             "context_version":context_version},result)

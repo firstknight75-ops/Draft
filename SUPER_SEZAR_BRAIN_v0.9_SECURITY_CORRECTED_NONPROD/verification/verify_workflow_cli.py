@@ -11,7 +11,7 @@ import tempfile
 
 def verify():
     from base64 import b64encode
-    from datetime import datetime, timezone
+    from datetime import datetime, timezone, timedelta
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
@@ -140,6 +140,19 @@ def verify():
             "context_version": "CLI-CONTEXT-1"})
         assert management_portfolio["result"]["allocation_eligible"]
         today = datetime.now(timezone.utc).date().isoformat()
+        training = [
+            {"company": "A", "product": "P", "day": (datetime.fromisoformat(today).date()
+             - timedelta(days=offset)).isoformat(), "metric": "sales", "unit": "units", "units": "100"}
+            for offset in (3, 2, 1)
+        ]
+        training_records = call("operator", "ingest", {
+            "kind": "business_actual", "source": "pre-decision forecast",
+            "rows": training, "mapping": {name: name for name in training[0]}, "as_of": today,
+        })["records"]
+        forecast = call("operator", "forecast_create", {
+            "evidence_ids": [item["id"] for item in training_records],
+            "model": "moving-average-daily/v1", "kind": "business_actual", "window": 2, "horizon": 1,
+        })
         opened = call("operator", "management_enqueue", {
             "event_id": "B03-M-OPEN", "issue_id": "B03-ISSUE", "action": "open",
             "expected_revision": 0, "payload": {
@@ -149,15 +162,25 @@ def verify():
         assert opened["state"] == "QUEUED"
         opened_result = call("auditor", "management_step", {})
         assert opened_result["state"] == "COMPLETED"
+        proposal_payload = {
+            "strategy_snapshot_id": management_strategy["version"],
+            "conflict_snapshot_id": management_conflict["version"],
+            "portfolio_snapshot_id": management_portfolio["version"],
+            "forecast_version": forecast["version"],
+            "measurement": {"subject": "P", "metric": "sales", "unit": "units",
+                            "baseline": "10", "target": "12", "expected": "12",
+                            "start": today, "end": today},
+        }
+        incompatible = {**proposal_payload, "measurement": {
+            **proposal_payload["measurement"], "unit": "IQD"}}
+        call("operator", "management_enqueue", {
+            "event_id": "B03-M-FORECAST-UNIT-MISMATCH", "issue_id": "B03-ISSUE",
+            "action": "propose", "expected_revision": 1, "payload": incompatible})
+        rejected = call("auditor", "management_step", {})
+        assert rejected["state"] == "DEAD" and "metric, unit and period" in rejected["reason"], rejected
         proposed = call("operator", "management_enqueue", {
             "event_id": "B03-M-PROPOSE", "issue_id": "B03-ISSUE", "action": "propose",
-            "expected_revision": 1, "payload": {
-                "strategy_snapshot_id": management_strategy["version"],
-                "conflict_snapshot_id": management_conflict["version"],
-                "portfolio_snapshot_id": management_portfolio["version"],
-                "measurement": {"subject": "P", "metric": "sales", "unit": "units",
-                                "baseline": "10", "target": "12", "expected": "12",
-                                "start": today, "end": today}}})
+            "expected_revision": 1, "payload": proposal_payload})
         assert proposed["state"] == "QUEUED"
         proposal_result = call("auditor", "management_step", {})
         assert proposal_result["state"] == "COMPLETED"
@@ -185,6 +208,7 @@ def verify():
         assert management_state["artifacts"][-1]["kind"] == "Approval/v1"
 
         # Full approval -> execution request -> independently signed receipts -> measured outcome -> reviewed learning.
+        Path(directory, "execution-outbox").mkdir(mode=0o700)
         issuer_entries = {}
         private_keys = {}
         for issuer, role in (("executor-main", "executor"), ("observer-independent", "observer")):
@@ -238,18 +262,26 @@ def verify():
         actual = call("operator", "ingest", {
             "kind": "business_actual", "source": "signed execution outcome fixture",
             "rows": [{"company": "A", "product": "P", "day": today,
-                      "metric": "sales", "unit": "IQD", "units": "110"}],
+                      "metric": "sales", "unit": "units", "units": "110"}],
             "mapping": {"company": "company", "product": "product", "day": "day",
                         "metric": "metric", "unit": "unit", "units": "units"},
             "as_of": today})["records"][0]["id"]
         measured = management_step("B03-M-MEASURE", "measure", 9, "operator", {
             "evidence_id": actual, "external_factors": [],
             "uncertainty": "Observed outcome follows independently corroborated execution."})
-        assert measured["kind"] == "OutcomeMeasurement/v1"
+        assert measured["body"]["contract"] == "OutcomeMeasurement/v1"
         quality_outcome = call("auditor", "quality_measure_decision", {
             "decision_id": proposal_body["decision_id"], "request_id": "B03-QUALITY-OUTCOME-1",
             "external_factors": [], "attribution": "UNKNOWN",
             "rationale": "Outcome is measured, but causal attribution is not established."})
+        accuracy = quality_outcome["forecast_accuracy"]
+        assert proposal_body["forecast_version"] == forecast["version"]
+        assert accuracy["status"] == "ASSESSABLE"
+        assert accuracy["forecast_version"] == forecast["version"]
+        assert accuracy["actual_evidence_ids"] == [actual]
+        assert accuracy["metrics"]["count"] == 1
+        assert accuracy["metrics"]["mae"] == "10"
+        assert accuracy["unit"] == "units"
         management_step("B03-M-CLOSE", "close", 10, "reviewer", {})
         management_step("B03-M-LEARN", "learn", 11, "operator", {
             "lesson": "Retain the approved plan when the measured sales target is achieved.",
@@ -257,7 +289,7 @@ def verify():
             "quality_input_snapshot_id": quality_outcome["learning_input"]["snapshot_id"]})
         management_step("B03-M-LEARN-APPROVE", "approve_learning", 12, "reviewer", {})
         published = management_step("B03-M-LEARN-PUBLISH", "publish_learning", 13, "reviewer", {})
-        assert published["kind"] == "LearningPublication/v1"
+        assert published["body"]["contract"] == "LearningPublication/v1"
         completed_management = call("auditor", "management_read", {"issue_id": "B03-ISSUE"})
         assert completed_management["issue"]["stage"] == "LEARNING_ACTIVE"
         assert any(item["kind"] == "OutcomeMeasurement/v1" for item in completed_management["artifacts"])
@@ -265,6 +297,7 @@ def verify():
         learning_artifact = next(item for item in completed_management["artifacts"]
                                  if item["kind"] == "LearningProposal/v1")
         assert learning_artifact["body"]["quality_assessment"]["snapshot_id"] == quality_outcome["learning_input"]["snapshot_id"]
+        assert learning_artifact["body"]["quality_assessment"]["body"]["forecast_accuracy"] == accuracy
         quality_report = call("auditor", "quality_report_decision", {"decision_id": proposal_body["decision_id"]})
         assert quality_report["quality_at_decision"]["version"] == quality_at_decision["version"]
         assert quality_report["outcome"]["outcome_artifact_id"] == measured["id"]
@@ -320,11 +353,14 @@ def verify():
             "C": {"value": "15", "attention": "70", "resources": {"team": "1"},
                   "requires": [], "evidence_ids": [evidence]}
         }
+        for row in portfolio_decisions.values():
+            row["attention_factors"] = dict.fromkeys(
+                ("impact", "expected_loss", "risk", "urgency", "dependency_impact", "confidence"), "0.5")
         portfolio_definition = {"horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
                                 "decisions": portfolio_decisions, "conflicts": [["A", "C"]],
                                 "conflict_snapshot_id": pair_conflict["version"],
-                                "attention_policy_version": "declared-attention/v1",
-                                "context_version": None}
+                                "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
+                                "context_version": "CLI-CONTEXT-1"}
         portfolio_policy = call("reviewer", "policy_approve", {
             "company": "A", "kind": "portfolio_allocation", "definition": portfolio_definition,
             "approval_reference": "CLI-OWNER-PORTFOLIO-1"})
@@ -332,7 +368,9 @@ def verify():
             "company": "A", "horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
             "decisions": portfolio_decisions, "conflicts": [],
             "conflict_snapshot_id": pair_conflict["version"],
-            "policy_version": portfolio_policy["policy_version"], "context_version": "CLI-CONTEXT-1"})
+            "policy_version": portfolio_policy["policy_version"],
+            "attention_policy_version": portfolio_definition["attention_policy_version"],
+            "context_version": "CLI-CONTEXT-1"})
         assert portfolio["result"]["feasible_portfolio_allocation"]["decisions"] == ["A", "B"]
         portfolio_read = call("operator", "portfolio_explain", {"version": portfolio["version"]})
         assert portfolio_read["allocation_eligible"] is True

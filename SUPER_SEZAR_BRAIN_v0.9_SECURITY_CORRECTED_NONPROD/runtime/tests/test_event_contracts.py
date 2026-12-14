@@ -241,7 +241,7 @@ class TypedEventContractTests(unittest.TestCase):
         body = result["result"]
         explanation = invoke(self.brain, "reviewer", "conflict_explain", {"version": result["version"]})
         self.assertEqual(explanation["dependency_cycle"], body["dependency_cycle"])
-        self.assertEqual(explanation["policy_version"], "policy/v3")
+        self.assertEqual(explanation["policy_version"], conflict_approval["policy_version"])
         self.assertEqual(body["status"], "BLOCKED")
         self.assertEqual(body["dependency_cycle"][0], body["dependency_cycle"][-1])
         self.assertIn("A", body["blocked_issues"])
@@ -331,7 +331,7 @@ class TypedEventContractTests(unittest.TestCase):
         result = Portfolio(self.brain).evaluate(
             "operator", "A", "2026-Q4", "IQD", {"team": "2"}, decisions, [],
             conflict_snapshot_id=conflict["version"], policy_version=portfolio_approval["policy_version"],
-            context_version="context/v1")
+            attention_policy_version=portfolio_definition["attention_policy_version"], context_version="context/v1")
         body = result["result"]
         self.assertEqual(body["priority_of_attention"], ["C", "B", "A"])
         self.assertTrue(body["attention_complete"])
@@ -510,8 +510,8 @@ class TypedEventContractTests(unittest.TestCase):
                          ("quality-workflow-2", "operator", inventory, "inventory", "RECOMMENDED",
                           3, "quality-decision-2", "ERP-EXEC-43", None, None))
         strong = quality.review("reviewer", "quality-workflow-2", {
-            "evidence": "STRONG", "assumptions": "STRONG", "alternatives": "STRONG",
-            "risk": "STRONG", "policy": "STRONG", "traceability": "STRONG"
+            "evidence": "ADEQUATE", "assumptions": "ADEQUATE", "alternatives": "ADEQUATE",
+            "risk": "ADEQUATE", "policy": "ADEQUATE", "traceability": "ADEQUATE"
         }, "Evidence, assumptions, alternatives and controls were independently verified.")
         with self.brain.db.transaction() as conn:
             conn.execute("UPDATE decision_workflows SET state='OUTCOME_EVALUATED',case_id=? WHERE id=?",
@@ -522,7 +522,7 @@ class TypedEventContractTests(unittest.TestCase):
             "RESOLVED", "The supply shock explains the adverse realized result.")
         second_report = quality.report("auditor", "quality-workflow-2")
         self.assertEqual(second_report["quality_at_decision"]["version"], strong["version"])
-        self.assertEqual(second_report["quality_at_decision"]["result"]["ratings"]["evidence"], "STRONG")
+        self.assertEqual(second_report["quality_at_decision"]["result"]["ratings"]["evidence"], "ADEQUATE")
         self.assertEqual(second_report["outcome"]["attribution"], "RESOLVED")
         self.assertEqual(second_report["outcome"]["actual"], "4")
         self.assertEqual(shocked["execution"]["reference"], "ERP-EXEC-43")
