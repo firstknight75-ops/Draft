@@ -50,6 +50,8 @@ class Quality(Intelligence):
             raise ValueError("invalid realized-outcome measurement contract")
         if (forecast_version is None) != (actual_evidence_ids is None):
             raise ValueError("forecast version and actual evidence must be supplied together")
+        if attribution == "RESOLVED" and not external_factors:
+            raise ValueError("resolved attribution requires documented external factors")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
             row = self._workflow(conn, workflow_id)
@@ -90,14 +92,16 @@ class Quality(Intelligence):
                                       "actual_evidence_ids": sorted(actual_evidence_ids),
                                       "metrics": scored["metrics"],
                                       "unit": "units", "horizon": len(forecast["forecast"])}
+            execution_evidence_id = (row["execution_evidence_id"]
+                                      if "execution_evidence_id" in row.keys() else None)
             result = {
                 "decision_id": row["decision_id"], "decision_checksum": decision["checksum"],
                 "outcome_evidence_id": case["outcome_id"],
                 "expected_target": outcome["expected"], "actual": outcome["actual"],
                 "target_delta": str(Decimal(outcome["actual"]) - Decimal(outcome["expected"])),
                 "execution": {"reference": row["execution_ref"],
-                             "signed_evidence_id": row["execution_evidence_id"],
-                             "status": "SIGNED_SOURCE_VERIFIED" if row["execution_evidence_id"] else
+                             "signed_evidence_id": execution_evidence_id,
+                             "status": "SIGNED_SOURCE_VERIFIED" if execution_evidence_id else
                              ("OPERATOR_ATTESTED" if row["execution_ref"] else "NOT_RECORDED")},
                 "forecast_accuracy": forecast_accuracy, "external_factors": factors,
                 "attribution": attribution, "rationale": rationale,
@@ -105,7 +109,7 @@ class Quality(Intelligence):
                                    "decision_checksum": decision["checksum"],
                                    "target_delta": str(Decimal(outcome["actual"]) - Decimal(outcome["expected"])),
                                    "execution_reference": row["execution_ref"],
-                                   "execution_evidence_id": row["execution_evidence_id"],
+                                   "execution_evidence_id": execution_evidence_id,
                                    "forecast_accuracy": forecast_accuracy,
                                    "external_factors": factors, "attribution": attribution,
                                    "learning_policy_publication": "NOT_AUTHORIZED"}
