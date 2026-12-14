@@ -304,6 +304,11 @@ class TypedEventContractTests(unittest.TestCase):
             "classification": "HARD", "source": "approved-policy", "version": "v1",
             "scope": "A", "valid_from": "2026-Q1", "valid_to": "2026-Q4",
             "left": "A", "right": "C"
+        }, {
+            "relationship_id": "portfolio-soft-tradeoff", "type": "POLICY_CONFLICT",
+            "classification": "SOFT", "source": "approved-policy", "version": "v1",
+            "scope": "A", "valid_from": "2026-Q1", "valid_to": "2026-Q4",
+            "left": "B", "right": "C"
         }]
         conflict_definition = {"horizon": "2026-Q4", "capacity": {"team": "2"},
                                "relationships": conflict_relationships,
@@ -337,6 +342,7 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["opportunities"]["C"]["opportunity_cost"], "4")
         self.assertTrue(body["allocation_exact"])
         self.assertEqual(body["conflict_snapshot_id"], conflict["version"])
+        self.assertEqual(body["soft_tradeoffs"][0]["relationship_id"], "portfolio-soft-tradeoff")
         self.assertEqual(body["policy_approval_status"], "APPROVED")
         self.assertTrue(body["allocation_eligible"])
         explanation = Portfolio(self.brain).explain("reviewer", result["version"])
