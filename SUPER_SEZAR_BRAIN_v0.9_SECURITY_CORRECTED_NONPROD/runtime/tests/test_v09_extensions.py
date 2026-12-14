@@ -60,12 +60,7 @@ class Extensions(unittest.TestCase):
             case.call("owner","detection_configure",policy,error="PermissionError")
             case.call("approver","detection_configure",policy)
             case.call("approver","detection_configure",policy,error="PermissionError")
-            with sqlite3.connect(case.data/"brain.sqlite") as db:
-                failed = db.execute(
-                    "SELECT details FROM governance_authorization_events "
-                    "WHERE state='EXECUTION_FAILED' ORDER BY sequence DESC LIMIT 1"
-                ).fetchone()
-            self.assertEqual(json.loads(failed[0])["error_type"], "ValueError")
+            case.assert_last_governance_failure("ValueError")
             obs,old=case.analysis("sales-a")
             first=case.call("auditor","detection_step")
             candidate,=first["candidate_ids"]
@@ -79,7 +74,8 @@ class Extensions(unittest.TestCase):
             self.assertEqual((row["revision"],row["advice"]["severity"]),(2,"high"))
             command={"candidate_id":candidate,"expected_revision":2,"action":"confirm","owner":"owner","subject":"sales-b"}
             case.call("owner","detection_review",command,error="PermissionError")
-            case.call("approver","detection_review",{**command,"expected_revision":1},error="ValueError")
+            case.call("approver","detection_review",{**command,"expected_revision":1},error="PermissionError")
+            case.assert_last_governance_failure("ValueError")
             issue=case.call("approver","detection_review",command)
             record=case.call("auditor","management_read",{"issue_id":issue["issue_id"]})
             self.assertEqual((record["issue"]["stage"],record["issue"]["decision_id"]),("OPEN",None))

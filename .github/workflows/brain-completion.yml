@@ -18,7 +18,7 @@ concurrency:
 jobs:
   brain-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -75,6 +75,23 @@ jobs:
               Draft202012Validator.check_schema(schema)
               print(f"VALID {path}")
           PY
+      - name: Run directly affected regression tests
+        id: affected_regressions
+        continue-on-error: true
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        env:
+          PYTHONPATH: runtime
+        run: |
+          python -m unittest \
+            tests.test_event_contracts \
+            tests.test_intelligence_v7 \
+            tests.test_market_intelligence \
+            tests.test_general_management_lifecycle \
+            tests.test_governed_evidence \
+            tests.test_phase1_independent_brain \
+            tests.test_phase1_independent_brain_v2 \
+            tests.test_v09_extensions -v
+
       - name: Run focused SQLite migration regression tests
         id: sqlite_migration
         continue-on-error: true
@@ -137,14 +154,16 @@ jobs:
       - name: Enforce all regression gates
         if: always()
         env:
+          AFFECTED_OUTCOME: ${{ steps.affected_regressions.outcome }}
           SQLITE_OUTCOME: ${{ steps.sqlite_migration.outcome }}
           D13_OUTCOME: ${{ steps.d13_governance.outcome }}
           D14_OUTCOME: ${{ steps.d14_trust.outcome }}
           UNIT_OUTCOME: ${{ steps.brain_unit_suite.outcome }}
           VERIFIER_OUTCOME: ${{ steps.standalone_verifiers.outcome }}
         run: |
-          printf 'SQLite=%s D13=%s D14=%s Unit=%s Verifiers=%s\n' \
-            "$SQLITE_OUTCOME" "$D13_OUTCOME" "$D14_OUTCOME" "$UNIT_OUTCOME" "$VERIFIER_OUTCOME"
+          printf 'Affected=%s SQLite=%s D13=%s D14=%s Unit=%s Verifiers=%s\n' \
+            "$AFFECTED_OUTCOME" "$SQLITE_OUTCOME" "$D13_OUTCOME" "$D14_OUTCOME" "$UNIT_OUTCOME" "$VERIFIER_OUTCOME"
+          test "$AFFECTED_OUTCOME" = "success"
           test "$SQLITE_OUTCOME" = "success"
           test "$D13_OUTCOME" = "success"
           test "$D14_OUTCOME" = "success"

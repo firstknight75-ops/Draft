@@ -98,6 +98,15 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertTrue(output["ok"], (op, output))
         return output["result"]
 
+    def assert_last_governance_failure(self, expected_error_type):
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            row = conn.execute(
+                "SELECT details FROM governance_authorization_events "
+                "WHERE state='EXECUTION_FAILED' ORDER BY sequence DESC LIMIT 1"
+            ).fetchone()
+        self.assertIsNotNone(row, "expected a recorded D13 execution failure")
+        self.assertEqual(json.loads(row[0])["error_type"], expected_error_type)
+
     def enqueue(self, actor, issue, action, revision, payload=None, predecessor=None, event_id=None, error=None):
         self.sequence += 1
         request = {"event_id": event_id or ("event-" + str(self.sequence)), "issue_id": issue,
@@ -325,7 +334,8 @@ class ManagementAcceptance(unittest.TestCase):
             done = self.step()
             self.assertEqual(done["state"], "COMPLETED")
             self.assertEqual(done, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
-            self.enqueue("approver", subject, "rollback_learning", 13, event_id="stable-rollback", error="ValueError")
+            self.enqueue("approver", subject, "rollback_learning", 13, event_id="stable-rollback", error="PermissionError")
+        self.assert_last_governance_failure("ValueError")
         else:
             self.apply("approver", subject, "rollback_learning", 14)
         after = self.apply("owner", subject + "-after", "open", 0, self.issue_payload(subject, analysis["version"]))
