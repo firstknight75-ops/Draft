@@ -197,6 +197,9 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertEqual(owners["owner-finance"]["commitments"], 2)
         self.assertEqual(sum(x["commitments"] for x in departments.values()), 3)
         self.assertEqual(sum(x["commitments"] for x in owners.values()), 3)
+        self.assertEqual(departments["finance"]["execution_rate_percent"], "50.00")
+        self.assertEqual(departments["finance"]["target_achievement_percent"], "100.00")
+        self.assertIsNone(departments["sales"]["target_achievement_percent"])
 
     def test_me04_period_comparison_rejects_incompatible_kpi_definitions(self):
         def save_snapshot(period_start, period_end, metric, unit, request_id):
