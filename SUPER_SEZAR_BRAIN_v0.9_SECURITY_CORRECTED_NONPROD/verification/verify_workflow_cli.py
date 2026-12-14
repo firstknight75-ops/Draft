@@ -109,7 +109,7 @@ def verify():
         assert cycle_report["dependency_cycle"][0] == cycle_report["dependency_cycle"][-1]
 
         pair_relations = [relationship("policy-ac", "POLICY_CONFLICT", "HARD", "A", "C")]
-        pair_definition = {"horizon": "2026-Q4", "capacity": {"team": "2"},
+        pair_definition = {"horizon": "2026-12", "capacity": {"team": "2"},
                            "relationships": pair_relations, "strategy_snapshot_id": strategic["version"],
                            "context_version": None}
         pair_policy = call("reviewer", "policy_approve", {
@@ -121,7 +121,7 @@ def verify():
             "C": {"value": "15", "priority": 70, "resources": {"team": "1"}, "objectives": ["sales"]}
         }
         pair_conflict = call("operator", "conflict_evaluate", {
-            "company": "A", "horizon": "2026-Q4", "capacity": {"team": "2"},
+            "company": "A", "horizon": "2026-12", "capacity": {"team": "2"},
             "issues": pair_issues, "relationships": pair_relations,
             "policy_version": pair_policy["policy_version"]})
         portfolio_decisions = {
@@ -132,7 +132,7 @@ def verify():
             "C": {"value": "15", "attention": "70", "resources": {"team": "1"},
                   "requires": [], "evidence_ids": [evidence]}
         }
-        portfolio_definition = {"horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
+        portfolio_definition = {"horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
                                 "decisions": portfolio_decisions, "conflicts": [["A", "C"]],
                                 "conflict_snapshot_id": pair_conflict["version"],
                                 "attention_policy_version": "declared-attention/v1",
@@ -141,7 +141,7 @@ def verify():
             "company": "A", "kind": "portfolio_allocation", "definition": portfolio_definition,
             "approval_reference": "CLI-OWNER-PORTFOLIO-1"})
         portfolio = call("operator", "portfolio_evaluate", {
-            "company": "A", "horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
+            "company": "A", "horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
             "decisions": portfolio_decisions, "conflicts": [],
             "conflict_snapshot_id": pair_conflict["version"],
             "policy_version": portfolio_policy["policy_version"]})
