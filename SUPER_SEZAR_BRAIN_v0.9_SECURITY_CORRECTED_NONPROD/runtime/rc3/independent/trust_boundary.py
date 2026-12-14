@@ -1,0 +1,98 @@
+"""Local trust-boundary primitives shared by the independent Brain runtime."""
+import os
+from pathlib import Path
+import stat
+import json
+from .data import fingerprint
+
+
+class TrustBoundaryError(PermissionError):
+    """A local trust boundary could not be proven."""
+
+
+def verify_private_path(path, *, directory):
+    path = Path(path)
+    if os.name != "posix":
+        raise OSError("independent runtime requires POSIX owner permissions")
+    absolute = path.absolute()
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        try:
+            item = current.lstat()
+        except OSError:
+            raise TrustBoundaryError("protected storage path is unavailable") from None
+        if stat.S_ISLNK(item.st_mode):
+            raise TrustBoundaryError("symbolic links are not trusted storage")
+    item = absolute.lstat()
+    expected = stat.S_ISDIR(item.st_mode) if directory else stat.S_ISREG(item.st_mode)
+    if not expected or item.st_uid != os.getuid() or stat.S_IMODE(item.st_mode) & 0o077:
+        raise TrustBoundaryError("storage must be private and owned by the service account")
+    if not directory and item.st_nlink != 1:
+        raise TrustBoundaryError("hard-linked protected files are not accepted")
+    return absolute
+
+
+def safe_child(directory, name):
+    if (not isinstance(name, str) or not name or name in (".", "..")
+            or "/" in name or "\\" in name or ":" in name or "\x00" in name):
+        raise TrustBoundaryError("protected file name must be a simple local name")
+    base = verify_private_path(directory, directory=True)
+    candidate = base / name
+    if candidate.parent != base:
+        raise TrustBoundaryError("protected path escaped its workspace")
+    return candidate
+
+
+def read_private(path, *, max_bytes=1048576):
+    path = verify_private_path(path, directory=False)
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except OSError:
+        raise TrustBoundaryError("protected file could not be opened safely") from None
+    try:
+        item = os.fstat(descriptor)
+        if (not stat.S_ISREG(item.st_mode) or item.st_uid != os.getuid()
+                or stat.S_IMODE(item.st_mode) & 0o077 or item.st_nlink != 1):
+            raise TrustBoundaryError("protected file changed during access")
+        if item.st_size > max_bytes:
+            raise TrustBoundaryError("protected file exceeds its size limit")
+        chunks, total = [], 0
+        while True:
+            chunk = os.read(descriptor, min(65536, max_bytes + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+            if total > max_bytes:
+                raise TrustBoundaryError("protected file exceeds its size limit")
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
+
+
+def verify_database(connection):
+    if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+        raise TrustBoundaryError("database integrity check failed")
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version >= 9:
+        from . import audit_integrity
+        audit_integrity.verify(connection)
+    if version >= 15:
+        previous = "0" * 64
+        rows = connection.execute("SELECT * FROM governance_events ORDER BY sequence").fetchall()
+        for row in rows:
+            body = {"company": row["company"], "entity_type": row["entity_type"],
+                    "entity_id": row["entity_id"], "state": row["state"],
+                    "actor": row["actor"], "details": json.loads(row["details"]),
+                    "previous_hash": previous, "created_at": row["created_at"]}
+            digest = fingerprint(["brain.governance-event/v1", body])
+            if row["previous_hash"] != previous or row["event_hash"] != digest:
+                raise TrustBoundaryError("governance audit integrity check failed")
+            previous = digest
+    return {"verified": True, "schema_version": version}
+
+
+def verify_local(brain):
+    return verify_database(brain.db.connection)

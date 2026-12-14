@@ -8,6 +8,7 @@ import time
 
 from .catalog import skill_manifest
 from .data import stable
+from .trust_boundary import read_private, safe_child
 
 
 def settings(directory, verify_private):
@@ -15,7 +16,7 @@ def settings(directory, verify_private):
     if not path.exists() and not path.is_symlink():
         return {}
     verify_private(path, directory=False)
-    value = json.loads(path.read_text(encoding="utf-8"))
+    value = json.loads(read_private(path, max_bytes=65536).decode("utf-8"))
     if not isinstance(value, dict) or value.keys() - {"company", "require_mfa", "skill_key_sha256", "require_signed_evidence"}:
         raise ValueError("invalid deployment settings")
     if (not isinstance(value.get("company"), str) or not value["company"].strip()
@@ -65,7 +66,7 @@ def totp_at(secret, counter):
 def mfa_counter(directory, actor, code, verify_private, mapping_cipher, now=None):
     path = directory / "mfa_secrets.json"
     verify_private(path, directory=False)
-    sealed = json.loads(path.read_text(encoding="utf-8"))[actor]
+    sealed = json.loads(read_private(path, max_bytes=65536).decode("utf-8"))[actor]
     try:
         secret = base64.b32decode(mapping_cipher.unseal(actor, "totp-storage/v1", sealed)["secret"])
     except Exception as exc:
@@ -93,9 +94,8 @@ def verify_skill_release(directory, verify_private, pin, company, kind, body):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
-    if not pin:
-        raise PermissionError("skill publisher key is not configured")
-    if (not isinstance(body, dict) or body.keys() != {"manifest", "signature"}
+    if (not isinstance(body, dict) or body.keys() not in
+            ({"manifest", "signature"}, {"manifest", "signature", "key_id"})
             or not isinstance(body["manifest"], dict)):
         raise ValueError("signed skill manifest required")
     manifest = body["manifest"]
@@ -105,15 +105,47 @@ def verify_skill_release(directory, verify_private, pin, company, kind, body):
     expected = skill_manifest(company, kind, version)
     if manifest != expected:
         raise ValueError("skill contract or dependencies are incompatible with this runtime")
-    location = directory / "skill_issuer_public.pem"
-    verify_private(location, directory=False)
-    encoded = location.read_bytes()
-    if not hmac.compare_digest(sha256(encoded).hexdigest(), pin):
-        raise PermissionError("skill public key does not match its configured pin")
+    registry_path = directory / "skill_issuer_keys.json"
+    if registry_path.exists() or registry_path.is_symlink():
+        registry = json.loads(read_private(registry_path, max_bytes=65536).decode("utf-8"))
+        key_id = body.get("key_id")
+        if not isinstance(registry, dict) or not isinstance(key_id, str):
+            raise PermissionError("versioned skill trust key identifier required")
+        entry = registry.get(key_id)
+        if (not isinstance(entry, dict) or entry.get("status") != "ACTIVE"
+                or not {"public_key_file", "public_key_sha256", "valid_from", "expires_at"} <= entry.keys()):
+            raise PermissionError("skill signing key is untrusted or revoked")
+        from .entitlement import utc
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        if not utc(entry["valid_from"]) <= now < utc(entry["expires_at"]):
+            raise PermissionError("skill signing key is outside its validity interval")
+        location = safe_child(directory, entry["public_key_file"])
+        encoded = read_private(location, max_bytes=4096)
+        expected_pin = entry["public_key_sha256"]
+        signed_payload = stable({"contract": "brain.skill-signature/v2", "key_id": key_id,
+                                 "purpose": "skill-release", "source": key_id,
+                                 "scope": {"company": company, "kind": kind},
+                                 "version": version, "manifest": manifest}).encode()
+    else:
+        if body.keys() != {"manifest", "signature"} or not pin:
+            raise PermissionError("legacy skill signature requires its configured pinned key")
+        location = safe_child(directory, "skill_issuer_public.pem")
+        verify_private(location, directory=False)
+        encoded = read_private(location, max_bytes=4096)
+        expected_pin = pin
+        signed_payload = stable(manifest).encode()
+    if not isinstance(expected_pin, str) or not hmac.compare_digest(sha256(encoded).hexdigest(), expected_pin):
+        raise PermissionError("skill public key does not match its trusted pin")
     key = load_pem_public_key(encoded)
     if not isinstance(key, Ed25519PublicKey):
         raise PermissionError("Ed25519 skill publisher required")
+    revocations = directory / "revoked_skill_manifests.json"
+    if revocations.exists() or revocations.is_symlink():
+        revoked = json.loads(read_private(revocations, max_bytes=65536).decode("utf-8"))
+        if not isinstance(revoked, list) or sha256(stable(manifest).encode()).hexdigest() in revoked:
+            raise PermissionError("skill release is revoked or revocation registry is invalid")
     try:
-        key.verify(base64.b64decode(body["signature"], validate=True), stable(manifest).encode())
+        key.verify(base64.b64decode(body["signature"], validate=True), signed_payload)
     except InvalidSignature as exc:
         raise PermissionError("invalid skill signature") from exc

@@ -17,6 +17,7 @@ from .authority import require_authority
 from .deployment import bind_company, verify_skill_release
 from .engine import DECISIONS, decision_kind, evaluate_decision
 from .intelligence import snapshot
+from .trust_boundary import verify_private_path, verify_database
 
 ROLES = {"operator", "reviewer", "auditor", "ai_operator"}
 POLICY_TABLES = {"inventory": "active_policy", "credit": "active_credit_policy"}
@@ -26,6 +27,7 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 class Brain:
     def __init__(self, directory, principals, *, initialize=False, require_closed_case=False, company=None, skill_key_sha256=None,
                  require_signed_evidence=False):
+        os.umask(0o077)
         directory = Path(directory)
         if initialize:
             directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -100,12 +102,7 @@ class Brain:
 
     @staticmethod
     def _private(path, *, directory):
-        if os.name != "posix":
-            raise OSError("independent runtime requires POSIX owner permissions")
-        stat = path.lstat()
-        valid_kind = path.is_dir() if directory else path.is_file()
-        if path.is_symlink() or not valid_kind or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
-            raise PermissionError("storage must be private and owned by the service account")
+        verify_private_path(path, directory=directory)
 
     def require(self, actor, *roles):
         if self.principals.get(actor) not in roles:
@@ -143,9 +140,10 @@ class Brain:
                 receipt, manifest, signature, pin = signed_export
                 saved = connection.execute("INSERT OR IGNORE INTO signed_exports VALUES (?,?,?,?,?,?,?)",
                                    (receipt, manifest["company"], kind, stable(manifest), signature, pin, now_iso()))
-                if saved.rowcount:
-                    self.event(connection, actor, "signed_export_accepted", receipt,
-                               {"company": manifest["company"], "kind": kind, "issuer": source})
+                if not saved.rowcount:
+                    raise PermissionError("signed evidence replay rejected")
+                self.event(connection, actor, "signed_export_accepted", receipt,
+                           {"company": manifest["company"], "kind": kind, "issuer": source})
                 result["signed_export"] = receipt
                 result["source_authority"] = "signature verified for registered issuer; content truth not independently verified"
             schema_version = connection.execute("PRAGMA user_version").fetchone()[0]
@@ -513,16 +511,18 @@ class Brain:
         if not isinstance(name, str) or not name.endswith(".sqlite") or Path(name).name != name:
             raise ValueError("backup requires a file name in private storage")
         target = self.db.path.with_name(name)
+        verify_database(self.db.connection)
         fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         os.close(fd)
         try:
             destination = sqlite3.connect(target)
+            destination.row_factory = sqlite3.Row
             try:
                 self.db.connection.backup(destination)
-                if destination.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                    raise ValueError("backup failed integrity check")
+                verify_database(destination)
             finally:
                 destination.close()
+            self._private(target, directory=False)
         except BaseException:
             target.unlink()
             raise

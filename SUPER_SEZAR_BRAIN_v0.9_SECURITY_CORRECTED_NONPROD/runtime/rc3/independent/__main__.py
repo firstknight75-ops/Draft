@@ -36,6 +36,7 @@ from .scheduling import Scheduling
 from .reconciliation import Reconciliation
 from .conflict import ConflictEngine
 from .governance import Governance
+from .trust_boundary import read_private, verify_local
 
 CONTRACT = "brain.cli/v1"
 
@@ -250,7 +251,7 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
         if key_file:
             path = Path(key_file)
             Brain._private(path, directory=False)
-            cipher = MappingCipher(path.read_bytes())
+            cipher = MappingCipher(read_private(path, max_bytes=64))
         elif endpoint:
             raise TrustError("external Trust requires an encryption key for the local identity map")
         return TrustWorkspace(brain, transport, cipher).request(actor, **data)
@@ -271,7 +272,7 @@ def main():
         Brain._private(args.directory, directory=True)
         config = args.directory / "principals.json"
         Brain._private(config, directory=False)
-        principals = json.loads(config.read_text())
+        principals = json.loads(read_private(config, max_bytes=262144).decode("utf-8"))
         principal = principals.get(args.actor)
         token = os.environ.get("SEZAR_BRAIN_TOKEN", "")
         if not principal or len(token) < 32 or not hmac.compare_digest(
@@ -301,6 +302,7 @@ def main():
                       skill_key_sha256=deployment.get("skill_key_sha256"),
                       require_signed_evidence=deployment.get("require_signed_evidence", False))
         brain.require_mfa = deployment.get("require_mfa", False)
+        verify_local(brain)
         if counter is not None:
             consume_mfa(brain, args.actor, counter)
         payload = invoke(

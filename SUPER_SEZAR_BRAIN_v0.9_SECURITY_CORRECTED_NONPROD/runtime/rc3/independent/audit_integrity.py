@@ -3,6 +3,7 @@ from base64 import b64decode
 from uuid import uuid4
 
 from .data import fingerprint, stable
+from .trust_boundary import read_private
 
 GENESIS = "0" * 64
 
@@ -79,7 +80,7 @@ def checkpoint(brain, actor, anchor=None, signature=None, trusted_public_key=Non
         # authorizes keys; retired keys require a separate historical-review path.
         registry_path = brain.db.path.parent / "audit_witnesses.json"
         brain._private(registry_path, directory=False)
-        registry = json.loads(registry_path.read_text())
+        registry = json.loads(read_private(registry_path, max_bytes=65536).decode("utf-8"))
         entry = registry.get(sha256(raw_key).hexdigest())
         now = datetime.now(timezone.utc)
         if (len(raw_key) != 32 or raw_key in (bytes(32), b"\x01" + bytes(31))
