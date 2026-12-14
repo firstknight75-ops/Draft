@@ -114,7 +114,7 @@ class TrustBoundaryTests(unittest.TestCase):
             Governance(brain).record_denial("auditor", "test", {"x": 1}, "PermissionError")
             with brain.db.transaction() as conn:
                 conn.execute("DROP TRIGGER governance_authorization_events_no_update")
-                conn.execute("UPDATE governance_events SET details='{}'")
+                conn.execute("UPDATE governance_authorization_events SET details='{}'")
             with self.assertRaises(TrustBoundaryError):
                 verify_database(brain.db.connection)
         finally:
@@ -142,7 +142,7 @@ class TrustBoundaryTests(unittest.TestCase):
             connection = sqlite3.connect(backup)
             try:
                 connection.execute("DROP TRIGGER governance_authorization_events_no_update")
-                connection.execute("UPDATE governance_events SET details='{}'")
+                connection.execute("UPDATE governance_authorization_events SET details='{}'")
                 connection.commit()
             finally:
                 connection.close()
