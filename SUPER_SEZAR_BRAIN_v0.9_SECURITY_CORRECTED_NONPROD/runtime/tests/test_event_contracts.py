@@ -222,6 +222,12 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["policy_approval_status"], "APPROVED")
         self.assertEqual(body["strategy_snapshot_id"], strategic["version"])
         self.assertEqual(body["affected_strategy_objectives"], ["sales"])
+        with self.assertRaisesRegex(ValueError, "same context revision"):
+            invoke(self.brain, "operator", "conflict_evaluate", {
+                "company": "A", "horizon": "2026-12", "capacity": {"warehouse": "10"},
+                "issues": issues, "relationships": relationships,
+                "policy_version": conflict_approval["policy_version"],
+                "context_version": "stale/context", "strategy_snapshot_id": strategic["version"]})
         self.assertEqual(self.brain.db.one(
             "SELECT COUNT(*) AS n FROM intelligence_snapshots WHERE kind='conflict_diagnostics/v1'")["n"], 1)
 
@@ -279,13 +285,14 @@ class TypedEventContractTests(unittest.TestCase):
                                  "decisions": decisions, "conflicts": [["A", "C"]],
                                  "conflict_snapshot_id": conflict["version"],
                                  "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
-                                 "context_version": None}
+                                 "context_version": "context/v1"}
         portfolio_approval = Portfolio(self.brain).approve_policy(
             "reviewer", "A", "portfolio_allocation", portfolio_definition,
             "OWNER-APPROVAL-PORTFOLIO-ALLOCATION")
         result = Portfolio(self.brain).evaluate(
             "operator", "A", "2026-Q4", "IQD", {"team": "2"}, decisions, [],
-            conflict_snapshot_id=conflict["version"], policy_version=portfolio_approval["policy_version"])
+            conflict_snapshot_id=conflict["version"], policy_version=portfolio_approval["policy_version"],
+            context_version="context/v1")
         body = result["result"]
         self.assertEqual(body["priority_of_attention"], ["C", "B", "A"])
         self.assertTrue(body["attention_complete"])
