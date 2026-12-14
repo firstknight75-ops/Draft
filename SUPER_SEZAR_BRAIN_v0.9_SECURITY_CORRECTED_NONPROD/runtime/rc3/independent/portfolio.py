@@ -3,7 +3,7 @@ from decimal import Decimal, localcontext
 from graphlib import CycleError, TopologicalSorter
 
 from .data import fingerprint
-from .intelligence import Intelligence, number, snapshot
+from .intelligence import Intelligence, number, require_current_snapshot, snapshot
 
 
 class Portfolio(Intelligence):
@@ -68,6 +68,7 @@ class Portfolio(Intelligence):
             unresolved_conflicts = []
             conflict_bundle = None
             if conflict_snapshot_id is not None:
+                require_current_snapshot(conn, conflict_snapshot_id)
                 conflict_bundle = self.read(actor, conflict_snapshot_id)
                 if (conflict_bundle["kind"] != "conflict_diagnostics/v1"
                         or conflict_bundle["company"] != company):

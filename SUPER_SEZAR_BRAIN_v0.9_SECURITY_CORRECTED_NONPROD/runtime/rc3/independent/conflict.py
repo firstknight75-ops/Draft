@@ -2,7 +2,7 @@
 from decimal import localcontext
 from graphlib import CycleError, TopologicalSorter
 
-from .intelligence import Intelligence, number, snapshot
+from .intelligence import Intelligence, number, record_snapshot_successor, snapshot
 
 
 def dependency_components(graph):
@@ -284,8 +284,9 @@ class ConflictEngine(Intelligence):
                     "dependency_components_reused": [item["issues"] for item in components if item["reused"]],
                 }
             with self.brain.db.transaction() as conn:
-                return snapshot(self.brain, conn, actor, "conflict_diagnostics/v1",
-                                company, inputs, result)
+                saved = snapshot(self.brain, conn, actor, "conflict_diagnostics/v1", company, inputs, result)
+                record_snapshot_successor(self.brain, conn, actor, previous, saved)
+                return saved
 
     def explain(self, actor, version):
         saved = self.read(actor, version)

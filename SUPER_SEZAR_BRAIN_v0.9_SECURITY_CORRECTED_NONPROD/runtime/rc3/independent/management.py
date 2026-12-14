@@ -125,7 +125,7 @@ class Management:
         elif action == "propose":
             base = {"strategy_snapshot_id", "measurement"}
             integrated = base | {"conflict_snapshot_id", "portfolio_snapshot_id"}
-            if not isinstance(payload, dict) or payload.keys() - {"forecast_version"} not in (base, integrated):
+            if not isinstance(payload, dict) or payload.keys() - {"forecast_version", "schedule_snapshot_id"} not in (base, integrated):
                 raise ValueError("proposal requires strategy and measurement, with both conflict and portfolio snapshots when integrated")
         elif action == "learn":
             base = {"lesson", "priority"}
@@ -213,10 +213,12 @@ class Management:
                      (issue_id, bundle["company"], data["snapshot_id"], actor, 1, "OPEN", stable(body), fingerprint(body)))
         return {"id": issue_id, "body": body}
 
-    def _validate_decision_intelligence(self, actor, company, strategy_version,
-                                        conflict_version, portfolio_version, recommendation):
+    def _validate_decision_intelligence(self, conn, actor, company, strategy_version,
+                                        conflict_version, portfolio_version, recommendation, schedule_version=None):
         from .conflict import ConflictEngine
         from .portfolio import Portfolio
+        from .intelligence import require_current_snapshot
+        require_current_snapshot(conn, conflict_version)
         strategy = Intelligence(self.brain).read(actor, strategy_version)
         conflict = ConflictEngine(self.brain).read(actor, conflict_version)
         portfolio = Portfolio(self.brain).read(actor, portfolio_version)
@@ -243,6 +245,16 @@ class Management:
                 or not portfolio["result"].get("allocation_eligible") or not allocation
                 or recommendation not in allocation.get("decisions", [])):
             raise ValueError("decision requires an approved feasible portfolio allocation containing the recommendation")
+        if schedule_version is not None:
+            require_current_snapshot(conn, schedule_version)
+            require_objects_current(conn, schedule_version)
+            schedule = Intelligence(self.brain).read(actor, schedule_version)
+            if (schedule["kind"] != "period_schedule/v1" or schedule["company"] != company
+                    or schedule["inputs"].get("portfolio_snapshot_id") != portfolio_version
+                    or schedule["inputs"].get("context_version") != context_version
+                    or not schedule["result"].get("schedule_eligible")
+                    or recommendation not in schedule["result"].get("schedule", {})):
+                raise ValueError("decision requires a current approved schedule allocating the recommendation")
         return {"strategy": strategy, "conflict": conflict, "portfolio": portfolio}
 
     def propose(self, conn, actor, issue, previous, data):
@@ -296,15 +308,20 @@ class Management:
             raise ValueError("conflict and portfolio snapshots must be supplied together")
         if conflict_version is not None:
             require_objects_current(conn, issue["id"], strategy["version"], conflict_version, portfolio_version)
+        schedule_link = {}
+        if "schedule_snapshot_id" in data:
+            if conflict_version is None:
+                raise ValueError("linked schedule requires conflict and portfolio evidence")
+            schedule_link["schedule_snapshot_id"] = label(data["schedule_snapshot_id"])
         integration = (self._validate_decision_intelligence(
-            actor, issue["company"], strategy["version"], conflict_version,
-            portfolio_version, result["ranking"][0]) if conflict_version is not None else None)
+            conn, actor, issue["company"], strategy["version"], conflict_version,
+            portfolio_version, result["ranking"][0], schedule_link.get("schedule_snapshot_id")) if conflict_version is not None else None)
         proposal = self._save(conn, {**dict(issue), "decision_id": None}, "DecisionProposal/v1",
                               {"issue_id": issue["id"], "strategy_snapshot_id": strategy["version"],
                                "conflict_snapshot_id": conflict_version,
                                "portfolio_snapshot_id": portfolio_version,
                                "integration_status": "COMPLETE" if integration else "INCOMPLETE",
-                               "recommendation": result["ranking"][0], "measurement": m, **forecast_link})
+                               "recommendation": result["ranking"][0], "measurement": m, **forecast_link, **schedule_link})
         identifier = fingerprint([issue["id"], issue["revision"], proposal["id"]])
         trace = {"contract": "DecisionRevision/v1", "company": issue["company"], "decision_id": identifier,
                  "issue_id": issue["id"], "revision": issue["revision"] + 1, "proposal_id": proposal["id"],
@@ -312,7 +329,7 @@ class Management:
                  "conflict_snapshot_id": conflict_version, "portfolio_snapshot_id": portfolio_version,
                  "integration_status": "COMPLETE" if integration else "INCOMPLETE",
                  "alternatives": alternatives, "evaluation": result, "objectives": inputs["strategy"],
-                 "recommendation": result["ranking"][0], "measurement": m, **forecast_link,
+                 "recommendation": result["ranking"][0], "measurement": m, **forecast_link, **schedule_link,
                  "uncertainty": "scenario impacts are supplied estimates, not attributed causal effects"}
         conn.execute("INSERT INTO decisions VALUES (?,?,?)", (identifier, stable(trace), fingerprint(trace)))
         conn.execute("INSERT INTO general_decision_revisions VALUES (?,?,?,?)",
@@ -343,8 +360,8 @@ class Management:
         if "forecast_version" in trace:
             require_objects_current(conn, trace["forecast_version"])
         self._validate_decision_intelligence(
-            actor, issue["company"], trace["strategy_snapshot_id"], trace["conflict_snapshot_id"],
-            trace["portfolio_snapshot_id"], trace["recommendation"])
+            conn, actor, issue["company"], trace["strategy_snapshot_id"], trace["conflict_snapshot_id"],
+            trace["portfolio_snapshot_id"], trace["recommendation"], trace.get("schedule_snapshot_id"))
         for alternative in decision["trace"]["alternatives"].values():
             Intelligence(self.brain)._evidence(conn, alternative["evidence_ids"])
         return self._save(conn, issue, "Approval/v1", {"reviewer": actor, "decision_hash": decision["hash"],

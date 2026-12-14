@@ -26,6 +26,33 @@ def snapshot(brain, connection, actor, kind, company, inputs, result):
     return {"version": version, **body}
 
 
+def require_current_snapshot(conn, version):
+    if conn.execute("SELECT 1 FROM journal WHERE action='decision_snapshot_superseded' AND reference=?",
+                    (version,)).fetchone():
+        raise ValueError("stale decision snapshot")
+
+
+def record_snapshot_successor(brain, conn, actor, previous, successor):
+    """Persist the replacement atomically with the approved successor."""
+    if previous is None or successor["result"]["policy_approval_status"] != "APPROVED":
+        return
+    version = previous["version"]
+    row = conn.execute("SELECT details FROM journal WHERE action='decision_snapshot_superseded' "
+                       "AND reference=?", (version,)).fetchone()
+    if row:
+        if json.loads(row["details"])["replacement"] != successor["version"]:
+            raise ValueError("stale decision snapshot cannot be replaced again")
+        return
+    old, new = previous["inputs"], successor["inputs"]
+    changed = sorted(key for key in old.keys() | new.keys()
+                     if key != "previous_version" and old.get(key) != new.get(key))
+    if changed:
+        brain.event(conn, actor, "decision_snapshot_superseded", version, {
+            "replacement": successor["version"], "company": successor["company"],
+            "kind": successor["kind"], "changed_inputs": changed,
+        })
+
+
 class Intelligence:
     def __init__(self, brain):
         self.brain = brain

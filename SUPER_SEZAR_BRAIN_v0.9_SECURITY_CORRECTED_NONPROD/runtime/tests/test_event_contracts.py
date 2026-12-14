@@ -373,6 +373,49 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertFalse(scalar_result["result"]["attention_complete"])
         self.assertFalse(scalar_result["result"]["allocation_eligible"])
 
+    def test_snapshot_consumer_waits_for_superseding_writer_and_rejects_stale(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from rc3.db import Rc3Database
+        from rc3.independent.intelligence import record_snapshot_successor, require_current_snapshot, snapshot
+
+        brain = self.brain
+        with brain.db.transaction() as conn:
+            original, replacement, independent = [
+                snapshot(brain, conn, "operator", "conflict_diagnostics/v1", "A", {"scope": scope},
+                         {"policy_approval_status": "APPROVED"})
+                for scope in ("original", "replacement", "independent")
+            ]
+
+        begin_attempted = Event()
+
+        def consume():
+            reader = Rc3Database(brain.db.path)
+            connection = reader.connection
+            connection.set_trace_callback(lambda sql: begin_attempted.set() if sql == "BEGIN IMMEDIATE" else None)
+            try:
+                with reader.transaction() as conn:
+                    require_current_snapshot(conn, independent["version"])
+                    require_current_snapshot(conn, replacement["version"])
+                    require_current_snapshot(conn, original["version"])
+            finally:
+                reader.close()
+
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            with brain.db.transaction() as conn:
+                result = worker.submit(consume)
+                self.assertTrue(begin_attempted.wait(5))
+                self.assertFalse(result.done())
+                record_snapshot_successor(brain, conn, "operator", original, replacement)
+                record_snapshot_successor(brain, conn, "operator", original, replacement)
+            with self.assertRaisesRegex(ValueError, "stale decision snapshot"):
+                result.result(timeout=10)
+        self.assertTrue(begin_attempted.is_set())
+        self.assertEqual(brain.db.one(
+            "SELECT count(*) FROM journal WHERE action='decision_snapshot_superseded' AND reference=?",
+            (original["version"],)
+        )[0], 1)
+
     def test_thirty_issue_schedule_respects_shared_capacity_and_exposes_attention(self):
         from rc3.independent.scheduling import Scheduling
         evidence = self.brain.ingest("operator", "demand_actual", "schedule-fixture", [{

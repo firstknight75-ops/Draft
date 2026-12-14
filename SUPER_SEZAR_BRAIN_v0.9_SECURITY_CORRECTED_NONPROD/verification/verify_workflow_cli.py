@@ -139,6 +139,27 @@ def verify():
             "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
             "context_version": "CLI-CONTEXT-1"})
         assert management_portfolio["result"]["allocation_eligible"]
+        selected = management_portfolio["result"]["feasible_portfolio_allocation"]["decisions"]
+        scheduled_initiatives = {
+            key: {field: management_decisions[key][field]
+                  for field in ("value", "resources", "requires", "evidence_ids")} |
+                 {"priority": 1, "earliest": "2026-12", "latest": "2026-12", "duration": 1, "conflicts": []}
+            for key in selected
+        }
+        schedule_inputs = {
+            "periods": ["2026-12"], "capacities": {"2026-12": {"team": "2"}},
+            "initiatives": scheduled_initiatives, "node_budget": 100000,
+            "priority_policy_version": "declared-priority/v1", "context_version": "CLI-CONTEXT-1",
+            "portfolio_snapshot_id": management_portfolio["version"],
+        }
+        schedule_approval = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "multi_period_scheduling",
+            "definition": schedule_inputs, "approval_reference": "CLI-MANAGEMENT-SCHEDULE",
+        })
+        managed_schedule = call("operator", "schedule_evaluate", {
+            **schedule_inputs, "company": "A", "policy_version": schedule_approval["policy_version"],
+        })
+        assert managed_schedule["result"]["schedule_eligible"]
         today = datetime.now(timezone.utc).date().isoformat()
         training = [
             {"company": "A", "product": "P", "day": (datetime.fromisoformat(today).date()
@@ -167,6 +188,7 @@ def verify():
             "conflict_snapshot_id": management_conflict["version"],
             "portfolio_snapshot_id": management_portfolio["version"],
             "forecast_version": forecast["version"],
+            "schedule_snapshot_id": managed_schedule["version"],
             "measurement": {"subject": "P", "metric": "sales", "unit": "units",
                             "baseline": "10", "target": "12", "expected": "12",
                             "start": today, "end": today},
@@ -188,6 +210,7 @@ def verify():
         proposal_body = proposal_artifact["body"]
         assert proposal_body["contract"] == "DecisionRevision/v1"
         assert proposal_body["recommendation"] == "balanced"
+        assert proposal_body["schedule_snapshot_id"] == managed_schedule["version"]
         assert proposal_body["integration_status"] == "COMPLETE"
         assert proposal_body["conflict_snapshot_id"] == management_conflict["version"]
         assert proposal_body["portfolio_snapshot_id"] == management_portfolio["version"]
@@ -302,6 +325,61 @@ def verify():
         assert quality_report["quality_at_decision"]["version"] == quality_at_decision["version"]
         assert quality_report["outcome"]["outcome_artifact_id"] == measured["id"]
         assert quality_report["outcome"]["execution"]["status"] == "INDEPENDENTLY_CORROBORATED"
+
+        assert call("auditor", "replay", {"decision_id": proposal_body["decision_id"]})[
+            "schedule_snapshot_id"] == managed_schedule["version"]
+
+        def trial_event(issue_id, action, revision, payload, actor="operator", suffix=""):
+            event_id = f"{issue_id}-{action}{suffix}"
+            queued = call(actor, "management_enqueue", {"event_id": event_id, "issue_id": issue_id,
+                          "action": action, "expected_revision": revision, "payload": payload})
+            assert queued["state"] == "QUEUED"
+            result = call("auditor", "management_step", {})
+            assert result["event_id"] == event_id
+            return result
+
+        for key in ("B03-STALE-AFTER", "B03-STALE-BEFORE"):
+            assert trial_event(key, "open", 0, {
+                "snapshot_id": management_strategy["version"], "classification": "opportunity",
+                "severity": "medium", "subject": "P", "dimensions": {},
+                "start": "2026-12-01", "end": "2026-12-01",
+            })["state"] == "COMPLETED"
+        before_change = trial_event("B03-STALE-AFTER", "propose", 1, proposal_payload)
+        assert before_change["state"] == "COMPLETED", before_change
+        waiting_approval = call("reviewer", "management_enqueue", {
+            "event_id": "B03-QUEUED-BEFORE-SUPERSESSION", "issue_id": "B03-STALE-AFTER",
+            "action": "approve", "expected_revision": 2,
+            "payload": {"decision_hash": before_change["result"]["artifact"]["decision_hash"]},
+        })
+        assert waiting_approval["state"] == "QUEUED"
+        changed_issues = {key: {**item, "priority": item["priority"] + (key == "balanced")}
+                          for key, item in management_issues.items()}
+        newer_conflict = call("operator", "conflict_evaluate", {
+            **management_conflict_definition, "company": "A", "issues": changed_issues,
+            "policy_version": management_conflict_policy["policy_version"],
+            "previous_version": management_conflict["version"],
+        })
+        assert newer_conflict["version"] != management_conflict["version"]
+        stale_approval = call("auditor", "management_step", {})
+        assert stale_approval["event_id"] == waiting_approval["event_id"]
+        stale_proposal = trial_event("B03-STALE-BEFORE", "propose", 1, proposal_payload)
+        for failure in (stale_proposal, stale_approval):
+            assert failure["state"] == "DEAD" and "stale decision snapshot" in failure["reason"], failure
+
+        fresh_portfolio_definition = {**management_portfolio_definition,
+                                      "conflict_snapshot_id": newer_conflict["version"]}
+        fresh_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "portfolio_allocation", "definition": fresh_portfolio_definition,
+            "approval_reference": "CLI-CURRENT-PORTFOLIO",
+        })
+        fresh_portfolio = call("operator", "portfolio_evaluate", {
+            **fresh_portfolio_definition, "company": "A", "policy_version": fresh_policy["policy_version"],
+        })
+        fresh_payload = {key: value for key, value in proposal_payload.items() if key != "schedule_snapshot_id"}
+        fresh_payload.update(conflict_snapshot_id=newer_conflict["version"],
+                             portfolio_snapshot_id=fresh_portfolio["version"])
+        fresh = trial_event("B03-STALE-BEFORE", "propose", 1, fresh_payload, suffix="-fresh")
+        assert fresh["state"] == "COMPLETED", fresh
 
         conflict_issues = {
             "A": {"value": "90", "priority": 90, "resources": {"warehouse": "6"}, "objectives": ["sales"]},
@@ -526,6 +604,7 @@ def verify():
             "initiatives": initiatives, "node_budget": 10000, "opportunity_node_budget": 200000,
             "policy_version": schedule_policy["policy_version"], "opportunity_node_budget": 200000})
         assert set(schedule["result"]["opportunities"]) == set(initiatives)
+        assert all(item["status"] == "EXACT" for item in schedule["result"]["opportunities"].values())
         for key, estimate in schedule["result"]["opportunities"].items():
             if estimate["status"] == "EXACT":
                 assert key in estimate["with"]["schedule"]
@@ -537,11 +616,19 @@ def verify():
         assert len(schedule["result"]["priority_of_attention"]) == 30
         assert len(schedule["result"]["schedule"]) <= 5
         assert call("operator", "schedule_explain", {"version": schedule["version"]})["policy_approval_status"] == "APPROVED"
+        from collections import Counter
+
+        opportunity_rows = schedule["result"]["opportunities"]
+        unresolved_reasons = Counter(item["reason"] for item in opportunity_rows.values() if item["reason"])
         return {"status": "PASSED", "fixture": "representative", "revision": 6,
                 "premature_execution_denied": True, "duplicate_event_idempotent": True,
                 "linked_learning_proposal_created": True,
                 "opportunity_exact": sum(item["status"] == "EXACT" for item in schedule["result"]["opportunities"].values()),
-                "opportunity_attempted": len(schedule["result"]["opportunities"])}
+                "opportunity_attempted": len(opportunity_rows),
+                "opportunity_unresolved_reasons": dict(sorted(unresolved_reasons.items())),
+                "schedule_base_status": schedule["result"]["status"],
+                "opportunity_nodes": sum(item[side]["nodes"] for item in schedule["result"]["opportunities"].values()
+                                         for side in ("with", "without"))}
 
 
 if __name__ == "__main__":

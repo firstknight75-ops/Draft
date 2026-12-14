@@ -335,6 +335,10 @@
             "COMPLETE",
             "INCOMPLETE"
           ]
+        },
+        "schedule_snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       },
       "additionalProperties": false
@@ -448,6 +452,10 @@
             "COMPLETE",
             "INCOMPLETE"
           ]
+        },
+        "schedule_snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       },
       "additionalProperties": false
@@ -1125,6 +1133,10 @@
                   "forecast_version": {
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "schedule_snapshot_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
                   }
                 },
                 "additionalProperties": false,
@@ -1134,6 +1146,10 @@
                   ],
                   "portfolio_snapshot_id": [
                     "conflict_snapshot_id"
+                  ],
+                  "schedule_snapshot_id": [
+                    "conflict_snapshot_id",
+                    "portfolio_snapshot_id"
                   ]
                 }
               }

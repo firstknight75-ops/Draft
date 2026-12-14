@@ -164,8 +164,19 @@ recomputed. Dependency diagnostics are partitioned into weakly connected compone
 approval or context validation.
 
 `schedule_evaluate` optionally accepts `opportunity_node_budget`, also present in the approved
-policy definition. The solver divides that total among two searches per initiative. Each search
+policy definition. The solver reserves an equal first-pass share for both comparisons per initiative and redistributes unused nodes to bounded searches. The output counts all visited nodes, including retries. The upper bound pools each resource across the planning periods and relaxes windows, dependencies and conflicts. Each search
 retains the same capacities, periods, prerequisites and exclusions. A numeric cost is emitted
 only when both searches prove optimal bundles. The signed difference is the inclusion value
 minus the exclusion value. The cost is the positive part of the reverse difference. A bounded
 or infeasible comparison returns a reason and null cost. `schedule_explain` reads these stored results.
+
+ Mandatory-inclusion searches visit the initiative and its transitive prerequisites before optional work.
+
+An approved conflict or schedule evaluation can explicitly replace its predecessor through
+`previous_version`. The replacement and supersession event commit in one write transaction.
+Historical reads remain available. Portfolio construction and linked management proposal and
+approval reject superseded inputs. Independent snapshots outside that lineage retain their status.
+
+A scheduled management proposal accepts `schedule_snapshot_id`. Its schedule must identify the
+same approved portfolio and context and actually schedule the recommended initiative. The
+reference is part of the immutable decision fingerprint and is checked again at human approval.
