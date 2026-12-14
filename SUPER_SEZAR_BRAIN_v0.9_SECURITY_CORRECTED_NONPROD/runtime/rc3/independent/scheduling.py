@@ -78,13 +78,17 @@ def solve(periods, capacities, candidates, budget):
 
 
 class Scheduling(Intelligence):
-    def evaluate(self,actor,company,periods,capacities,initiatives,*,node_budget=100000):
+    def evaluate(self,actor,company,periods,capacities,initiatives,*,node_budget=100000,
+                 priority_policy_version="declared-priority/v1", context_version=None):
         self._scope(actor,company)
         if (not isinstance(periods,list) or not 1<=len(periods)<=104
                 or any(not isinstance(p,str) or not p.strip() for p in periods) or len(set(periods))!=len(periods)
                 or not isinstance(capacities,dict) or capacities.keys()!=set(periods)
                 or not isinstance(initiatives,dict) or not 1<=len(initiatives)<=250
-                or type(node_budget) is not int or not 1<=node_budget<=200000):
+                or type(node_budget) is not int or not 1<=node_budget<=200000
+                or not isinstance(priority_policy_version,str) or not priority_policy_version.strip()
+                or (context_version is not None and
+                    (not isinstance(context_version,str) or not context_version.strip()))):
             raise ValueError("invalid explicit planning horizon, portfolio size or search budget")
         limits={}
         for period,row in capacities.items():
@@ -136,6 +140,8 @@ class Scheduling(Intelligence):
                 readiness[key]={"status":status,"reason":reason,
                                 "requires":sorted(data[key]["requires"])}
             result={**result,"priority_of_attention":attention_order,
+                    "priority_policy_version":priority_policy_version,
+                    "context_version":context_version,
                     "execution_readiness":readiness,
                     "allocation_status":"FEASIBLE_PENDING_HUMAN_APPROVAL" if scheduled else "NO_FEASIBLE_ALLOCATION",
                     "search_method":"deterministic_branch_and_bound",
@@ -143,4 +149,6 @@ class Scheduling(Intelligence):
                     "search_limit":node_budget}
             return snapshot(self.brain,conn,actor,"period_schedule/v1",company,
                             {"periods":periods,"capacities":capacities,"initiatives":initiatives,
-                             "node_budget":node_budget},result)
+                             "node_budget":node_budget,
+                             "priority_policy_version":priority_policy_version,
+                             "context_version":context_version},result)
