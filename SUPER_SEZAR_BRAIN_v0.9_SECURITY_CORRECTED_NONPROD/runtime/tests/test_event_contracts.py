@@ -106,6 +106,55 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(missing["status"], "INSUFFICIENT")
         self.assertIn("MIN-CASH", missing["missing"])
 
+    def test_conflict_engine_reports_hard_soft_resource_and_dependency_conflicts(self):
+        from rc3.independent.conflict import ConflictEngine
+        issues = {
+            "A": {"value": "90", "priority": 90, "resources": {"warehouse": "6"},
+                  "objectives": ["growth"]},
+            "B": {"value": "70", "priority": 70, "resources": {"warehouse": "6"},
+                  "objectives": ["margin"]},
+            "C": {"value": "40", "priority": 40, "resources": {"warehouse": "1"},
+                  "objectives": ["growth"]}
+        }
+        def relation(key, kind, classification, left, right):
+            return {"relationship_id": key, "type": kind, "classification": classification,
+                    "source": "approved-policy", "version": "v3", "scope": "A",
+                    "valid_from": "2026-01", "valid_to": "2026-12",
+                    "left": left, "right": right}
+        relationships = [
+            relation("cycle-ab", "PREREQUISITE", "HARD", "A", "B"),
+            relation("cycle-ba", "PREREQUISITE", "HARD", "B", "A"),
+            relation("policy-ac", "POLICY_CONFLICT", "HARD", "A", "C"),
+            relation("tradeoff-bc", "POLICY_CONFLICT", "SOFT", "B", "C"),
+            relation("resource-ab", "RESOURCE_COMPETITION", "HARD", "A", "B"),
+            relation("impact-ca", "ISSUE_IMPACT", "SOFT", "C", "A")
+        ]
+        result = ConflictEngine(self.brain).evaluate(
+            "operator", "A", "2026-12", {"warehouse": "10"}, issues,
+            relationships, "policy/v3", "context/12")
+        body = result["result"]
+        self.assertEqual(body["status"], "BLOCKED")
+        self.assertEqual(body["dependency_cycle"][0], body["dependency_cycle"][-1])
+        self.assertIn("A", body["blocked_issues"])
+        self.assertIn("C", body["blocked_issues"])
+        self.assertEqual(body["resource_conflicts"][0]["resource"], "warehouse")
+        self.assertFalse(body["resource_conflicts"][0]["globally_optimal"])
+        self.assertEqual(len(body["soft_tradeoffs"]), 1)
+        self.assertEqual(body["policy_version"], "policy/v3")
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM intelligence_snapshots WHERE kind='conflict_diagnostics/v1'")["n"], 1)
+
+    def test_conflict_engine_rejects_relationship_outside_company_scope(self):
+        from rc3.independent.conflict import ConflictEngine
+        issue = {"A1": {"value": "1", "priority": 1, "resources": {"r": "1"}, "objectives": ["x"]},
+                 "A2": {"value": "2", "priority": 2, "resources": {"r": "1"}, "objectives": ["x"]}}
+        relation = {"relationship_id": "scope", "type": "POLICY_CONFLICT", "classification": "HARD",
+                    "source": "policy", "version": "1", "scope": "B", "valid_from": "2026-01",
+                    "valid_to": "*", "left": "A1", "right": "A2"}
+        with self.assertRaises(PermissionError):
+            ConflictEngine(self.brain).evaluate("operator", "A", "2026-12", {"r": "2"},
+                                                issue, [relation], "p1", "c1")
+
     def test_registry_contains_all_thirteen_named_types(self):
         self.assertEqual(len(EVENTS), 13)
         self.assertIn("EvidenceConflictDetected", EVENTS)
