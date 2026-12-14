@@ -73,9 +73,11 @@ class TypedEventContractTests(unittest.TestCase):
     def test_strategic_alignment_applies_hard_margin_and_liquidity_constraints(self):
         from rc3.independent.intelligence import Intelligence
         _, strategy, constraints, alternatives = self._strategic_fixture()
-        approved = Intelligence(self.brain).approve_policy(
-            "reviewer", "A", "strategic_alignment",
-            {"strategy": strategy, "constraints": constraints}, "OWNER-APPROVAL-STRATEGY-7")
+        from rc3.independent.__main__ import invoke
+        approved = invoke(self.brain, "reviewer", "policy_approve", {
+            "company": "A", "kind": "strategic_alignment",
+            "definition": {"strategy": strategy, "constraints": constraints},
+            "approval_reference": "OWNER-APPROVAL-STRATEGY-7"})
         result = Intelligence(self.brain).evaluate(
             "operator", "A", strategy, alternatives, constraints,
             policy_version=approved["policy_version"], context_version="context/42")
@@ -89,6 +91,10 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(explanation["policy_version"], approved["policy_version"])
         self.assertTrue(explanation["recommendation_eligible"])
         self.assertEqual(explanation["context_version"], "context/42")
+        with self.assertRaises(PermissionError):
+            Intelligence(self.brain).evaluate(
+                "operator", "A", strategy, alternatives, constraints,
+                policy_version="unregistered-policy-version")
 
     def test_strategic_alignment_is_order_invariant_and_missing_hard_input_blocks_rank(self):
         from rc3.independent.intelligence import Intelligence
@@ -114,6 +120,8 @@ class TypedEventContractTests(unittest.TestCase):
         missing = next(x for x in result["result"]["alternatives"] if x["alternative"] == "missing-liquidity")
         self.assertEqual(missing["status"], "INSUFFICIENT")
         self.assertIn("MIN-CASH", missing["missing"])
+        self.assertFalse(result["result"]["recommendation_eligible"])
+        self.assertEqual(result["result"]["policy_approval_status"], "UNAPPROVED")
 
     def test_conflict_engine_reports_hard_soft_resource_and_dependency_conflicts(self):
         from rc3.independent.conflict import ConflictEngine
