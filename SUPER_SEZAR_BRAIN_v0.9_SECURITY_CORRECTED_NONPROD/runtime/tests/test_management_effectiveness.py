@@ -1,4 +1,5 @@
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 
@@ -82,6 +83,10 @@ class ManagementEffectivenessTests(unittest.TestCase):
         first = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
                                       "2026-12-31", "D11-HISTORY-1")
         self.assertEqual(first["result"]["counts"]["assigned"], 1)
+        with self.assertRaises(sqlite3.IntegrityError):
+            with self.brain.db.transaction() as conn:
+                conn.execute("UPDATE management_effectiveness_snapshots SET body='{}' WHERE id=?",
+                             (first["id"],))
         with self.brain.db.transaction() as conn:
             conn.execute("UPDATE management_cases SET state='APPROVED' WHERE id='case-history-1'")
             self.brain.event(conn, "reviewer", "case_approve", "case-history-1", {})
