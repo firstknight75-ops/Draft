@@ -17,5 +17,11 @@ CREATE TABLE management_effectiveness_snapshots (
 );
 CREATE INDEX management_effectiveness_period
 ON management_effectiveness_snapshots(company, period_start, period_end, created_at);
+CREATE TRIGGER management_effectiveness_no_update
+BEFORE UPDATE ON management_effectiveness_snapshots
+BEGIN SELECT RAISE(ABORT, 'management effectiveness snapshots are immutable'); END;
+CREATE TRIGGER management_effectiveness_no_delete
+BEFORE DELETE ON management_effectiveness_snapshots
+BEGIN SELECT RAISE(ABORT, 'management effectiveness snapshots are immutable'); END;
 PRAGMA user_version=13;
 COMMIT;
