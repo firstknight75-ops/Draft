@@ -221,6 +221,11 @@ class ManagementEffectivenessTests(unittest.TestCase):
         state = self.service._case_history(history, "2026-12-14")
         self.assertIsNone(state["measurement_event"])
         self.assertIsNone(state["outcome_id"])
+        leaked = self.case("FUTURE-OUTCOME", actual="110")
+        leaked["outcome"]["day"] = "2026-12-20"
+        with self.assertRaisesRegex(ValueError, "future outcome observation"):
+            self.service._compute({"period_start": "2026-12-01", "period_end": "2026-12-31",
+                "as_of": "2026-12-14", "captured": {"cases": [leaked], "issues": []}})
 
     def test_r1_05_close_after_cutoff_does_not_hide_overdue(self):
         history = [{"sequence": 1, "action": "case_assign", "recorded_at": "2026-12-01T10:00:00Z", "details": "{}"},
@@ -245,6 +250,10 @@ class ManagementEffectivenessTests(unittest.TestCase):
                    "details": '{"artifact":"approval-future"}'}]
         eligible = self.service._artifact_event_map(events, "2026-12-14")
         self.assertNotIn("approval-future", eligible)
+        events.append({"sequence": 2, "action": "management_approve", "recorded_at": "2026-12-12T10:00:00Z",
+                       "details": '{"artifact":"approval-before-cutoff"}'})
+        eligible = self.service._artifact_event_map(events, "2026-12-14")
+        self.assertIn("approval-before-cutoff", eligible)
 
     def test_r1_08_execution_without_measurement_is_independent(self):
         item = self.case("EXEC-NO-MEASURE", actual=None, state="APPROVED")
