@@ -26,7 +26,7 @@ class ManagementEffectivenessTests(unittest.TestCase):
             "outcome": ({"actual": str(actual), "expected": "100", "day": "2026-11-19",
                          "unit": "units"} if actual is not None else None),
             "outcome_error": None, "workflow_state": "EXECUTED",
-            "assigned_at": None, "completed_at": None, "unit": "units"
+            "assigned_at": None, "completed_at": None, "unit": "units", "metric": "target"
         }
 
     def test_me01_separates_commitments_from_eight_measured_results(self):
@@ -96,7 +96,7 @@ class ManagementEffectivenessTests(unittest.TestCase):
                  "due_day": "2026-11-20",
                  "outcome": {"observed_value": "120", "observed_on": "2026-11-19"},
                  "outcome_id": "artifact-1", "objective": None, "target": "100", "unit": "units",
-                 "classification": "opportunity", "evidence_ids": ["evidence-1"],
+                 "metric": "sales", "classification": "opportunity", "evidence_ids": ["evidence-1"],
                  "causality": "not established"}
         result = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
             "as_of": "2026-12-01", "captured": {"cases": [], "issues": [issue]}})
