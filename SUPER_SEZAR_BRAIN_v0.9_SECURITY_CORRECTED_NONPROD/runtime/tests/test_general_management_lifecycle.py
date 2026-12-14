@@ -335,7 +335,7 @@ class ManagementAcceptance(unittest.TestCase):
             self.assertEqual(done["state"], "COMPLETED")
             self.assertEqual(done, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
             self.enqueue("approver", subject, "rollback_learning", 13, event_id="stable-rollback", error="PermissionError")
-        self.assert_last_governance_failure("ValueError")
+            self.assert_last_governance_failure("ValueError")
         else:
             self.apply("approver", subject, "rollback_learning", 14)
         after = self.apply("owner", subject + "-after", "open", 0, self.issue_payload(subject, analysis["version"]))
