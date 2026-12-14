@@ -56,10 +56,10 @@ class ManagementEffectiveness:
             outcome, outcome_error = None, None
             if item["outcome_id"]:
                 try:
-                    outcome = case_service._outcome(conn, item, item["outcome_id"])
+                    outcome = case_service._outcome(conn, item, item["outcome_id"], verify_authority=True)
                     if outcome["day"] > as_of:
                         outcome = None
-                except (ValueError, KeyError, TypeError) as exc:
+                except (ValueError, PermissionError, KeyError, TypeError) as exc:
                     outcome_error = type(exc).__name__
             workflow = conn.execute(
                 "SELECT state FROM decision_workflows WHERE decision_id=?",
