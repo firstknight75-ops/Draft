@@ -1,0 +1,160 @@
+"""Deterministic conflict and dependency diagnostics over a pinned company context."""
+from decimal import localcontext
+from graphlib import CycleError, TopologicalSorter
+
+from .intelligence import Intelligence, number, snapshot
+
+
+class ConflictEngine(Intelligence):
+    """Evaluate policy conflicts, resource contention and prerequisite cycles.
+
+    This is a diagnostic projection over supplied, versioned facts. It does not
+    create a second fact store or authorize issue scheduling.
+    """
+
+    TYPES = {"POLICY_CONFLICT", "RESOURCE_COMPETITION", "PREREQUISITE", "ISSUE_IMPACT"}
+    CLASSIFICATIONS = {"HARD", "SOFT"}
+
+    def evaluate(self, actor, company, horizon, capacity, issues, relationships,
+                 policy_version, context_version):
+        self._scope(actor, company)
+        if (not isinstance(horizon, str) or not horizon.strip()
+                or not isinstance(policy_version, str) or not policy_version.strip()
+                or not isinstance(context_version, str) or not context_version.strip()
+                or not isinstance(capacity, dict) or not capacity
+                or not isinstance(issues, dict) or not 1 <= len(issues) <= 250
+                or not isinstance(relationships, list) or len(relationships) > 2000):
+            raise ValueError("explicit bounded conflict scope and versioned inputs are required")
+        with localcontext() as ctx:
+            ctx.prec = 64
+            limits = {key: number(value) for key, value in capacity.items()}
+            if any(not isinstance(key, str) or not key.strip() or value < 0
+                   for key, value in limits.items()):
+                raise ValueError("invalid resource capacity")
+            normalized = {}
+            for key, row in sorted(issues.items()):
+                if (not isinstance(key, str) or not key.strip() or not isinstance(row, dict)
+                        or row.keys() != {"value", "priority", "resources", "objectives"}
+                        or type(row["priority"]) is not int or not 0 <= row["priority"] <= 100
+                        or not isinstance(row["resources"], dict)
+                        or row["resources"].keys() - limits.keys()
+                        or not isinstance(row["objectives"], list)
+                        or any(not isinstance(item, str) or not item.strip() for item in row["objectives"])):
+                    raise ValueError("invalid conflict issue")
+                resources = {name: number(amount) for name, amount in row["resources"].items()}
+                if any(amount < 0 for amount in resources.values()):
+                    raise ValueError("resource demand cannot be negative")
+                normalized[key] = {"value": number(row["value"], signed=True),
+                                   "priority": row["priority"], "resources": resources,
+                                   "objectives": sorted(set(row["objectives"]))}
+
+            graph = {key: set() for key in normalized}
+            parsed = []
+            policy_blocked = {}
+            soft_tradeoffs = []
+            impact_edges = []
+            resource_edges = []
+            for relation in relationships:
+                required = {"relationship_id", "type", "classification", "source", "version",
+                            "scope", "valid_from", "valid_to", "left", "right"}
+                if (not isinstance(relation, dict) or relation.keys() != required
+                        or not isinstance(relation["relationship_id"], str)
+                        or not relation["relationship_id"].strip()
+                        or relation["type"] not in self.TYPES
+                        or relation["classification"] not in self.CLASSIFICATIONS
+                        or any(not isinstance(relation[field], str) or not relation[field].strip()
+                               for field in ("source", "version", "scope", "valid_from", "valid_to",
+                                             "left", "right"))
+                        or relation["scope"] != company
+                        or relation["left"] not in normalized or relation["right"] not in normalized
+                        or relation["valid_from"] > horizon
+                        or (relation["valid_to"] != "*" and relation["valid_to"] < horizon)):
+                    raise ValueError("invalid or out-of-scope conflict relationship")
+                parsed.append(dict(relation))
+                left, right = relation["left"], relation["right"]
+                kind, classification = relation["type"], relation["classification"]
+                if kind == "PREREQUISITE":
+                    # left is the dependent issue; right must complete first.
+                    graph[left].add(right)
+                elif kind == "POLICY_CONFLICT":
+                    item = {"relationship_id": relation["relationship_id"],
+                            "issues": sorted([left, right]), "classification": classification,
+                            "source": relation["source"], "version": relation["version"]}
+                    if classification == "HARD":
+                        policy_blocked.setdefault(left, []).append(item)
+                        policy_blocked.setdefault(right, []).append(item)
+                    else:
+                        soft_tradeoffs.append(item)
+                elif kind == "RESOURCE_COMPETITION":
+                    resource_edges.append({"relationship_id": relation["relationship_id"],
+                                           "issues": sorted([left, right]),
+                                           "source": relation["source"], "version": relation["version"]})
+                elif kind == "ISSUE_IMPACT":
+                    impact_edges.append({"relationship_id": relation["relationship_id"],
+                                         "from": left, "to": right,
+                                         "source": relation["source"], "version": relation["version"]})
+
+            try:
+                order = list(TopologicalSorter({key: sorted(value) for key, value in graph.items()}).static_order())
+                cycle = []
+            except CycleError as exc:
+                order = []
+                cycle = list(exc.args[1]) if len(exc.args) > 1 else []
+                if cycle and cycle[0] != cycle[-1]:
+                    cycle.append(cycle[0])
+
+            resource_totals = {}
+            capacity_conflicts = []
+            for resource, maximum in sorted(limits.items()):
+                users = [key for key, row in normalized.items() if row["resources"].get(resource, 0) > 0]
+                total = sum((normalized[key]["resources"].get(resource, 0) for key in users), number(0))
+                resource_totals[resource] = {"demand": str(total), "capacity": str(maximum),
+                                             "headroom": str(maximum - total), "issues": sorted(users)}
+                if total > maximum:
+                    candidates = sorted(users, key=lambda key: (
+                        -normalized[key]["value"], -normalized[key]["priority"], key))
+                    remaining = maximum
+                    suggested = []
+                    deferred = []
+                    for key in candidates:
+                        amount = normalized[key]["resources"].get(resource, 0)
+                        if amount <= remaining:
+                            suggested.append(key)
+                            remaining -= amount
+                        else:
+                            deferred.append(key)
+                    capacity_conflicts.append({
+                        "resource": resource, "classification": "HARD",
+                        "issues": sorted(users), "demand": str(total), "capacity": str(maximum),
+                        "candidate_retained": suggested, "candidate_deferred": deferred,
+                        "resolution_method": "deterministic_single_resource_greedy_diagnostic",
+                        "globally_optimal": False
+                    })
+
+            blocked = {}
+            for key, reasons in policy_blocked.items():
+                blocked.setdefault(key, []).extend(reasons)
+            if cycle:
+                for key in set(cycle):
+                    blocked.setdefault(key, []).append({"type": "DEPENDENCY_CYCLE", "cycle": cycle})
+            for conflict in capacity_conflicts:
+                for key in conflict["issues"]:
+                    blocked.setdefault(key, []).append({"type": "RESOURCE_CAPACITY",
+                                                        "resource": conflict["resource"],
+                                                        "conflict_issues": conflict["issues"]})
+            result = {
+                "status": "BLOCKED" if blocked or cycle else ("TRADEOFF_REVIEW" if soft_tradeoffs else "CLEAR"),
+                "horizon": horizon, "policy_version": policy_version, "context_version": context_version,
+                "dependency_order": order, "dependency_cycle": cycle,
+                "hard_policy_conflicts": [item for items in policy_blocked.values() for item in items],
+                "resource_totals": resource_totals, "resource_conflicts": capacity_conflicts,
+                "soft_tradeoffs": soft_tradeoffs, "issue_impacts": impact_edges,
+                "resource_relationships": resource_edges,
+                "blocked_issues": {key: value for key, value in sorted(blocked.items())},
+                "unresolved": ([{"type": "DEPENDENCY_CYCLE", "path": cycle}] if cycle else [])
+            }
+            inputs = {"horizon": horizon, "company": company, "capacity": capacity,
+                      "issues": issues, "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
+                      "policy_version": policy_version, "context_version": context_version}
+            return snapshot(self.brain, self.brain.db.connection, actor, "conflict_diagnostics/v1",
+                            company, inputs, result)
