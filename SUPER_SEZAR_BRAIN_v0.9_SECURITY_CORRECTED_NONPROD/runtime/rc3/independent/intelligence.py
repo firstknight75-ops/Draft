@@ -215,6 +215,8 @@ class Intelligence:
                 "approval_required": True, "impact_basis": result["impact_basis"],
                 "strategy_version": inputs["strategy_version"],
                 "policy_version": inputs.get("policy_version"),
+                "policy_approval_status": result.get("policy_approval_status", "UNAPPROVED"),
+                "recommendation_eligible": result.get("recommendation_eligible", False),
                 "context_version": inputs.get("context_version"),
                 "constraints": inputs.get("constraints", []),
                 "priority_order": result["priority_order"],
@@ -291,9 +293,11 @@ class Intelligence:
                 normalized_constraints.append({**constraint, "bound": str(bound)})
                 constraint_ids.add(cid)
             normalized_constraints.sort(key=lambda item: item["constraint_id"])
-            active_policy_version = policy_version or fingerprint({
-                "strategy": strategy, "constraints": normalized_constraints,
-                "contract": "strategic-priority-groups/v2"})
+            policy_definition = {"strategy": strategy, "constraints": normalized_constraints}
+            policy_approval_status = self._policy_approval(
+                conn, actor, company, "strategic_alignment", policy_version, policy_definition)
+            active_policy_version = policy_version or fingerprint([
+                "unapproved-strategic-policy/v1", company, policy_definition])
             horizon_order = sorted(horizons)
             priorities_by_horizon = {
                 horizon: sorted(priority for (group_horizon, priority) in weights if group_horizon == horizon)
@@ -403,6 +407,8 @@ class Intelligence:
                              "policy_version": active_policy_version, "context_version": context_version,
                              "constraints": normalized_constraints, "alternatives": alternatives},
                             {"alternatives": evaluated, "priority_order": priority_order,
+                             "policy_approval_status": policy_approval_status,
+                             "recommendation_eligible": policy_approval_status == "APPROVED",
                              "horizon_order": horizon_order, "ranking": ranking,
                              "ranking_by_horizon": ranking_by_horizon,
                              "cross_horizon_rankings_diverge": diverge,
