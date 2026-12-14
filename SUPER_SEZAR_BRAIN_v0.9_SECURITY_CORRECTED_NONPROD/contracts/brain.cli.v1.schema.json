@@ -51,6 +51,8 @@
             "strategic_evaluate",
             "conflict_evaluate",
             "portfolio_evaluate",
+            "portfolio_explain",
+            "conflict_explain",
             "intelligence_snapshot",
             "quality_review",
             "quality_report",
