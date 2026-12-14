@@ -314,7 +314,7 @@ class ManagementEffectiveness:
         start, end, as_of = inputs["period_start"], inputs["period_end"], inputs["as_of"]
         rows = []
         for item in inputs["captured"]["cases"]:
-            state = item.get("state_at_cutoff", item["state"])
+            state = item.get("state_at_cutoff", item.get("state", "UNKNOWN_HISTORY"))
             measured = item["outcome"] is not None
             outcome = item["outcome"] or {}
             achieved = None
@@ -332,16 +332,16 @@ class ManagementEffectiveness:
             rows.append({
                 "id": item["id"], "source": "management_case", "department": item["department"],
                 "owner": item["owner"], "state": state,
-                "assigned": state not in ("NOT_YET_ASSIGNED", "UNKNOWN_HISTORY"),
+                "assigned": bool(item.get("assigned", False)),
                 "state_history_complete": item.get("state_history_complete", False),
-                "approved": state in ("APPROVED", "MEASURED", "CLOSED"),
+                "approved": bool(item.get("approved", False)),
                 "executed": item.get("executed_at") is not None,
                 "measured": measured, "achieved": achieved,
                 "actual_value": actual_value, "target_value": target_value,
                 "absolute_variance": absolute_variance, "relative_variance_percent": relative_variance,
                 "relative_variance_reason": relative_variance_reason,
                 "overdue": bool(item["due_day"] < as_of and
-                    (not item.get("completed_at") or item["completed_at"][:10] > item["due_day"])),
+                    (not item.get("executed_at") or item["executed_at"][:10] > item["due_day"])),
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
                 "objective": item["objective"], "metric": item["metric"],
                 "evidence_ids": [item["outcome_id"]] if measured else [],
@@ -379,7 +379,8 @@ class ManagementEffectiveness:
                 "absolute_variance": absolute_variance, "relative_variance_percent": relative_variance,
                 "relative_variance_reason": relative_variance_reason,
                 "overdue": bool(item["due_day"] and item["due_day"] < as_of
-                                and not item["executed"]),
+                                and (not item.get("executed_at")
+                                     or item["executed_at"][:10] > item["due_day"])),
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
                 "objective": item["objective"], "metric": item["metric"],
                 "evidence_ids": item["evidence_ids"], "evidence_lineage": item.get("outcome_lineage", {}),
@@ -387,7 +388,7 @@ class ManagementEffectiveness:
                 "uncertainty": outcome.get("uncertainty", "NOT_RECORDED"),
                 "reason": reason or (None if measured else "OUTCOME_NOT_RECORDED"),
                 "decision_id": item["decision_id"], "causality": item["causality"],
-                "assigned_at": None, "completed_at": None,
+                "assigned_at": item.get("assigned_at"), "completed_at": item.get("completed_at"),
             })
         counts = {
             "planned": len(rows),
@@ -512,8 +513,8 @@ class ManagementEffectiveness:
                 "Legacy case records do not define an explicit KPI identifier or unit; only outcome-provided units are displayed.",
                 "General management outcomes without an explicit MINIMUM/MAXIMUM objective and target are not assessed for achievement.",
                 "Missing outcome evidence is not treated as failure.",
-                "Case states are reconstructed from append-only journal events where available; rows without a complete event history use their current stored state and are flagged.",
-                "Time-to-completion is shown only where append-only assignment and closure timestamps exist.",
+                "Case states are reconstructed only from dated journal events; legacy rows without sufficient history remain UNKNOWN_HISTORY or HISTORY_INCOMPLETE and are never replaced with current state.",
+                "Execution is counted only from a qualifying pre-cutoff execution event or independently corroborated execution receipt; approval, closure and measurement are separate states.",
                 "Associations between owners, decisions and outcomes do not establish causality."
             ],
         }
