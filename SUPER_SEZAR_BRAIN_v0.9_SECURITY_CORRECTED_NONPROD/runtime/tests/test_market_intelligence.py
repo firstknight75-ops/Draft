@@ -89,6 +89,21 @@ class MarketIntelligenceBuildTests(unittest.TestCase):
         self.assertEqual(index["result"]["periods"][0]["index"], "100")
         self.assertEqual(index["result"]["periods"][0]["competitor_count"], 2)
 
+    def test_company_comparison_preserves_dimensions_in_competitor_series(self):
+        ids = [
+            self.ingest(self.row("COMPANY", "C1", "100", offset=4)),
+            self.ingest(self.row("COMPANY", "C1", "105", offset=2)),
+            self.ingest(self.row("COMPETITOR", "A", "90", offset=4)),
+            self.ingest(self.row("COMPETITOR", "A", "95", offset=2)),
+        ]
+        result = self.market.market_competitors(
+            "aud", "C1", "SKU-1", ids, (self.today-timedelta(days=4)).isoformat(), self.as_of,
+            "IQD", "BAGHDAD", "WHOLESALE", "CASE", "12")["result"]
+        self.assertEqual(result["dimensions"]["pack_size"], "12")
+        self.assertIsNotNone(result["company_change_percent"])
+        competitor = next(item for item in result["sellers"] if item["seller_type"] == "COMPETITOR")
+        self.assertIn("change_vs_company_percentage_points", competitor)
+
     def test_signals_are_deterministic_and_do_not_recommend_pricing(self):
         ids = [
             self.ingest(self.row("COMPETITOR", "A", "100", offset=4)),

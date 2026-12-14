@@ -253,8 +253,8 @@ class MarketIntelligence:
             own_percent = Decimal(own_change["change_percent"])
             for item in series:
                 if item["seller_type"] == "COMPETITOR" and item["change_percent"] is not None:
-                    with localcontext() as context:
-                        context.prec = 64
+                    with localcontext() as decimal_context:
+                        decimal_context.prec = 64
                         item["change_vs_company_percentage_points"] = str(
                             Decimal(item["change_percent"]) - own_percent)
         result = {"contract": "brain.market-competitor-series/v1",
