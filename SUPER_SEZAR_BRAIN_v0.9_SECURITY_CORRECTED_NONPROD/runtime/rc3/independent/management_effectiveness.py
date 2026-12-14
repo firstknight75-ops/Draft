@@ -84,6 +84,12 @@ class ManagementEffectiveness:
         }
 
     @staticmethod
+    def _latest_event_at_cutoff(events, as_of):
+        eligible = [dict(event) for event in events if event["recorded_at"][:10] <= as_of]
+        return max(eligible, key=lambda event: (event["recorded_at"], event.get("sequence", 0)),
+                   default=None)
+
+    @staticmethod
     def _artifact_event_map(events, as_of):
         mapped = {}
         for event in events:
@@ -129,12 +135,11 @@ class ManagementEffectiveness:
             executed_event = None
             if workflow:
                 # Apply the cutoff in SQL before selecting the latest qualifying receipt.
-                executed_event = conn.execute(
-                    "SELECT recorded_at FROM journal "
+                execution_history = conn.execute(
+                    "SELECT sequence,recorded_at FROM journal "
                     "WHERE action='workflow_record_execution' AND reference=? "
-                    "AND substr(recorded_at,1,10)<=? "
-                    "ORDER BY recorded_at DESC,sequence DESC LIMIT 1",
-                    (workflow["id"], as_of)).fetchone()
+                    "ORDER BY sequence", (workflow["id"],)).fetchall()
+                executed_event = self._latest_event_at_cutoff(execution_history, as_of)
             executed_at = executed_event["recorded_at"] if executed_event else None
 
             outcome_id = reconstructed["outcome_id"]
