@@ -161,7 +161,7 @@ class ManagementEffectiveness:
                 "owner": item["owner"], "state": state, "assigned": state != "NOT_YET_ASSIGNED",
                 "state_history_complete": item.get("state_history_complete", False),
                 "approved": state in ("APPROVED", "MEASURED", "CLOSED"),
-                "executed": state in ("MEASURED", "CLOSED") or item["workflow_state"] == "EXECUTED",
+                "executed": state in ("MEASURED", "CLOSED"),
                 "measured": measured, "achieved": achieved,
                 "overdue": bool(item["due_day"] < as_of and state not in TERMINAL and not measured),
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
