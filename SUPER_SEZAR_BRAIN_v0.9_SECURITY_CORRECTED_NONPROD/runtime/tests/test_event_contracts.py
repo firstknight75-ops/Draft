@@ -423,6 +423,41 @@ class TypedEventContractTests(unittest.TestCase):
             "SELECT COUNT(*) AS n FROM intelligence_snapshots WHERE kind='decision_learning_input/v1'")["n"], 1)
         self.assertEqual(report["quality_at_decision"]["result"]["ratings"]["evidence"], "WEAK")
 
+        # A separate, well-evidenced decision fails after a documented supply shock.
+        failed_outcome = self.brain.ingest("operator", "outcome", "quality-shock-outcome", [{
+            "company": "A", "product": "QUALITY-P", "day": "2026-12-07",
+            "expected": "10", "actual": "4"
+        }], {"company": "company", "product": "product", "day": "day",
+             "expected": "expected", "actual": "actual"}, "2026-12-13")["records"][0]["id"]
+        with self.brain.db.transaction() as conn:
+            conn.execute("INSERT INTO decisions(id,trace,checksum) VALUES(?,?,?)",
+                         ("quality-decision-2", stable(trace), checksum))
+            conn.execute("INSERT INTO management_cases(id,decision_id,owner,department,due_day,target,"
+                         "objective,state,reviewer,outcome_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         ("quality-case-2", "quality-decision-2", "operator", "sales",
+                          "2026-12-20", "10", "MINIMUM", "CLOSED", "reviewer", failed_outcome))
+            conn.execute("INSERT INTO decision_workflows(id,owner,evidence_id,kind,state,revision,decision_id,"
+                         "execution_ref,case_id,replacement_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         ("quality-workflow-2", "operator", inventory, "inventory", "RECOMMENDED",
+                          3, "quality-decision-2", "ERP-EXEC-43", None, None))
+        strong = quality.review("reviewer", "quality-workflow-2", {
+            "evidence": "STRONG", "assumptions": "STRONG", "alternatives": "STRONG",
+            "risk": "STRONG", "policy": "STRONG", "traceability": "STRONG"
+        }, "Evidence, assumptions, alternatives and controls were independently verified.")
+        with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE decision_workflows SET state='OUTCOME_EVALUATED',case_id=? WHERE id=?",
+                         ("quality-case-2", "quality-workflow-2"))
+        shocked = quality.measure(
+            "auditor", "quality-workflow-2", "quality-measure-2",
+            [{"factor": "documented supply shock", "evidence_ids": [future_actuals[1]["id"]]}],
+            "RESOLVED", "The supply shock explains the adverse realized result.")
+        second_report = quality.report("auditor", "quality-workflow-2")
+        self.assertEqual(second_report["quality_at_decision"]["version"], strong["version"])
+        self.assertEqual(second_report["quality_at_decision"]["result"]["ratings"]["evidence"], "STRONG")
+        self.assertEqual(second_report["outcome"]["attribution"], "RESOLVED")
+        self.assertEqual(second_report["outcome"]["actual"], "4")
+        self.assertEqual(shocked["execution"]["reference"], "ERP-EXEC-43")
+
     def test_registry_contains_all_thirteen_named_types(self):
         self.assertEqual(len(EVENTS), 13)
         self.assertIn("EvidenceConflictDetected", EVENTS)
