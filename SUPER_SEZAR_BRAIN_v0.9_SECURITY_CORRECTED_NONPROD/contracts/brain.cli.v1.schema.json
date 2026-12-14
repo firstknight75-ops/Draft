@@ -28,6 +28,7 @@
             "explain",
             "replay",
             "propose",
+            "learning_proposal_read",
             "learning",
             "monitor",
             "compare",
