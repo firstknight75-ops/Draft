@@ -65,6 +65,7 @@ class Portfolio(Intelligence):
             soft_tradeoffs = []
             issue_impacts = []
             resource_relationships = []
+            unresolved_conflicts = []
             conflict_bundle = None
             if conflict_snapshot_id is not None:
                 conflict_bundle = self.read(actor, conflict_snapshot_id)
@@ -75,6 +76,7 @@ class Portfolio(Intelligence):
                 soft_tradeoffs = conflict_result.get("soft_tradeoffs", [])
                 issue_impacts = conflict_result.get("issue_impacts", [])
                 resource_relationships = conflict_result.get("resource_relationships", [])
+                unresolved_conflicts = conflict_result.get("unresolved", [])
                 if conflict_bundle["inputs"].get("context_version") != context_version:
                     raise ValueError("portfolio and conflict snapshots must use the same context revision")
                 if conflict_result.get("policy_approval_status") != "APPROVED":
@@ -204,6 +206,7 @@ class Portfolio(Intelligence):
                              "soft_tradeoffs": soft_tradeoffs,
                              "issue_impacts": issue_impacts,
                              "resource_relationships": resource_relationships,
+                             "unresolved_conflicts": unresolved_conflicts,
                              "policy_version": active_policy_version,
                              "policy_approval_status": policy_approval_status,
                              "allocation_eligible": (policy_approval_status == "APPROVED"
@@ -234,6 +237,7 @@ class Portfolio(Intelligence):
                 "soft_tradeoffs": result.get("soft_tradeoffs", []),
                 "issue_impacts": result.get("issue_impacts", []),
                 "resource_relationships": result.get("resource_relationships", []),
+                "unresolved_conflicts": result.get("unresolved_conflicts", []),
                 "deferred": result.get("deferred", {}),
                 "allocation_method": result.get("allocation_method"),
                 "allocation_exact": result.get("allocation_exact"),
