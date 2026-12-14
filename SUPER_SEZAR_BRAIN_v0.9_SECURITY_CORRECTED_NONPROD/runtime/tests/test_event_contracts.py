@@ -84,7 +84,7 @@ class TypedEventContractTests(unittest.TestCase):
                         if x["alternative"] == "high-sales-noncompliant")
         self.assertEqual(rejected["status"], "INFEASIBLE")
         self.assertEqual(set(rejected["violations"]), {"MIN-MARGIN", "MIN-CASH"})
-        self.assertEqual(result["inputs"]["policy_version"], "approved-strategy/v7")
+        self.assertEqual(result["inputs"]["policy_version"], approved["policy_version"])
         explanation = Intelligence(self.brain).explain("reviewer", result["version"])
         self.assertEqual(explanation["policy_version"], approved["policy_version"])
         self.assertTrue(explanation["recommendation_eligible"])
