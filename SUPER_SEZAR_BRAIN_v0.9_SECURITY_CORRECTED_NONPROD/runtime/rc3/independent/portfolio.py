@@ -24,12 +24,15 @@ class Portfolio(Intelligence):
             raise ValueError("portfolio context version must be nonblank")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
-            graph, values, attention, demand = {}, {}, {}, {}
+            graph, values, attention, demand, attention_factors = {}, {}, {}, {}, {}
             limits = {key: number(value) for key, value in capacity.items()}
+            base_fields = {"value", "attention", "resources", "requires", "evidence_ids"}
+            factor_fields = {"impact", "expected_loss", "risk", "urgency", "dependency_impact", "confidence"}
             for key, row in sorted(decisions.items()):
-                if not isinstance(row, dict) or row.keys() != {
-                    "value", "attention", "resources", "requires", "evidence_ids"
-                } or not isinstance(row["resources"], dict) or row["resources"].keys() - limits.keys():
+                if (not isinstance(row, dict) or not base_fields.issubset(row)
+                        or row.keys() - base_fields - {"attention_factors"}
+                        or not isinstance(row["resources"], dict)
+                        or row["resources"].keys() - limits.keys()):
                     raise ValueError("invalid portfolio decision")
                 if not isinstance(row["requires"], list) or any(
                     not isinstance(dep, str) or dep not in decisions for dep in row["requires"]
@@ -40,6 +43,22 @@ class Portfolio(Intelligence):
                 values[key] = number(row["value"], signed=True)
                 attention[key] = number(row["attention"])
                 demand[key] = {r: number(row["resources"].get(r, 0)) for r in limits}
+                factors = row.get("attention_factors")
+                if factors is not None:
+                    if not isinstance(factors, dict) or factors.keys() != factor_fields:
+                        raise ValueError("attention factors must define impact, expected loss, risk, urgency, dependency impact and confidence")
+                    parsed_factors = {name: number(value) for name, value in factors.items()}
+                    if any(value < 0 or value > 1 for value in parsed_factors.values()):
+                        raise ValueError("attention factors must use normalized values from zero to one")
+                    attention_factors[key] = parsed_factors
+            if attention_factors and len(attention_factors) != len(decisions):
+                raise ValueError("attention factor completeness must be consistent across the portfolio")
+            factor_order = ("impact", "expected_loss", "risk", "urgency",
+                            "dependency_impact", "confidence")
+            if attention_factors and attention_policy_version != "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1":
+                raise ValueError("attention factors require the declared lexicographic attention policy")
+            if not attention_factors and attention_policy_version != "declared-attention/v1":
+                raise ValueError("scalar attention requires the declared scalar attention policy")
             exclusions = set()
             hard_blocked = {}
             conflict_bundle = None
@@ -82,7 +101,13 @@ class Portfolio(Intelligence):
                         or any(not isinstance(key, str) or key not in decisions for key in pair)):
                     raise ValueError("invalid conflict pair")
                 exclusions.add(tuple(sorted(pair)))
-            attention_order = sorted(graph, key=lambda key: (-attention[key], key))
+            if attention_factors:
+                attention_order = sorted(graph, key=lambda key: (
+                    *(-attention_factors[key][name] for name in factor_order), key))
+                attention_basis = "lexicographic:" + ",".join(factor_order)
+            else:
+                attention_order = sorted(graph, key=lambda key: (-attention[key], key))
+                attention_basis = "declared_scalar_attention"
             policy_definition = {"horizon": horizon, "unit": unit, "capacity": capacity,
                                  "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                                  "conflict_snapshot_id": conflict_snapshot_id,
@@ -161,6 +186,8 @@ class Portfolio(Intelligence):
                             {"status": "REVIEW_REQUIRED",
                              "priority_of_attention": attention_order,
                              "attention_order": attention_order,
+                             "attention_basis": attention_basis,
+                             "attention_complete": bool(attention_factors),
                              "execution_readiness": readiness,
                              "allocation": self._bundle(best),
                              "feasible_portfolio_allocation": self._bundle(best),
@@ -185,6 +212,8 @@ class Portfolio(Intelligence):
         result = saved["result"]
         return {"version": version, "status": result["status"],
                 "priority_of_attention": result.get("priority_of_attention", result.get("attention_order", [])),
+                "attention_basis": result.get("attention_basis", "declared_scalar_attention"),
+                "attention_complete": result.get("attention_complete", False),
                 "execution_readiness": result.get("execution_readiness", {}),
                 "feasible_portfolio_allocation": result.get("feasible_portfolio_allocation"),
                 "opportunities": result.get("opportunities", {}),
