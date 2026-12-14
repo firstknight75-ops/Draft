@@ -122,6 +122,11 @@ class Management:
         self.brain.require(actor, role)
         if action == "measure" and "evidence_ids" in payload:
             check_fields(payload, "evidence_ids external_factors uncertainty")
+        elif action == "propose":
+            base = {"strategy_snapshot_id", "measurement"}
+            integrated = base | {"conflict_snapshot_id", "portfolio_snapshot_id"}
+            if not isinstance(payload, dict) or payload.keys() not in (base, integrated):
+                raise ValueError("proposal requires strategy and measurement, with both conflict and portfolio snapshots when integrated")
         else:
             check_fields(payload, FIELDSETS.get(action, ""))
         if action == "open":
@@ -203,6 +208,36 @@ class Management:
                      (issue_id, bundle["company"], data["snapshot_id"], actor, 1, "OPEN", stable(body), fingerprint(body)))
         return {"id": issue_id, "body": body}
 
+    def _validate_decision_intelligence(self, actor, company, strategy_version,
+                                        conflict_version, portfolio_version, recommendation):
+        from .conflict import ConflictEngine
+        from .portfolio import Portfolio
+        strategy = Intelligence(self.brain).read(actor, strategy_version)
+        conflict = ConflictEngine(self.brain).read(actor, conflict_version)
+        portfolio = Portfolio(self.brain).read(actor, portfolio_version)
+        if (strategy["kind"] != "strategic_scenario/v1" or strategy["company"] != company
+                or not strategy["result"].get("recommendation_eligible")
+                or not strategy["result"].get("ranking")):
+            raise ValueError("decision requires an eligible same-company strategic recommendation")
+        context_version = strategy["inputs"].get("context_version")
+        if (conflict["kind"] != "conflict_diagnostics/v1" or conflict["company"] != company
+                or conflict["inputs"].get("strategy_snapshot_id") != strategy_version
+                or conflict["inputs"].get("context_version") != context_version
+                or conflict["result"].get("policy_approval_status") != "APPROVED"
+                or conflict["result"].get("status") == "BLOCKED"
+                or conflict["result"].get("dependency_cycle")
+                or conflict["result"].get("blocked_issues")):
+            raise ValueError("decision requires a clear, approved conflict snapshot on the same strategy and context")
+        allocation = portfolio["result"].get("feasible_portfolio_allocation")
+        if (portfolio["kind"] != "portfolio/v1" or portfolio["company"] != company
+                or portfolio["inputs"].get("conflict_snapshot_id") != conflict_version
+                or portfolio["inputs"].get("context_version") != context_version
+                or portfolio["result"].get("policy_approval_status") != "APPROVED"
+                or not portfolio["result"].get("allocation_eligible") or not allocation
+                or recommendation not in allocation.get("decisions", [])):
+            raise ValueError("decision requires an approved feasible portfolio allocation containing the recommendation")
+        return {"strategy": strategy, "conflict": conflict, "portfolio": portfolio}
+
     def propose(self, conn, actor, issue, previous, data):
         context = json.loads(issue["body"])
         require_objects_current(conn, issue["id"], data["strategy_snapshot_id"])
@@ -230,13 +265,25 @@ class Management:
             raise ValueError("measurement must bind to the issue subject and a later period")
         for field in ("baseline", "target", "expected"):
             number(m[field],signed=bool(PLAN_FIELDS.intersection(m)))
+        conflict_version = data.get("conflict_snapshot_id")
+        portfolio_version = data.get("portfolio_snapshot_id")
+        if (conflict_version is None) != (portfolio_version is None):
+            raise ValueError("conflict and portfolio snapshots must be supplied together")
+        integration = (self._validate_decision_intelligence(
+            actor, issue["company"], strategy["version"], conflict_version,
+            portfolio_version, result["ranking"][0]) if conflict_version is not None else None)
         proposal = self._save(conn, {**dict(issue), "decision_id": None}, "DecisionProposal/v1",
                               {"issue_id": issue["id"], "strategy_snapshot_id": strategy["version"],
+                               "conflict_snapshot_id": conflict_version,
+                               "portfolio_snapshot_id": portfolio_version,
+                               "integration_status": "COMPLETE" if integration else "INCOMPLETE",
                                "recommendation": result["ranking"][0], "measurement": m})
         identifier = fingerprint([issue["id"], issue["revision"], proposal["id"]])
         trace = {"contract": "DecisionRevision/v1", "company": issue["company"], "decision_id": identifier,
                  "issue_id": issue["id"], "revision": issue["revision"] + 1, "proposal_id": proposal["id"],
                  "snapshot_id": issue["snapshot_id"], "strategy_snapshot_id": strategy["version"],
+                 "conflict_snapshot_id": conflict_version, "portfolio_snapshot_id": portfolio_version,
+                 "integration_status": "COMPLETE" if integration else "INCOMPLETE",
                  "alternatives": alternatives, "evaluation": result, "objectives": inputs["strategy"],
                  "recommendation": result["ranking"][0], "measurement": m,
                  "uncertainty": "scenario impacts are supplied estimates, not attributed causal effects"}
@@ -261,7 +308,12 @@ class Management:
     def approve(self, conn, actor, issue, decision, data):
         if actor == decision["proposer"] or data["decision_hash"] != decision["hash"]:
             raise PermissionError("reviewer or decision checksum invalid")
-        Intelligence(self.brain).read(actor, decision["trace"]["strategy_snapshot_id"])
+        trace = decision["trace"]
+        if trace.get("integration_status") != "COMPLETE":
+            raise PermissionError("human approval requires linked strategic, conflict and portfolio snapshots")
+        self._validate_decision_intelligence(
+            actor, issue["company"], trace["strategy_snapshot_id"], trace["conflict_snapshot_id"],
+            trace["portfolio_snapshot_id"], trace["recommendation"])
         for alternative in decision["trace"]["alternatives"].values():
             Intelligence(self.brain)._evidence(conn, alternative["evidence_ids"])
         return self._save(conn, issue, "Approval/v1", {"reviewer": actor, "decision_hash": decision["hash"],
