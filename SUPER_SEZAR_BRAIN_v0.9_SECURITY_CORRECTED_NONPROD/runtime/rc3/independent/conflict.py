@@ -56,7 +56,7 @@ class ConflictEngine(Intelligence):
             graph = {key: set() for key in normalized}
             parsed = []
             relationship_ids = set()
-            policy_blocked = {}
+            hard_policy_conflicts = []
             soft_tradeoffs = []
             impact_edges = []
             resource_edges = []
@@ -92,8 +92,7 @@ class ConflictEngine(Intelligence):
                             "issues": sorted([left, right]), "classification": classification,
                             "source": relation["source"], "version": relation["version"]}
                     if classification == "HARD":
-                        policy_blocked.setdefault(left, []).append(item)
-                        policy_blocked.setdefault(right, []).append(item)
+                        hard_policy_conflicts.append({"type": "POLICY_CONFLICT", **item})
                     else:
                         soft_tradeoffs.append(item)
                 elif kind == "RESOURCE_COMPETITION":
@@ -143,8 +142,6 @@ class ConflictEngine(Intelligence):
                     })
 
             blocked = {}
-            for key, reasons in policy_blocked.items():
-                blocked.setdefault(key, []).extend(reasons)
             if cycle:
                 for key in set(cycle):
                     blocked.setdefault(key, []).append({"type": "DEPENDENCY_CYCLE", "cycle": cycle})
@@ -157,13 +154,15 @@ class ConflictEngine(Intelligence):
             affected_objectives = sorted({objective for item in normalized.values()
                                           for objective in item["objectives"] if objective in strategy_objectives})
             result = {
-                "status": "BLOCKED" if blocked or cycle else ("TRADEOFF_REVIEW" if soft_tradeoffs else "CLEAR"),
+                "status": "BLOCKED" if blocked or cycle else
+                          ("HARD_CONFLICT_REVIEW" if hard_policy_conflicts else
+                           ("TRADEOFF_REVIEW" if soft_tradeoffs else "CLEAR")),
                 "horizon": horizon, "policy_version": policy_version, "context_version": context_version,
                 "strategy_snapshot_id": strategy_snapshot_id,
                 "affected_strategy_objectives": affected_objectives,
                 "dependency_order": order, "dependency_cycle": cycle,
-                "hard_policy_conflicts": [policy_blocked[key][0] for key in sorted(policy_blocked)
-                                          if policy_blocked[key]],
+                "hard_policy_conflicts": sorted(hard_policy_conflicts,
+                                                key=lambda item: item["relationship_id"]),
                 "resource_totals": resource_totals, "resource_conflicts": capacity_conflicts,
                 "soft_tradeoffs": soft_tradeoffs, "issue_impacts": impact_edges,
                 "resource_relationships": resource_edges,
