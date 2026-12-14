@@ -30,6 +30,59 @@ class Intelligence:
     def __init__(self, brain):
         self.brain = brain
 
+    def approve_policy(self, actor, company, kind, definition, approval_reference):
+        self.brain.require(actor, "reviewer", "auditor")
+        self._scope(actor, company)
+        if kind not in {"strategic_alignment", "conflict_resolution", "portfolio_allocation",
+                        "portfolio_attention", "multi_period_scheduling"}:
+            raise ValueError("unsupported decision policy family")
+        if not isinstance(definition, dict) or not definition:
+            raise ValueError("policy definition must be a nonempty object")
+        if not isinstance(approval_reference, str) or not approval_reference.strip():
+            raise ValueError("independent approval reference is required")
+        normalized = dict(definition)
+        if kind == "strategic_alignment" and isinstance(normalized.get("constraints"), list):
+            normalized["constraints"] = sorted(normalized["constraints"],
+                                               key=lambda item: item.get("constraint_id", ""))
+        if kind == "conflict_resolution" and isinstance(normalized.get("relationships"), list):
+            normalized["relationships"] = sorted(normalized["relationships"],
+                                                 key=lambda item: item.get("relationship_id", ""))
+        if kind == "portfolio_allocation" and isinstance(normalized.get("conflicts"), list):
+            normalized["conflicts"] = sorted([sorted(pair) for pair in normalized["conflicts"]])
+        body = {"company": company, "kind": kind, "definition": normalized,
+                "definition_hash": fingerprint(normalized), "approver": actor,
+                "approval_reference": approval_reference}
+        version = fingerprint(["decision-policy/v1", body])
+        with self.brain.db.transaction() as conn:
+            saved = conn.execute("SELECT details FROM journal WHERE action='decision_policy_approved' "
+                                 "AND reference=? ORDER BY sequence LIMIT 1", (version,)).fetchone()
+            if saved:
+                if json.loads(saved["details"]) != body:
+                    raise ValueError("approved policy identity integrity failure")
+            else:
+                self.brain.event(conn, actor, "decision_policy_approved", version, body)
+        return {"policy_version": version, **body}
+
+    @staticmethod
+    def _policy_approval(connection, actor, company, kind, version, definition):
+        if version is None:
+            return "UNAPPROVED"
+        if not isinstance(version, str) or not version.strip():
+            raise ValueError("policy version must be nonblank")
+        row = connection.execute("SELECT details FROM journal WHERE action='decision_policy_approved' "
+                                 "AND reference=? ORDER BY sequence LIMIT 1", (version,)).fetchone()
+        if row is None:
+            raise PermissionError("policy version has no recorded approval")
+        body = json.loads(row["details"])
+        if (fingerprint(["decision-policy/v1", body]) != version
+                or body.get("company") != company or body.get("kind") != kind
+                or body.get("definition_hash") != fingerprint(definition)
+                or body.get("definition") != definition):
+            raise PermissionError("approved policy does not match this company, family or definition")
+        if body.get("approver") == actor:
+            raise PermissionError("policy approver cannot evaluate under their own approval")
+        return "APPROVED"
+
     def _scope(self, actor, company):
         self.brain.require(actor, "operator", "reviewer", "auditor")
         if not isinstance(company, str) or not company.strip() or self.brain.company is None:
