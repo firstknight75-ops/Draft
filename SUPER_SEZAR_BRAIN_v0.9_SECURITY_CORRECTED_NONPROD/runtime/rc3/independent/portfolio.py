@@ -8,7 +8,8 @@ from .intelligence import Intelligence, number, snapshot
 
 class Portfolio(Intelligence):
     def evaluate(self, actor, company, horizon, unit, capacity, decisions, conflicts,
-                 conflict_snapshot_id=None):
+                 conflict_snapshot_id=None, policy_version="exact-additive-resource-envelope/v1",
+                 attention_policy_version="declared-attention/v1", context_version=None):
         self._scope(actor, company)
         if any(not isinstance(value, str) or not value.strip() for value in (horizon, unit)):
             raise ValueError("horizon and common value unit are required")
@@ -16,6 +17,11 @@ class Portfolio(Intelligence):
             raise ValueError("expected resource capacity and 1 to 16 decisions")
         if not isinstance(conflicts, list):
             raise ValueError("expected a list of mutually exclusive pairs")
+        if any(not isinstance(value, str) or not value.strip()
+               for value in (policy_version, attention_policy_version)):
+            raise ValueError("portfolio policy versions must be nonblank")
+        if context_version is not None and (not isinstance(context_version, str) or not context_version.strip()):
+            raise ValueError("portfolio context version must be nonblank")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
             graph, values, attention, demand = {}, {}, {}, {}
@@ -79,7 +85,8 @@ class Portfolio(Intelligence):
                       "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                       "conflict_snapshot_id": conflict_snapshot_id,
                       "hard_blocked": hard_blocked,
-                      "policy": "exact-additive-resource-envelope/v1"}
+                      "policy": policy_version, "attention_policy_version": attention_policy_version,
+                      "context_version": context_version}
             try:
                 order = tuple(TopologicalSorter({k: sorted(v) for k, v in graph.items()}).static_order())
             except CycleError as exc:
@@ -146,6 +153,9 @@ class Portfolio(Intelligence):
                              "allocation": self._bundle(best),
                              "feasible_portfolio_allocation": self._bundle(best),
                              "conflict_snapshot_id": conflict_snapshot_id,
+                             "policy_version": policy_version,
+                             "attention_policy_version": attention_policy_version,
+                             "context_version": context_version,
                              "hard_blocked": hard_blocked,
                              "dependency_order": [key for key in order if key in best[1]],
                              "deferred": {key: readiness[key]["reason"] for key in keys if key not in best[1]},
