@@ -115,7 +115,14 @@ class Cases:
             raise ValueError("expected ISO calendar date")
         departments = {}
         with self.brain.db.transaction() as connection:
-            for row in connection.execute("SELECT * FROM management_cases ORDER BY rowid"):
+            query = ("SELECT c.* FROM management_cases c JOIN decisions d ON d.id=c.decision_id "
+                     "ORDER BY c.rowid")
+            parameters = ()
+            if self.brain.company is not None:
+                query = ("SELECT c.* FROM management_cases c JOIN decisions d ON d.id=c.decision_id "
+                         "WHERE json_extract(d.trace,'$.evidence.data.company')=? ORDER BY c.rowid")
+                parameters = (self.brain.company,)
+            for row in connection.execute(query, parameters):
                 metrics = departments.setdefault(row["department"], {
                     "assigned": 0, "approved": 0, "rejected": 0, "measured": 0, "closed": 0,
                     "open_overdue": 0, "outcomes_evaluated": 0, "targets_met": 0})
