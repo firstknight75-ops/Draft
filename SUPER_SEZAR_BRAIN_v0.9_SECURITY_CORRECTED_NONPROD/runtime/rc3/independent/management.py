@@ -225,14 +225,16 @@ class Management:
                 or not strategy["result"].get("ranking")):
             raise ValueError("decision requires an eligible same-company strategic recommendation")
         context_version = strategy["inputs"].get("context_version")
+        blocking_reasons = [
+            reason for reasons in conflict["result"].get("blocked_issues", {}).values()
+            for reason in reasons if reason.get("type") != "RESOURCE_CAPACITY"
+        ]
         if (conflict["kind"] != "conflict_diagnostics/v1" or conflict["company"] != company
                 or conflict["inputs"].get("strategy_snapshot_id") != strategy_version
                 or conflict["inputs"].get("context_version") != context_version
                 or conflict["result"].get("policy_approval_status") != "APPROVED"
-                or conflict["result"].get("status") == "BLOCKED"
-                or conflict["result"].get("dependency_cycle")
-                or conflict["result"].get("blocked_issues")):
-            raise ValueError("decision requires a clear, approved conflict snapshot on the same strategy and context")
+                or conflict["result"].get("dependency_cycle") or blocking_reasons):
+            raise ValueError("decision requires approved conflict analysis without unresolved dependency blockers on the same strategy and context")
         allocation = portfolio["result"].get("feasible_portfolio_allocation")
         if (portfolio["kind"] != "portfolio/v1" or portfolio["company"] != company
                 or portfolio["inputs"].get("conflict_snapshot_id") != conflict_version
