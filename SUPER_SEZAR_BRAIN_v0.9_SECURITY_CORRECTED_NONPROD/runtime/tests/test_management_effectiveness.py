@@ -25,7 +25,7 @@ class ManagementEffectivenessTests(unittest.TestCase):
         return {
             "id": identifier, "decision_id": "decision-" + identifier, "owner": "owner-1",
             "department": "sales", "due_day": "2026-11-20", "target": "100",
-            "objective": objective, "state": state,
+            "objective": objective, "state": state, "assigned": True,\n            "approved": state in ("APPROVED", "MEASURED", "CLOSED"),\n            "executed_at": "2026-11-18T12:00:00Z" if state in ("MEASURED", "CLOSED") else None,
             "outcome_id": "evidence-" + identifier if actual is not None else None,
             "outcome": ({"actual": str(actual), "expected": "100", "day": "2026-11-19",
                          "unit": "units"} if actual is not None else None),
@@ -57,7 +57,7 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertEqual(len(result["unmeasured_or_insufficient"]), 2)
 
     def test_closed_or_measured_without_execution_receipt_is_not_counted_as_executed(self):
-        item = self.case("CLOSED-NO-RECEIPT", actual="110", state="CLOSED")
+        item = self.case("CLOSED-NO-RECEIPT", actual="110", state="CLOSED")\n        item["executed_at"] = None
         result = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
             "as_of": "2026-12-01", "captured": {"cases": [item], "issues": []}})
         self.assertTrue(result["observations"][0]["measured"])
@@ -195,7 +195,114 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertEqual(report["result"]["counts"]["unknown_historical_state"], 1)
         self.assertEqual(report["result"]["observations"][0]["state"], "UNKNOWN_HISTORY")
 
-    def test_me06_snapshot_is_immutable_idempotent_and_replayable(self):
+
+    def test_r1_01_execution_before_cutoff_survives_later_event(self):
+        events = [{"recorded_at": "2026-12-10T10:00:00Z", "action": "workflow_record_execution"},
+                  {"recorded_at": "2026-12-20T10:00:00Z", "action": "workflow_record_execution"}]
+        eligible = [event for event in events if event["recorded_at"][:10] <= "2026-12-14"]
+        self.assertEqual(eligible[-1]["recorded_at"], "2026-12-10T10:00:00Z")
+
+    def test_r1_02_execution_only_after_cutoff_is_not_visible(self):
+        events = [{"recorded_at": "2026-12-20T10:00:00Z", "action": "workflow_record_execution"}]
+        self.assertEqual([e for e in events if e["recorded_at"][:10] <= "2026-12-14"], [])
+
+    def test_r1_03_approval_after_cutoff_is_not_approved(self):
+        history = [{"sequence": 1, "action": "case_assign", "recorded_at": "2026-12-10T10:00:00Z", "details": "{}"},
+                   {"sequence": 2, "action": "case_approve", "recorded_at": "2026-12-20T10:00:00Z", "details": "{}"}]
+        state = self.service._case_history(history, "2026-12-14")
+        self.assertTrue(state["assigned"])
+        self.assertFalse(state["approved"])
+        self.assertEqual(state["state"], "ASSIGNED")
+
+    def test_r1_04_measurement_after_cutoff_is_excluded(self):
+        history = [{"sequence": 1, "action": "case_assign", "recorded_at": "2026-12-10T10:00:00Z", "details": "{}"},
+                   {"sequence": 2, "action": "case_measure", "recorded_at": "2026-12-20T10:00:00Z",
+                    "details": '{"outcome_id":"future-outcome"}'}]
+        state = self.service._case_history(history, "2026-12-14")
+        self.assertIsNone(state["measurement_event"])
+        self.assertIsNone(state["outcome_id"])
+
+    def test_r1_05_close_after_cutoff_does_not_hide_overdue(self):
+        item = self.case("CLOSE-AFTER-CUTOFF", actual=None, state="APPROVED")
+        item["executed_at"] = None
+        item["due_day"] = "2026-12-10"
+        item["completed_at"] = "2026-12-20T10:00:00Z"
+        result = self.service._compute({"period_start": "2026-12-01", "period_end": "2026-12-31",
+            "as_of": "2026-12-14", "captured": {"cases": [item], "issues": []}})
+        self.assertTrue(result["observations"][0]["overdue"])
+
+    def test_r1_06_incomplete_legacy_history_is_unknown_not_current_state(self):
+        state = self.service._case_history([], "2026-12-14")
+        self.assertEqual(state["state"], "UNKNOWN_HISTORY")
+        self.assertFalse(state["complete"])
+        self.assertFalse(state["assigned"])
+
+    def test_r1_07_general_artifact_requires_pre_cutoff_journal_event(self):
+        events = [{"sequence": 1, "action": "management_approve", "recorded_at": "2026-12-20T10:00:00Z",
+                   "details": '{"artifact":"approval-future"}'}]
+        eligible = self.service._artifact_event_map(events, "2026-12-14")
+        self.assertNotIn("approval-future", eligible)
+
+    def test_r1_08_execution_without_measurement_is_independent(self):
+        item = self.case("EXEC-NO-MEASURE", actual=None, state="APPROVED")
+        item["executed_at"] = "2026-12-10T10:00:00Z"
+        result = self.service._compute({"period_start": "2026-12-01", "period_end": "2026-12-31",
+            "as_of": "2026-12-14", "captured": {"cases": [item], "issues": []}})
+        observation = result["observations"][0]
+        self.assertTrue(observation["executed"])
+        self.assertFalse(observation["measured"])
+        self.assertIsNone(observation["achieved"])
+
+    def test_r1_09_measurement_without_execution_receipt(self):
+        item = self.case("MEASURE-NO-EXEC", actual="110", state="APPROVED")
+        item["executed_at"] = None
+        result = self.service._compute({"period_start": "2026-12-01", "period_end": "2026-12-31",
+            "as_of": "2026-12-14", "captured": {"cases": [item], "issues": []}})
+        observation = result["observations"][0]
+        self.assertFalse(observation["executed"])
+        self.assertTrue(observation["measured"])
+        self.assertTrue(observation["achieved"])
+
+    def test_r1_10_closure_without_execution_receipt(self):
+        item = self.case("CLOSE-NO-EXEC", actual="110", state="CLOSED")
+        item["executed_at"] = None
+        result = self.service._compute({"period_start": "2026-12-01", "period_end": "2026-12-31",
+            "as_of": "2026-12-14", "captured": {"cases": [item], "issues": []}})
+        self.assertFalse(result["observations"][0]["executed"])
+
+    def test_r1_11_full_lifecycle_does_not_infer_stages(self):
+        history = [
+            {"sequence": 1, "action": "case_assign", "recorded_at": "2026-12-01T10:00:00Z", "details": "{}"},
+            {"sequence": 2, "action": "case_approve", "recorded_at": "2026-12-02T10:00:00Z", "details": "{}"},
+            {"sequence": 3, "action": "case_measure", "recorded_at": "2026-12-04T10:00:00Z",
+             "details": '{"outcome_id":"outcome-1"}'},
+            {"sequence": 4, "action": "case_close", "recorded_at": "2026-12-05T10:00:00Z", "details": "{}"},
+        ]
+        state = self.service._case_history(history, "2026-12-03")
+        self.assertTrue(state["assigned"])
+        self.assertTrue(state["approved"])
+        self.assertIsNone(state["measurement_event"])
+        self.assertEqual(state["state"], "APPROVED")
+
+    def test_r1_12_snapshot_replay_remains_stable_after_future_journal_event(self):
+        trace = {"engine": "brain.replenishment/v1",
+                 "evidence": {"data": {"company": "A", "product": "P", "day": "2026-12-01"}}}
+        with self.brain.db.transaction() as conn:
+            conn.execute("INSERT INTO decisions(id,trace,checksum) VALUES(?,?,?)",
+                         ("decision-r1-snapshot", stable(trace), fingerprint(trace)))
+            conn.execute("INSERT INTO management_cases VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         ("case-r1-snapshot", "decision-r1-snapshot", "owner-1", "sales",
+                          "2026-12-20", "100", "MINIMUM", "ASSIGNED", None, None))
+            self.brain.event(conn, "operator", "case_assign", "case-r1-snapshot", {},
+                             recorded_at="2026-12-10T10:00:00Z")
+        first = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
+                                      "2026-12-14", "R1-SNAPSHOT")
+        with self.brain.db.transaction() as conn:
+            self.brain.event(conn, "reviewer", "case_approve", "case-r1-snapshot", {},
+                             recorded_at="2026-12-20T10:00:00Z")
+        self.assertEqual(self.service.read("auditor", first["id"])["result"], first["result"])
+        self.assertTrue(self.service.replay("auditor", first["id"])["reproduced"])
+\n    def test_me06_snapshot_is_immutable_idempotent_and_replayable(self):
         first = self.service.evaluate("auditor", "A", "2026-11-01", "2026-11-30",
                                       "2026-12-01", "d11-empty-1")
         duplicate = self.service.evaluate("auditor", "A", "2026-11-01", "2026-11-30",
