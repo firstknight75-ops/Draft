@@ -49,6 +49,7 @@
             "workflow_event",
             "performance_analyze",
             "strategic_evaluate",
+            "policy_approve",
             "conflict_evaluate",
             "portfolio_evaluate",
             "portfolio_explain",
