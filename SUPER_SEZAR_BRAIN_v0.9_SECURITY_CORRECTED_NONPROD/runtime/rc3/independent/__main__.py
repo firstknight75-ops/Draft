@@ -27,6 +27,7 @@ from .orchestration import WorkflowInbox
 from .model_governance import ForecastGovernance
 from .governance_queue import GovernanceQueue
 from .management import Management
+from .management_effectiveness import ManagementEffectiveness
 from .audit_integrity import checkpoint
 from .detection import Detection, operations_status
 from .scheduling import Scheduling
@@ -99,6 +100,22 @@ def invoke(brain, actor, operation, data):
         return GovernanceQueue(brain).step(actor, **data)
     if operation == "management_read":
         return Management(brain).read(actor, **data)
+    if operation == "management_effectiveness":
+        return ManagementEffectiveness(brain).evaluate(actor, **data)
+    if operation == "management_effectiveness_read":
+        return ManagementEffectiveness(brain).read(actor, **data)
+    if operation == "management_effectiveness_replay":
+        return ManagementEffectiveness(brain).replay(actor, **data)
+    if operation == "management_period_compare":
+        return ManagementEffectiveness(brain).compare(actor, **data)
+    if operation == "management_accountability":
+        report = ManagementEffectiveness(brain).read(actor, data["version"])
+        dimension = data.get("dimension", "department")
+        if dimension not in ("department", "owner"):
+            raise ValueError("dimension must be department or owner")
+        key = "accountability_by_" + dimension
+        return {"version": report["id"], "dimension": dimension, "groups": report["result"][key],
+                "period": report["result"]["period"], "limitations": report["result"]["limitations"]}
     if operation == "audit_checkpoint":
         return checkpoint(brain, actor, **data)
     if operation == "operations_status":
