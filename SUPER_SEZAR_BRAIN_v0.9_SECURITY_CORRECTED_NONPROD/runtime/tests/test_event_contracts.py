@@ -73,9 +73,12 @@ class TypedEventContractTests(unittest.TestCase):
     def test_strategic_alignment_applies_hard_margin_and_liquidity_constraints(self):
         from rc3.independent.intelligence import Intelligence
         _, strategy, constraints, alternatives = self._strategic_fixture()
+        approved = Intelligence(self.brain).approve_policy(
+            "reviewer", "A", "strategic_alignment",
+            {"strategy": strategy, "constraints": constraints}, "OWNER-APPROVAL-STRATEGY-7")
         result = Intelligence(self.brain).evaluate(
             "operator", "A", strategy, alternatives, constraints,
-            policy_version="approved-strategy/v7", context_version="context/42")
+            policy_version=approved["policy_version"], context_version="context/42")
         self.assertEqual(result["result"]["ranking"], ["compliant"])
         rejected = next(x for x in result["result"]["alternatives"]
                         if x["alternative"] == "high-sales-noncompliant")
@@ -83,17 +86,23 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(set(rejected["violations"]), {"MIN-MARGIN", "MIN-CASH"})
         self.assertEqual(result["inputs"]["policy_version"], "approved-strategy/v7")
         explanation = Intelligence(self.brain).explain("reviewer", result["version"])
-        self.assertEqual(explanation["policy_version"], "approved-strategy/v7")
+        self.assertEqual(explanation["policy_version"], approved["policy_version"])
+        self.assertTrue(explanation["recommendation_eligible"])
         self.assertEqual(explanation["context_version"], "context/42")
 
     def test_strategic_alignment_is_order_invariant_and_missing_hard_input_blocks_rank(self):
         from rc3.independent.intelligence import Intelligence
         _, strategy, constraints, alternatives = self._strategic_fixture()
         engine = Intelligence(self.brain)
-        first = engine.evaluate("operator", "A", strategy, alternatives, constraints)
+        approved = engine.approve_policy(
+            "reviewer", "A", "strategic_alignment",
+            {"strategy": strategy, "constraints": constraints}, "OWNER-APPROVAL-STRATEGY-ORDER")
+        first = engine.evaluate("operator", "A", strategy, alternatives, constraints,
+                                policy_version=approved["policy_version"])
         reversed_alternatives = dict(reversed(list(alternatives.items())))
         second = engine.evaluate("operator", "A", dict(reversed(list(strategy.items()))),
-                                 reversed_alternatives, list(reversed(constraints)))
+                                 reversed_alternatives, list(reversed(constraints)),
+                                 policy_version=approved["policy_version"])
         self.assertEqual(first["version"], second["version"])
         incomplete = {"missing-liquidity": {
             "effects": {"sales": "200", "margin": "15"},
@@ -132,9 +141,12 @@ class TypedEventContractTests(unittest.TestCase):
         from rc3.independent.__main__ import invoke
         from rc3.independent.intelligence import Intelligence
         _, strategy, constraints, alternatives = self._strategic_fixture()
+        approved = Intelligence(self.brain).approve_policy(
+            "reviewer", "A", "strategic_alignment",
+            {"strategy": strategy, "constraints": constraints}, "OWNER-APPROVAL-STRATEGY-CONFLICT")
         strategic = Intelligence(self.brain).evaluate(
             "operator", "A", strategy, alternatives, constraints,
-            policy_version="approved-strategy/v7", context_version="context/42")
+            policy_version=approved["policy_version"], context_version="context/42")
         for row in issues.values():
             row["objectives"] = ["sales"]
         result = invoke(self.brain, "operator", "conflict_evaluate", {
