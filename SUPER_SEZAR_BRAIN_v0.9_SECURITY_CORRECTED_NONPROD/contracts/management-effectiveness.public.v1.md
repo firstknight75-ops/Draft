@@ -56,6 +56,7 @@ The reports must belong to the same company and use identical department/owner s
 - `overdue`: an open, nonterminal commitment is past its recorded due date at the report cut-off.
 - KPI observations include actual, target, signed absolute variance, relative variance (when target is nonzero), unit, direction, evidence identifiers and available source lineage.
 - Target-achievement rates are suppressed when KPI definitions are mixed; a minimum sample of five eligible outcomes is disclosed before the result is labelled sufficient for classification.
+- Department and owner groups show separate execution and target-achievement rates with denominators and KPI comparability metadata. Recorded external factors and uncertainty are displayed as evidence, not as proof of causation.
 - `not_measurable`: an outcome exists but the direction/target contract is insufficient.
 - `insufficient_evidence`: a referenced outcome cannot be validated.
 - `unmeasured`: no eligible outcome was captured. Missing evidence is not counted as failure.
