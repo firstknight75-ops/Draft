@@ -150,6 +150,22 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertTrue(comparison["compatible_scope"])
         self.assertEqual(comparison["counts_delta"]["assigned"], 0)
 
+    def test_me04_context_revision_prevents_incompatible_period_comparison(self):
+        first = self.service.evaluate("auditor", "A", "2026-11-01", "2026-11-30",
+                                      "2026-12-01", "D11-CONTEXT-1")
+        with self.brain.db.transaction() as conn:
+            conn.execute("INSERT INTO context_revisions(company,dimension,entity_type,entity_id,revision,event_id,reason,created_at) "
+                         "VALUES(?,?,?,?,?,?,?,?)",
+                         ("A", "department", "department", "sales", 1, "context-event-1",
+                          "department responsibility changed", now_iso()))
+        second = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
+                                       "2027-01-01", "D11-CONTEXT-2")
+        with self.assertRaisesRegex(ValueError, "identical scope and policy/context"):
+            self.service.compare("auditor", "A", first["id"], second["id"])
+        with self.assertRaisesRegex(ValueError, "stale management effectiveness context"):
+            self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
+                                  "2027-01-01", "D11-CONTEXT-3", context_version="CURRENT-OLD")
+
     def test_me03_company_scope_and_invalid_period(self):
         with self.assertRaises(PermissionError):
             self.service.evaluate("auditor", "B", "2026-11-01", "2026-11-30",
