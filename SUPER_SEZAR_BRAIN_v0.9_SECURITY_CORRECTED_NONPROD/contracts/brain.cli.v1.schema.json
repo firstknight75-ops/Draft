@@ -89,7 +89,8 @@
             "detection_step",
             "detection_review",
             "detection_list",
-            "schedule_evaluate"
+            "schedule_evaluate",
+            "schedule_explain"
           ]
         },
         "input": {
