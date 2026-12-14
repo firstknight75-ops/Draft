@@ -177,6 +177,52 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertIsNone(result["target_achievement"]["rate_percent"])
         self.assertEqual(result["target_achievement"]["comparability"], "MIXED_KPI_DEFINITIONS")
 
+    def test_me03_accountability_is_partitioned_by_department_and_owner(self):
+        sales = self.case("SALES-1", state="APPROVED")
+        sales["owner"] = "owner-sales"
+        sales["department"] = "sales"
+        finance = self.case("FIN-1", actual="110", state="CLOSED")
+        finance["owner"] = "owner-finance"
+        finance["department"] = "finance"
+        finance2 = self.case("FIN-2", state="APPROVED")
+        finance2["owner"] = "owner-finance"
+        finance2["department"] = "finance"
+        result = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
+            "as_of": "2026-12-01", "captured": {"cases": [sales, finance, finance2], "issues": []}})
+        departments = result["accountability_by_department"]
+        owners = result["accountability_by_owner"]
+        self.assertEqual(departments["sales"]["commitments"], 1)
+        self.assertEqual(departments["finance"]["commitments"], 2)
+        self.assertEqual(owners["owner-sales"]["commitments"], 1)
+        self.assertEqual(owners["owner-finance"]["commitments"], 2)
+        self.assertEqual(sum(x["commitments"] for x in departments.values()), 3)
+        self.assertEqual(sum(x["commitments"] for x in owners.values()), 3)
+
+    def test_me04_period_comparison_rejects_incompatible_kpi_definitions(self):
+        def save_snapshot(period_start, period_end, metric, unit, request_id):
+            inputs = {"company": "A", "period_start": period_start, "period_end": period_end,
+                      "as_of": period_end, "department": None, "owner": None,
+                      "context_version": "same-context", "policy_version": "management-effectiveness/v1"}
+            result = {"counts": {"assigned": 1, "approved": 1, "executed": 1, "measured": 1,
+                      "achieved": 1, "missed": 0, "overdue": 0, "unmeasured": 0},
+                      "plan_vs_execution": {"execution_rate_percent": "100.00"},
+                      "target_achievement": {"rate_percent": "100.00",
+                          "metric_definitions": [[metric, unit, "MINIMUM"]]}}
+            body = {"contract": "ManagementEffectiveness/v1", "company": "A",
+                    "inputs": inputs, "result": result}
+            identifier = fingerprint(body)
+            with self.brain.db.transaction() as conn:
+                conn.execute("INSERT INTO management_effectiveness_snapshots "
+                    "(id,company,request_id,request_hash,period_start,period_end,as_of,context_version,policy_version,body,created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                    (identifier, "A", request_id, fingerprint(inputs), period_start, period_end, period_end,
+                     "same-context", "management-effectiveness/v1", stable(body), now_iso()))
+            return identifier
+        first = save_snapshot("2026-10-01", "2026-10-31", "sales", "units", "ME04-A")
+        second = save_snapshot("2026-11-01", "2026-11-30", "revenue", "IQD", "ME04-B")
+        with self.assertRaisesRegex(ValueError, "KPI metric, unit or direction definitions differ"):
+            self.service.compare("auditor", "A", first, second)
+
     def test_me03_company_scope_and_invalid_period(self):
         with self.assertRaises(PermissionError):
             self.service.evaluate("auditor", "B", "2026-11-01", "2026-11-30",
