@@ -3,6 +3,9 @@ import tempfile
 import unittest
 
 from rc3.independent.management_effectiveness import ManagementEffectiveness
+from rc3.independent.orchestration import WorkflowInbox
+from rc3.independent.data import fingerprint, stable
+from rc3.util import now_iso
 from rc3.independent.store import Brain
 
 
@@ -64,6 +67,68 @@ class ManagementEffectivenessTests(unittest.TestCase):
             "as_of": "2026-12-01", "captured": {"cases": [], "issues": []}})
         self.assertIsNone(empty["plan_vs_execution"]["execution_rate_percent"])
         self.assertIsNone(empty["target_achievement"]["rate_percent"])
+
+    def test_me06_new_current_snapshot_does_not_mutate_historical_report(self):
+        trace = {"engine": "brain.replenishment/v1",
+                 "evidence": {"data": {"company": "A", "product": "P", "day": "2026-12-01"}}}
+        decision_id = "decision-history-1"
+        with self.brain.db.transaction() as conn:
+            conn.execute("INSERT INTO decisions(id,trace,checksum) VALUES(?,?,?)",
+                         (decision_id, stable(trace), fingerprint(trace)))
+            conn.execute("INSERT INTO management_cases VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         ("case-history-1", decision_id, "owner-1", "sales", "2026-12-20",
+                          "100", "MINIMUM", "ASSIGNED", None, None))
+            self.brain.event(conn, "operator", "case_assign", "case-history-1", {})
+        first = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
+                                      "2026-12-31", "D11-HISTORY-1")
+        self.assertEqual(first["result"]["counts"]["assigned"], 1)
+        with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE management_cases SET state='CLOSED' WHERE id='case-history-1'")
+        second = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
+                                        "2026-12-31", "D11-HISTORY-2")
+        self.assertEqual(second["result"]["counts"]["assigned"], 1)
+        self.assertEqual(self.service.read("auditor", first["id"])["result"], first["result"])
+        self.assertTrue(self.service.replay("auditor", first["id"])["reproduced"])
+
+    def test_me07_outcome_event_refreshes_only_a_new_snapshot_and_is_idempotent(self):
+        trace = {"engine": "brain.replenishment/v1",
+                 "evidence": {"data": {"company": "A", "product": "P", "day": "2026-12-01"}}}
+        decision_id = "decision-event-1"
+        outcome = self.brain.ingest("operator", "outcome", "D11 event fixture", [{
+            "company": "A", "product": "P", "day": "2026-12-10", "expected": "100", "actual": "110"
+        }], {"company": "company", "product": "product", "day": "day",
+             "expected": "expected", "actual": "actual"}, "2026-12-14")["records"][0]["id"]
+        with self.brain.db.transaction() as conn:
+            conn.execute("INSERT INTO decisions(id,trace,checksum) VALUES(?,?,?)",
+                         (decision_id, stable(trace), fingerprint(trace)))
+            conn.execute("INSERT INTO management_cases VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         ("case-event-1", decision_id, "operator", "sales", "2026-12-20",
+                          "100", "MINIMUM", "APPROVED", "reviewer", None))
+            self.brain.event(conn, "operator", "case_assign", "case-event-1", {})
+            self.brain.event(conn, "reviewer", "case_approve", "case-event-1", {})
+        before = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
+                                       "2026-12-31", "D11-EVENT-BEFORE")
+        self.assertEqual(before["result"]["counts"]["measured"], 0)
+        inbox = WorkflowInbox(self.brain)
+        stamp = now_iso()
+        envelope = {
+            "event_id": "D11-OUTCOME-EVENT-1", "event_type": "OutcomeRecorded", "schema_version": 1,
+            "company_id": "A", "actor_id": "operator", "idempotency_key": "D11-OUTCOME-IDEM-1",
+            "correlation_id": "D11-CORR-1", "causation_id": None, "entity_type": "case",
+            "entity_id": "case-event-1", "entity_revision": 1, "priority": 2,
+            "occurred_at": stamp, "received_at": stamp,
+            "payload": {"decision_id": decision_id, "case_id": "case-event-1", "outcome_id": outcome}
+        }
+        submitted = inbox.enqueue_typed("operator", envelope)
+        duplicate = inbox.enqueue_typed("operator", envelope)
+        self.assertEqual(submitted["event_id"], duplicate["event_id"])
+        processed = inbox.step("auditor")
+        self.assertEqual(processed["state"], "COMPLETED")
+        after = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
+                                      "2026-12-31", "D11-EVENT-AFTER")
+        self.assertEqual(after["result"]["counts"]["measured"], 1)
+        self.assertEqual(after["result"]["counts"]["achieved"], 1)
+        self.assertEqual(self.service.read("auditor", before["id"])["result"]["counts"]["measured"], 0)
 
     def test_me06_snapshot_is_immutable_idempotent_and_replayable(self):
         first = self.service.evaluate("auditor", "A", "2026-11-01", "2026-11-30",
