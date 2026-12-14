@@ -69,6 +69,8 @@ class Portfolio(Intelligence):
                         or conflict_bundle["company"] != company):
                     raise ValueError("conflict snapshot must belong to this company")
                 conflict_result = conflict_bundle["result"]
+                if conflict_bundle["inputs"].get("context_version") != context_version:
+                    raise ValueError("portfolio and conflict snapshots must use the same context revision")
                 if conflict_result.get("policy_approval_status") != "APPROVED":
                     raise PermissionError("portfolio cannot consume unapproved conflict policy output")
                 for resource, recorded in conflict_result["resource_totals"].items():
