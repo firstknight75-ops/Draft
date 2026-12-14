@@ -38,6 +38,66 @@ class ManagementEffectiveness:
             raise PermissionError("management effectiveness requires a company-bound deployment")
         self.brain.check_company(company)
 
+    @staticmethod
+    def _case_history(history, as_of):
+        """Reconstruct case lifecycle from dated journal rows only."""
+        ordered = sorted((dict(event) for event in history),
+                         key=lambda event: (event["recorded_at"], event.get("sequence", 0)))
+        visible = [event for event in ordered if event["recorded_at"][:10] <= as_of]
+        future = [event for event in ordered if event["recorded_at"][:10] > as_of]
+        state_map = {"case_assign": "ASSIGNED", "case_approve": "APPROVED",
+                     "case_reject": "REJECTED", "case_measure": "MEASURED",
+                     "case_close": "CLOSED"}
+        known = [event for event in visible if event["action"] in state_map]
+        first = next((event for event in ordered if event["action"] in state_map), None)
+        assigned_event = next((event for event in visible if event["action"] == "case_assign"), None)
+        approved = any(event["action"] == "case_approve" for event in visible)
+        measured_events = [event for event in visible if event["action"] == "case_measure"]
+        completed_event = next((event for event in reversed(known)
+                                if event["action"] == "case_close"), None)
+        if known:
+            state = state_map[known[-1]["action"]]
+            complete = first is not None and first["action"] == "case_assign"
+        elif first and first["action"] == "case_assign":
+            state, complete = "NOT_YET_OCCURRED", True
+        elif first:
+            state, complete = "UNKNOWN_HISTORY", False
+        else:
+            state, complete = "UNKNOWN_HISTORY", False
+        if known and not complete:
+            state = "HISTORY_INCOMPLETE"
+        measured = measured_events[-1] if measured_events else None
+        try:
+            measured_details = json.loads(measured.get("details", "{}")) if measured else {}
+        except (TypeError, ValueError):
+            measured_details = {}
+            complete = False
+            state = "HISTORY_INCOMPLETE"
+        return {
+            "state": state, "complete": complete,
+            "assigned": assigned_event is not None, "approved": approved,
+            "assigned_at": assigned_event["recorded_at"] if assigned_event else None,
+            "completed_at": completed_event["recorded_at"] if completed_event else None,
+            "measurement_event": measured,
+            "outcome_id": measured_details.get("outcome_id") if measured else None,
+            "has_future_events": bool(future),
+        }
+
+    @staticmethod
+    def _artifact_event_map(events, as_of):
+        mapped = {}
+        for event in events:
+            if event["recorded_at"][:10] > as_of:
+                continue
+            try:
+                details = json.loads(event["details"])
+            except (TypeError, ValueError):
+                continue
+            artifact_id = details.get("artifact")
+            if artifact_id:
+                mapped.setdefault(artifact_id, []).append(dict(event))
+        return mapped
+
     def _capture(self, conn, company, start, end, as_of, department, owner):
         cases, issues = [], []
         case_rows = conn.execute(
@@ -52,69 +112,63 @@ class ManagementEffectiveness:
             trace = json.loads(item["trace"])
             if fingerprint(trace) != item["checksum"]:
                 raise ValueError("decision trace integrity failure in management report")
+            history = conn.execute(
+                "SELECT sequence,action,reference,details,recorded_at FROM journal "
+                "WHERE reference=? AND action IN "
+                "('case_assign','case_approve','case_reject','case_measure','case_close') "
+                "ORDER BY recorded_at,sequence", (item["id"],)).fetchall()
+            reconstructed = self._case_history(history, as_of)
             if department and item["department"] != department:
                 continue
             if owner and item["owner"] != owner:
                 continue
-            outcome, outcome_error, outcome_lineage = None, None, {}
-            if item["outcome_id"]:
+
+            workflow = conn.execute(
+                "SELECT id FROM decision_workflows WHERE decision_id=?",
+                (item["decision_id"],)).fetchone()
+            executed_event = None
+            if workflow:
+                # Apply the cutoff in SQL before selecting the latest qualifying receipt.
+                executed_event = conn.execute(
+                    "SELECT recorded_at FROM journal "
+                    "WHERE action='workflow_record_execution' AND reference=? "
+                    "AND substr(recorded_at,1,10)<=? "
+                    "ORDER BY recorded_at DESC,sequence DESC LIMIT 1",
+                    (workflow["id"], as_of)).fetchone()
+            executed_at = executed_event["recorded_at"] if executed_event else None
+
+            outcome_id = reconstructed["outcome_id"]
+            outcome = outcome_error = None
+            outcome_lineage = {}
+            measurement_event = reconstructed["measurement_event"]
+            if outcome_id and measurement_event:
                 try:
-                    outcome = case_service._outcome(conn, item, item["outcome_id"], verify_authority=True)
+                    outcome = case_service._outcome(conn, item, outcome_id, verify_authority=True)
                     if outcome["day"] > as_of:
                         outcome = None
                     else:
                         evidence_kind = DECISIONS[decision_kind(trace)][3]
-                        source_record = self.brain.evidence(conn, item["outcome_id"], evidence_kind, historical=True)
-                        outcome_lineage[item["outcome_id"]] = source_record.get("lineage")
+                        source_record = self.brain.evidence(
+                            conn, outcome_id, evidence_kind, historical=True)
+                        outcome_lineage[outcome_id] = source_record.get("lineage")
                 except (ValueError, PermissionError, KeyError, TypeError) as exc:
                     outcome_error = type(exc).__name__
-            workflow = conn.execute(
-                "SELECT id,state FROM decision_workflows WHERE decision_id=?",
-                (item["decision_id"],)).fetchone()
-            executed_event = (conn.execute(
-                "SELECT recorded_at FROM journal WHERE action='workflow_record_execution' AND reference=? "
-                "ORDER BY sequence DESC LIMIT 1", (workflow["id"],)).fetchone() if workflow else None)
-            executed_at = (executed_event["recorded_at"] if executed_event
-                           and executed_event["recorded_at"][:10] <= as_of else None)
-            history = conn.execute(
-                "SELECT action,recorded_at FROM journal WHERE reference=? AND action IN "
-                "('case_assign','case_approve','case_reject','case_measure','case_close') ORDER BY sequence",
-                (item["id"],)).fetchall()
-            visible_history = [dict(event) for event in history if event["recorded_at"][:10] <= as_of]
-            state_at_cutoff = "NOT_YET_ASSIGNED"
-            state_map = {"case_assign": "ASSIGNED", "case_approve": "APPROVED",
-                         "case_reject": "REJECTED", "case_measure": "MEASURED", "case_close": "CLOSED"}
-            for event in visible_history:
-                state_at_cutoff = state_map[event["action"]]
-            has_assignment_event = any(event["action"] == "case_assign" for event in history)
-            has_measure_event = any(event["action"] == "case_measure" for event in history)
-            history_complete = has_assignment_event and (not item["outcome_id"] or has_measure_event)
-            has_future_state_event = any(event["recorded_at"][:10] > as_of for event in history)
-            if has_future_state_event:
-                state_at_cutoff = (state_map[visible_history[-1]["action"]]
-                                   if visible_history else "UNKNOWN_HISTORY")
-            elif not history_complete:
-                state_at_cutoff = item["state"]
-            if (any(event["action"] == "case_measure" and event["recorded_at"][:10] > as_of
-                    for event in history)
-                    or (history_complete and not any(event["action"] == "case_measure"
-                                                      for event in visible_history))):
-                outcome = None
-            assigned_at = next((event["recorded_at"] for event in visible_history
-                                if event["action"] == "case_assign"), None)
-            completed_at = next((event["recorded_at"] for event in reversed(visible_history)
-                                 if event["action"] == "case_close"), None)
+                    outcome = None
+
             cases.append({
                 "id": item["id"], "decision_id": item["decision_id"], "owner": item["owner"],
                 "department": item["department"], "due_day": item["due_day"], "target": item["target"],
-                "objective": item["objective"], "state": item["state"], "state_at_cutoff": state_at_cutoff,
-                "state_history_complete": history_complete, "outcome_id": item["outcome_id"],
-                "outcome": outcome, "outcome_error": outcome_error, "outcome_lineage": outcome_lineage,
-                "workflow_state": workflow["state"] if workflow else None,
-                "executed_at": executed_at, "assigned_at": assigned_at, "completed_at": completed_at,
+                "objective": item["objective"], "state": reconstructed["state"],
+                "state_at_cutoff": reconstructed["state"],
+                "state_history_complete": reconstructed["complete"],
+                "assigned": reconstructed["assigned"], "approved": reconstructed["approved"],
+                "outcome_id": outcome_id, "outcome": outcome, "outcome_error": outcome_error,
+                "outcome_lineage": outcome_lineage, "executed_at": executed_at,
+                "assigned_at": reconstructed["assigned_at"], "completed_at": reconstructed["completed_at"],
                 "unit": outcome.get("unit") if outcome else None,
                 "metric": outcome.get("metric", "decision_target") if outcome else None,
             })
+
         manager = Management(self.brain)
         issue_rows = conn.execute(
             "SELECT * FROM management_issues WHERE company=? ORDER BY id", (company,)).fetchall()
@@ -125,30 +179,98 @@ class ManagementEffectiveness:
                 raise ValueError("management issue integrity failure in management report")
             if body["end"] < start or body["start"] > end:
                 continue
+
+            journal_events = [dict(event) for event in conn.execute(
+                "SELECT sequence,action,reference,details,recorded_at FROM journal "
+                "WHERE reference=? AND action LIKE 'management_%' ORDER BY recorded_at,sequence",
+                (row["id"],)).fetchall()]
+            visible_events = [event for event in journal_events
+                              if event["recorded_at"][:10] <= as_of]
+            open_events = [event for event in journal_events if event["action"] == "management_open"]
+            if open_events and open_events[0]["recorded_at"][:10] > as_of:
+                continue
+            if not open_events:
+                historical_state = "UNKNOWN_HISTORY"
+            else:
+                historical_state = "OPEN"
+                for event in visible_events:
+                    try:
+                        details = json.loads(event["details"])
+                    except (TypeError, ValueError):
+                        continue
+                    if details.get("stage"):
+                        historical_state = details["stage"]
+
+            artifact_events = self._artifact_event_map(journal_events, as_of)
+            artifact_rows = conn.execute(
+                "SELECT id FROM general_artifacts WHERE issue_id=? ORDER BY rowid", (row["id"],)).fetchall()
+            eligible = []
+            action_by_kind = {
+                "Approval/v1": {"management_approve"},
+                "ResponsibilityAssignment/v1": {"management_assign"},
+                "ExecutionRequest/v1": {"management_request"},
+                "ExecutionReceipt/v1": {"management_acknowledge", "management_claim",
+                                         "management_corroborate"},
+                "OutcomeMeasurement/v1": {"management_measure"},
+                "DecisionRejection/v1": {"management_reject"},
+            }
+            for artifact_row in artifact_rows:
+                artifact = manager.artifact(conn, artifact_row["id"])
+                events = [event for event in artifact_events.get(artifact["id"], [])
+                          if event["action"] in action_by_kind.get(artifact["kind"], set())]
+                if not events:
+                    continue
+                event = events[-1]
+                artifact_body = artifact["body"]
+                # Artifact-specific timestamps are an additional eligibility check;
+                # event time remains the authoritative record of when it entered the journal.
+                timestamp = None
+                if artifact["kind"] == "Approval/v1":
+                    timestamp = artifact_body.get("approved_at")
+                elif artifact["kind"] == "ExecutionReceipt/v1":
+                    timestamp = (artifact_body.get("receipt") or {}).get("occurred_at")
+                elif artifact["kind"] == "OutcomeMeasurement/v1":
+                    timestamp = artifact_body.get("observed_on")
+                if timestamp and timestamp[:10] > as_of:
+                    continue
+                eligible.append((event["sequence"], artifact))
+            eligible.sort(key=lambda pair: pair[0])
+            by_kind = {}
+            for _, artifact in eligible:
+                by_kind[artifact["kind"]] = artifact
+
             dimensions = body.get("dimensions", {})
             dept = dimensions.get("department", "UNSPECIFIED")
-            artifacts = conn.execute(
-                "SELECT id FROM general_artifacts WHERE issue_id=? ORDER BY rowid", (row["id"],)).fetchall()
-            saved = [manager.artifact(conn, artifact["id"]) for artifact in artifacts]
-            by_kind = {artifact["kind"]: artifact for artifact in saved}
             assignment = by_kind.get("ResponsibilityAssignment/v1", {}).get("body")
             if department and dept != department:
                 continue
             if owner and (not assignment or assignment.get("owner") != owner):
                 continue
+
             decision = None
             if row["decision_id"]:
-                decision_row = conn.execute("SELECT trace,checksum FROM decisions WHERE id=?",
-                                            (row["decision_id"],)).fetchone()
+                decision_row = conn.execute(
+                    "SELECT trace,checksum FROM decisions WHERE id=?", (row["decision_id"],)).fetchone()
                 if decision_row:
                     decision = json.loads(decision_row["trace"])
                     if fingerprint(decision) != decision_row["checksum"]:
                         raise ValueError("management decision integrity failure")
-            outcome = by_kind.get("OutcomeMeasurement/v1", {}).get("body")
+
+            receipt_artifact = by_kind.get("ExecutionReceipt/v1")
+            # Acknowledgement and claim are not independent proof of execution.
+            corroborated = (receipt_artifact and
+                            receipt_artifact["body"].get("status") ==
+                            "INDEPENDENT_SIGNED_CORROBORATION" and
+                            receipt_artifact["body"].get("receipt", {}).get("phase") == "corroboration")
+            executed_at = (receipt_artifact["body"].get("receipt", {}).get("occurred_at")
+                           if corroborated else None)
+
+            outcome_artifact = by_kind.get("OutcomeMeasurement/v1")
+            outcome = outcome_artifact["body"] if outcome_artifact else None
             outcome_error, outcome_lineage = None, {}
             if outcome:
                 measured_on = outcome.get("observed_on")
-                if measured_on and measured_on > as_of:
+                if not measured_on or measured_on > as_of:
                     outcome = None
                 else:
                     try:
@@ -156,18 +278,25 @@ class ManagementEffectiveness:
                         evidence_kind = outcome.get("evidence_kind", "business_actual")
                         evidence_ids = outcome.get("evidence_ids") or [outcome["evidence_id"]]
                         for evidence_id in evidence_ids:
-                            source_record = self.brain.evidence(conn, evidence_id, evidence_kind, historical=True)
+                            source_record = self.brain.evidence(
+                                conn, evidence_id, evidence_kind, historical=True)
                             outcome_lineage[evidence_id] = source_record.get("lineage")
                     except (ValueError, PermissionError, KeyError, TypeError) as exc:
                         outcome = None
                         outcome_error = type(exc).__name__
+
             due = assignment.get("deadline")[:10] if assignment and assignment.get("deadline") else None
+            approval = by_kind.get("Approval/v1")
             issues.append({
                 "id": row["id"], "decision_id": row["decision_id"], "department": dept,
                 "owner": assignment.get("owner") if assignment else None, "due_day": due,
-                "state": row["stage"], "assigned": bool(assignment),
-                "approved": "Approval/v1" in by_kind, "executed": "ExecutionReceipt/v1" in by_kind,
-                "outcome": outcome, "outcome_id": by_kind.get("OutcomeMeasurement/v1", {}).get("id"),
+                "state": historical_state, "assigned": assignment is not None,
+                "approved": approval is not None, "executed": bool(corroborated),
+                "executed_at": executed_at, "assigned_at": (
+                    next((event["recorded_at"] for event in visible_events
+                          if event["action"] == "management_assign"), None)),
+                "completed_at": None, "outcome": outcome,
+                "outcome_id": outcome_artifact["id"] if outcome_artifact else None,
                 "outcome_error": outcome_error, "outcome_lineage": outcome_lineage,
                 "objective": (decision or {}).get("measurement", {}).get("objective"),
                 "target": (decision or {}).get("measurement", {}).get("target"),
