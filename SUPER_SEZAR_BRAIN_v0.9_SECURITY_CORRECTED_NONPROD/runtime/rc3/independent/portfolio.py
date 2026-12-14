@@ -46,9 +46,17 @@ class Portfolio(Intelligence):
             try:
                 order = tuple(TopologicalSorter({k: sorted(v) for k, v in graph.items()}).static_order())
             except CycleError as exc:
+                cycle = list(exc.args[1])
+                if cycle and cycle[0] != cycle[-1]:
+                    cycle.append(cycle[0])
+                readiness = {key: {"status": "BLOCKED", "reason": "DEPENDENCY_CYCLE",
+                                   "cycle": cycle} for key in sorted(graph)}
                 return snapshot(self.brain, conn, actor, "portfolio/v1", company, inputs,
-                                {"status": "BLOCKED_DEPENDENCY_CYCLE", "cycle": exc.args[1],
-                                 "attention_order": attention_order})
+                                {"status": "BLOCKED_DEPENDENCY_CYCLE", "cycle": cycle,
+                                 "priority_of_attention": attention_order,
+                                 "attention_order": attention_order,
+                                 "execution_readiness": readiness,
+                                 "feasible_portfolio_allocation": None})
             keys = sorted(decisions)
             best = (Decimal(0), ())
             with_decision = dict.fromkeys(keys)
@@ -75,14 +83,34 @@ class Portfolio(Intelligence):
                                       "opportunity_cost": str(max(Decimal(0), no[0] - yes[0])) if yes else None,
                                       "net_value_of_inclusion": str(yes[0] - no[0]) if yes else None,
                                       "reason": None if yes else "NO_FEASIBLE_ALLOCATION_WITH_DECISION"}
+            selected = set(best[1])
+            readiness = {}
+            for key in keys:
+                if key in selected:
+                    status, reason = "READY_FOR_HUMAN_APPROVAL", "IN_FEASIBLE_ALLOCATION"
+                elif with_decision[key] is None:
+                    status, reason = "BLOCKED", "NO_FEASIBLE_ALLOCATION_WITH_DECISION"
+                elif graph[key] - selected:
+                    status, reason = "WAITING_FOR_PREREQUISITE", "PREREQUISITE_NOT_ALLOCATED"
+                elif any(tuple(sorted((key, chosen))) in exclusions for chosen in selected):
+                    status, reason = "DEFERRED", "MUTUAL_EXCLUSION"
+                else:
+                    status, reason = "DEFERRED", "RESOURCE_VALUE_OR_TIE_BREAK"
+                readiness[key] = {"status": status, "reason": reason,
+                                  "requires": sorted(graph[key])}
             return snapshot(self.brain, conn, actor, "portfolio/v1", company, inputs,
-                            {"status": "REVIEW_REQUIRED", "attention_order": attention_order,
+                            {"status": "REVIEW_REQUIRED",
+                             "priority_of_attention": attention_order,
+                             "attention_order": attention_order,
+                             "execution_readiness": readiness,
                              "allocation": self._bundle(best),
+                             "feasible_portfolio_allocation": self._bundle(best),
                              "dependency_order": [key for key in order if key in best[1]],
-                             "deferred": {key: ("NO_FEASIBLE_ALLOCATION_WITH_DECISION" if with_decision[key] is None
-                                                else "NOT_SELECTED_BY_VALUE_AND_TIE_BREAK")
-                                          for key in keys if key not in best[1]},
-                             "opportunities": opportunities, "input_fingerprint": fingerprint(inputs)})
+                             "deferred": {key: readiness[key]["reason"] for key in keys if key not in best[1]},
+                             "opportunities": opportunities,
+                             "allocation_method": "exact_exhaustive_subset_enumeration",
+                             "allocation_exact": True, "alternatives_evaluated": 1 << len(keys),
+                             "input_fingerprint": fingerprint(inputs)})
 
     @staticmethod
     def _better(option, previous):
