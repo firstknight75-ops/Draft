@@ -50,6 +50,7 @@ class ConflictEngine(Intelligence):
 
             graph = {key: set() for key in normalized}
             parsed = []
+            relationship_ids = set()
             policy_blocked = {}
             soft_tradeoffs = []
             impact_edges = []
@@ -72,6 +73,9 @@ class ConflictEngine(Intelligence):
                         or relation["valid_from"] > horizon
                         or (relation["valid_to"] != "*" and relation["valid_to"] < horizon)):
                     raise ValueError("invalid or out-of-scope conflict relationship")
+                if relation["relationship_id"] in relationship_ids:
+                    raise ValueError("duplicate conflict relationship identifier")
+                relationship_ids.add(relation["relationship_id"])
                 parsed.append(dict(relation))
                 left, right = relation["left"], relation["right"]
                 kind, classification = relation["type"], relation["classification"]
@@ -148,7 +152,8 @@ class ConflictEngine(Intelligence):
                 "status": "BLOCKED" if blocked or cycle else ("TRADEOFF_REVIEW" if soft_tradeoffs else "CLEAR"),
                 "horizon": horizon, "policy_version": policy_version, "context_version": context_version,
                 "dependency_order": order, "dependency_cycle": cycle,
-                "hard_policy_conflicts": [item for items in policy_blocked.values() for item in items],
+                "hard_policy_conflicts": [policy_blocked[key][0] for key in sorted(policy_blocked)
+                                          if policy_blocked[key]],
                 "resource_totals": resource_totals, "resource_conflicts": capacity_conflicts,
                 "soft_tradeoffs": soft_tradeoffs, "issue_impacts": impact_edges,
                 "resource_relationships": resource_edges,
