@@ -16,7 +16,7 @@ class ConflictEngine(Intelligence):
     CLASSIFICATIONS = {"HARD", "SOFT"}
 
     def evaluate(self, actor, company, horizon, capacity, issues, relationships,
-                 policy_version, context_version):
+                 policy_version, context_version, strategy_snapshot_id=None):
         self._scope(actor, company)
         if (not isinstance(horizon, str) or not horizon.strip()
                 or not isinstance(policy_version, str) or not policy_version.strip()
@@ -25,6 +25,11 @@ class ConflictEngine(Intelligence):
                 or not isinstance(issues, dict) or not 1 <= len(issues) <= 250
                 or not isinstance(relationships, list) or len(relationships) > 2000):
             raise ValueError("explicit bounded conflict scope and versioned inputs are required")
+        strategy_bundle = None
+        if strategy_snapshot_id is not None:
+            strategy_bundle = self.read(actor, strategy_snapshot_id)
+            if strategy_bundle["kind"] != "strategic_scenario/v1" or strategy_bundle["company"] != company:
+                raise ValueError("strategy snapshot must be current to this company and scenario contract")
         with localcontext() as ctx:
             ctx.prec = 64
             limits = {key: number(value) for key, value in capacity.items()}
@@ -148,9 +153,14 @@ class ConflictEngine(Intelligence):
                     blocked.setdefault(key, []).append({"type": "RESOURCE_CAPACITY",
                                                         "resource": conflict["resource"],
                                                         "conflict_issues": conflict["issues"]})
+            strategy_objectives = set(strategy_bundle["inputs"]["strategy"]) if strategy_bundle else set()
+            affected_objectives = sorted({objective for item in normalized.values()
+                                          for objective in item["objectives"] if objective in strategy_objectives})
             result = {
                 "status": "BLOCKED" if blocked or cycle else ("TRADEOFF_REVIEW" if soft_tradeoffs else "CLEAR"),
                 "horizon": horizon, "policy_version": policy_version, "context_version": context_version,
+                "strategy_snapshot_id": strategy_snapshot_id,
+                "affected_strategy_objectives": affected_objectives,
                 "dependency_order": order, "dependency_cycle": cycle,
                 "hard_policy_conflicts": [policy_blocked[key][0] for key in sorted(policy_blocked)
                                           if policy_blocked[key]],
@@ -162,7 +172,8 @@ class ConflictEngine(Intelligence):
             }
             inputs = {"horizon": horizon, "company": company, "capacity": capacity,
                       "issues": issues, "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
-                      "policy_version": policy_version, "context_version": context_version}
+                      "policy_version": policy_version, "context_version": context_version,
+                      "strategy_snapshot_id": strategy_snapshot_id}
             with self.brain.db.transaction() as conn:
                 return snapshot(self.brain, conn, actor, "conflict_diagnostics/v1",
                                 company, inputs, result)
