@@ -167,6 +167,11 @@ def verify():
         assert proposal_body["integration_status"] == "COMPLETE"
         assert proposal_body["conflict_snapshot_id"] == management_conflict["version"]
         assert proposal_body["portfolio_snapshot_id"] == management_portfolio["version"]
+        quality_at_decision = call("reviewer", "quality_review_decision", {
+            "decision_id": proposal_body["decision_id"],
+            "ratings": {"evidence": "ADEQUATE", "assumptions": "ADEQUATE", "alternatives": "ADEQUATE",
+                        "risk": "ADEQUATE", "policy": "ADEQUATE", "traceability": "ADEQUATE"},
+            "rationale": "Evidence, assumptions, alternatives, constraints and trace are independently reviewed."})
         approved = call("reviewer", "management_enqueue", {
             "event_id": "B03-M-APPROVE", "issue_id": "B03-ISSUE", "action": "approve",
             "expected_revision": 2,
@@ -240,10 +245,15 @@ def verify():
             "evidence_id": actual, "external_factors": [],
             "uncertainty": "Observed outcome follows independently corroborated execution."})
         assert measured["kind"] == "OutcomeMeasurement/v1"
+        quality_outcome = call("auditor", "quality_measure_decision", {
+            "decision_id": proposal_body["decision_id"], "request_id": "B03-QUALITY-OUTCOME-1",
+            "external_factors": [], "attribution": "UNKNOWN",
+            "rationale": "Outcome is measured, but causal attribution is not established."})
         management_step("B03-M-CLOSE", "close", 10, "reviewer", {})
         management_step("B03-M-LEARN", "learn", 11, "operator", {
             "lesson": "Retain the approved plan when the measured sales target is achieved.",
-            "priority": "medium"})
+            "priority": "medium",
+            "quality_input_snapshot_id": quality_outcome["learning_input"]["snapshot_id"]})
         management_step("B03-M-LEARN-APPROVE", "approve_learning", 12, "reviewer", {})
         published = management_step("B03-M-LEARN-PUBLISH", "publish_learning", 13, "reviewer", {})
         assert published["kind"] == "LearningPublication/v1"
@@ -251,6 +261,13 @@ def verify():
         assert completed_management["issue"]["stage"] == "LEARNING_ACTIVE"
         assert any(item["kind"] == "OutcomeMeasurement/v1" for item in completed_management["artifacts"])
         assert any(item["kind"] == "LearningPublication/v1" for item in completed_management["artifacts"])
+        learning_artifact = next(item for item in completed_management["artifacts"]
+                                 if item["kind"] == "LearningProposal/v1")
+        assert learning_artifact["body"]["quality_assessment"]["snapshot_id"] == quality_outcome["learning_input"]["snapshot_id"]
+        quality_report = call("auditor", "quality_report_decision", {"decision_id": proposal_body["decision_id"]})
+        assert quality_report["quality_at_decision"]["version"] == quality_at_decision["version"]
+        assert quality_report["outcome"]["outcome_artifact_id"] == measured["id"]
+        assert quality_report["outcome"]["execution"]["status"] == "INDEPENDENTLY_CORROBORATED"
 
         conflict_issues = {
             "A": {"value": "90", "priority": 90, "resources": {"warehouse": "6"}, "objectives": ["sales"]},
