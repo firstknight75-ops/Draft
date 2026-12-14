@@ -114,6 +114,16 @@ class Quality(Intelligence):
                                    "external_factors": factors, "attribution": attribution,
                                    "learning_policy_publication": "NOT_AUTHORIZED"}
             }
+            learning_body = result["learning_input"]
+            learning_snapshot = snapshot(
+                self.brain, conn, actor, "decision_learning_input/v1", company,
+                {"workflow_id": workflow_id, "decision_checksum": decision["checksum"],
+                 "outcome_evidence_id": case["outcome_id"]}, learning_body)
+            result["learning_input"] = {
+                "snapshot_id": learning_snapshot["version"],
+                "state": "AWAITING_LEARNING_REVIEW",
+                "policy_publication": "NOT_AUTHORIZED"
+            }
             digest = fingerprint([row["decision_id"], request_id, result])
             saved = conn.execute("SELECT details FROM journal WHERE action='decision_quality_outcome' "
                                  "AND reference=? ORDER BY sequence", (row["decision_id"],)).fetchall()
@@ -125,6 +135,10 @@ class Quality(Intelligence):
                     return body["result"]
             if saved:
                 raise ValueError("realized outcome quality is immutable once recorded")
+            self.brain.event(conn, actor, "learning_proposal_input", row["decision_id"],
+                             {"snapshot_id": learning_snapshot["version"],
+                              "state": "AWAITING_LEARNING_REVIEW",
+                              "policy_publication": "NOT_AUTHORIZED"})
             self.brain.event(conn, actor, "decision_quality_outcome", row["decision_id"],
                              {"request_id": request_id, "digest": digest, "result": result})
             return result
