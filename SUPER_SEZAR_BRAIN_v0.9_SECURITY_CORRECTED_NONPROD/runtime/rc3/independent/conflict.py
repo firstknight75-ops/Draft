@@ -30,6 +30,8 @@ class ConflictEngine(Intelligence):
             strategy_bundle = self.read(actor, strategy_snapshot_id)
             if strategy_bundle["kind"] != "strategic_scenario/v1" or strategy_bundle["company"] != company:
                 raise ValueError("strategy snapshot must be current to this company and scenario contract")
+            if strategy_bundle["inputs"].get("context_version") != context_version:
+                raise ValueError("conflict and strategic snapshots must use the same context revision")
         with localcontext() as ctx:
             ctx.prec = 64
             limits = {key: number(value) for key, value in capacity.items()}
