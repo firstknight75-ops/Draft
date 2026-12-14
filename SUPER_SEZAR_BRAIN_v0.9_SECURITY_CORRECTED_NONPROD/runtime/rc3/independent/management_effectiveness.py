@@ -153,9 +153,17 @@ class ManagementEffectiveness:
             measured = item["outcome"] is not None
             outcome = item["outcome"] or {}
             achieved = None
+            actual_value = target_value = absolute_variance = relative_variance = None
+            relative_variance_reason = None
             if measured:
                 actual, expected = Decimal(outcome["actual"]), Decimal(outcome["expected"])
                 achieved = actual >= expected if item["objective"] == "MINIMUM" else actual <= expected
+                actual_value, target_value = str(actual), str(expected)
+                absolute_variance = str(actual - expected)
+                relative_variance = (str(((actual - expected) / expected * 100).quantize(Decimal("0.01")))
+                                     if expected != 0 else None)
+                if expected == 0:
+                    relative_variance_reason = "ZERO_TARGET"
             rows.append({
                 "id": item["id"], "source": "management_case", "department": item["department"],
                 "owner": item["owner"], "state": state, "assigned": state != "NOT_YET_ASSIGNED",
@@ -163,6 +171,9 @@ class ManagementEffectiveness:
                 "approved": state in ("APPROVED", "MEASURED", "CLOSED"),
                 "executed": state in ("MEASURED", "CLOSED"),
                 "measured": measured, "achieved": achieved,
+                "actual_value": actual_value, "target_value": target_value,
+                "absolute_variance": absolute_variance, "relative_variance_percent": relative_variance,
+                "relative_variance_reason": relative_variance_reason,
                 "overdue": bool(item["due_day"] < as_of and state not in TERMINAL and not measured),
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
                 "objective": item["objective"], "metric": item["metric"],
@@ -176,9 +187,17 @@ class ManagementEffectiveness:
             measured = bool(outcome)
             achieved = None
             reason = None
+            actual_value = target_value = absolute_variance = relative_variance = None
+            relative_variance_reason = None
             if measured and item["objective"] in ("MINIMUM", "MAXIMUM") and item["target"] is not None:
                 actual, target = Decimal(outcome["observed_value"]), Decimal(item["target"])
                 achieved = actual >= target if item["objective"] == "MINIMUM" else actual <= target
+                actual_value, target_value = str(actual), str(target)
+                absolute_variance = str(actual - target)
+                relative_variance = (str(((actual - target) / target * 100).quantize(Decimal("0.01")))
+                                     if target != 0 else None)
+                if target == 0:
+                    relative_variance_reason = "ZERO_TARGET"
             elif measured:
                 reason = "OBJECTIVE_DIRECTION_OR_TARGET_NOT_DEFINED"
             rows.append({
@@ -186,6 +205,9 @@ class ManagementEffectiveness:
                 "owner": item["owner"], "state": item["state"], "assigned": item["assigned"],
                 "approved": item["approved"], "executed": item["executed"],
                 "measured": measured, "achieved": achieved,
+                "actual_value": actual_value, "target_value": target_value,
+                "absolute_variance": absolute_variance, "relative_variance_percent": relative_variance,
+                "relative_variance_reason": relative_variance_reason,
                 "overdue": bool(item["due_day"] and item["due_day"] < as_of
                                 and item["state"] not in TERMINAL and not measured),
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
@@ -239,8 +261,22 @@ class ManagementEffectiveness:
             if row["overdue"]:
                 key = row["owner"] or "UNASSIGNED"
                 delays[key] = delays.get(key, 0) + 1
-        repeated = [{"owner": key, "overdue_count": value, "observation": "repeated overdue commitments"}
-                    for key, value in sorted(delays.items()) if value >= 2]
+        missed_by_owner = {}
+        for row in rows:
+            if row["achieved"] is False:
+                key = row["owner"] or "UNASSIGNED"
+                missed_by_owner[key] = missed_by_owner.get(key, 0) + 1
+        repeated = ([{"owner": key, "overdue_count": value, "observation": "repeated overdue commitments"}
+                     for key, value in sorted(delays.items()) if value >= 2]
+                    + [{"owner": key, "missed_count": value, "observation": "repeated missed targets"}
+                       for key, value in sorted(missed_by_owner.items()) if value >= 2])
+        bottlenecks = {
+            "awaiting_approval": sum(row["state"] == "PROPOSED" for row in rows),
+            "awaiting_assignment": sum(row["approved"] and not row["assigned"] for row in rows),
+            "awaiting_execution": sum(row["assigned"] and row["approved"] and not row["executed"] for row in rows),
+            "awaiting_measurement": sum(row["executed"] and not row["measured"] for row in rows),
+            "insufficient_or_missing_evidence": counts["unmeasured"] + counts["insufficient_evidence"],
+        }
         cycle_days = []
         for row in rows:
             if row["assigned_at"] and row["completed_at"]:
@@ -257,6 +293,8 @@ class ManagementEffectiveness:
             "counts": counts, "plan_vs_execution": {"execution_rate_percent": plan_execution,
                 "definition": "executed commitments / assigned commitments; separate from target achievement"},
             "target_achievement": {"rate_percent": target_achievement, "eligible_measured": eligible,
+                "sample_adequacy": "SUFFICIENT" if eligible >= MIN_CLASSIFICATION_SAMPLE else "INSUFFICIENT_SAMPLE",
+                "minimum_sample": MIN_CLASSIFICATION_SAMPLE,
                 "metric_definitions": [list(item) for item in metric_definitions],
                 "comparability": "COMPATIBLE" if len(metric_definitions) == 1 else
                     "NO_ELIGIBLE_KPI" if not metric_definitions else "MIXED_KPI_DEFINITIONS",
@@ -266,6 +304,7 @@ class ManagementEffectiveness:
             "overdue_commitments": [row for row in rows if row["overdue"]],
             "unmeasured_or_insufficient": [row for row in rows if not row["measured"] or row["reason"]],
             "repeated_deviations": repeated,
+            "critical_management_bottlenecks": bottlenecks,
             "completion_cycle_days": {"sample": len(cycle_days), "values": cycle_days,
                 "mean": (str((sum(map(Decimal, cycle_days), Decimal(0)) / len(cycle_days)).quantize(Decimal("0.01")))
                          if cycle_days else None)},
