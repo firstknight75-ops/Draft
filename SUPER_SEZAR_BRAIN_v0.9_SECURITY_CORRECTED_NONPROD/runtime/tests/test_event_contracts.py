@@ -267,14 +267,24 @@ class TypedEventContractTests(unittest.TestCase):
                 "requires": [], "conflicts": [], "evidence_ids": [evidence]
             } for index in range(30)
         }
-        result = Scheduling(self.brain).evaluate(
+        scheduler = Scheduling(self.brain)
+        schedule_definition = {"periods": ["2026-12"],
+                               "capacities": {"2026-12": {"team": "5"}},
+                               "initiatives": initiatives, "node_budget": 10000,
+                               "priority_policy_version": "declared-priority/v1"}
+        approved = scheduler.approve_policy(
+            "reviewer", "A", "multi_period_scheduling", schedule_definition,
+            "OWNER-APPROVAL-30-ISSUE-SCHEDULE")
+        result = scheduler.evaluate(
             "operator", "A", ["2026-12"], {"2026-12": {"team": "5"}},
-            initiatives, node_budget=10000)
+            initiatives, node_budget=10000, policy_version=approved["policy_version"])
         body = result["result"]
         self.assertEqual(len(body["priority_of_attention"]), 30)
         self.assertLessEqual(len(body["schedule"]), 5)
         self.assertIn(body["status"], {"OPTIMAL", "BOUNDED_FEASIBLE"})
         self.assertEqual(body["search_method"], "deterministic_branch_and_bound")
+        self.assertEqual(body["policy_approval_status"], "APPROVED")
+        self.assertEqual(body["escalation_required"], body["status"] != "OPTIMAL")
         self.assertEqual(body["execution_readiness"][body["priority_of_attention"][0]]["status"],
                          "READY_FOR_HUMAN_APPROVAL")
 
