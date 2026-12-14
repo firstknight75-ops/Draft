@@ -43,6 +43,7 @@ def invoke(brain, actor, operation, data):
         "forecast_read": Forecasts(brain).read,
         "performance_analyze": intelligence.performance,
         "strategic_evaluate": intelligence.evaluate,
+        "policy_approve": intelligence.approve_policy,
         "conflict_evaluate": ConflictEngine(brain).evaluate,
         "strategic_explain": intelligence.explain,
         "portfolio_evaluate": Portfolio(brain).evaluate,
