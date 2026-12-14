@@ -250,9 +250,14 @@ class Intelligence:
             weights = defaultdict(Decimal)
             horizons = set()
             for key, row in sorted(strategy.items()):
-                if not isinstance(row, dict) or row.keys() != {
-                    "unit", "horizon", "direction", "reference", "scale", "weight", "priority", "minimum", "maximum"
-                } or row["direction"] not in ("maximize", "minimize"):
+                required_fields = {
+                    "unit", "horizon", "direction", "reference", "scale", "weight",
+                    "priority", "minimum", "maximum"
+                }
+                optional_fields = {"scope", "department", "parent_objective", "alignment"}
+                if (not isinstance(row, dict) or not required_fields.issubset(row)
+                        or row.keys() - required_fields - optional_fields
+                        or row["direction"] not in ("maximize", "minimize")):
                     raise ValueError("invalid objective contract")
                 if any(not isinstance(row[field], str) or not row[field].strip() for field in ("unit", "horizon")):
                     raise ValueError("unit and horizon required")
@@ -266,8 +271,27 @@ class Intelligence:
                     raise ValueError("invalid objective scale, weight or bounds")
                 horizon = row["horizon"]
                 horizons.add(horizon)
+                scope = row.get("scope", "ENTERPRISE")
+                alignment = row.get("alignment", "ALIGNS")
+                department = row.get("department")
+                parent_objective = row.get("parent_objective")
+                if scope not in ("ENTERPRISE", "DEPARTMENT") or alignment not in ("ALIGNS", "COMPETES"):
+                    raise ValueError("invalid objective scope or alignment")
+                if scope == "DEPARTMENT":
+                    if (not isinstance(department, str) or not department.strip()
+                            or not isinstance(parent_objective, str) or not parent_objective.strip()):
+                        raise ValueError("department objectives require a department and enterprise parent")
+                elif department is not None or parent_objective is not None:
+                    raise ValueError("enterprise objectives cannot name a department parent")
+                if alignment == "COMPETES" and parent_objective is None:
+                    raise ValueError("competing objectives require an explicit parent objective")
                 objectives[key] = (reference, scale, weight, minimum, maximum, horizon)
                 weights[(horizon, row["priority"])] += weight
+            for key, row in strategy.items():
+                parent = row.get("parent_objective")
+                if parent is not None and (parent not in strategy or parent == key
+                        or strategy[parent].get("scope", "ENTERPRISE") != "ENTERPRISE"):
+                    raise ValueError("department objective parent must be a distinct enterprise objective")
             if any(total != 1 for total in weights.values()):
                 raise ValueError("weights in each horizon and priority group must sum to one")
             normalized_constraints = []
@@ -357,7 +381,11 @@ class Intelligence:
                                           "raw_impact": str(raw_impact), "impact": str(impact),
                                           "weighted": str(weighted), "unit": objective["unit"],
                                           "horizon": horizon, "priority": objective["priority"],
-                                          "direction": objective["direction"]}
+                                          "direction": objective["direction"],
+                                          "scope": objective.get("scope", "ENTERPRISE"),
+                                          "department": objective.get("department"),
+                                          "parent_objective": objective.get("parent_objective"),
+                                          "alignment": objective.get("alignment", "ALIGNS")}
                 horizon_results = {}
                 for horizon in horizon_order:
                     missing = sorted([*missing_by_horizon[horizon], *constraint_missing[horizon]])
@@ -409,6 +437,13 @@ class Intelligence:
                             {"alternatives": evaluated, "priority_order": priority_order,
                              "policy_approval_status": policy_approval_status,
                              "recommendation_eligible": policy_approval_status == "APPROVED",
+                             "objective_relationships": [
+                                 {"objective_id": key, "scope": row.get("scope", "ENTERPRISE"),
+                                  "department": row.get("department"),
+                                  "parent_objective": row.get("parent_objective"),
+                                  "alignment": row.get("alignment", "ALIGNS")}
+                                 for key, row in sorted(strategy.items())
+                             ],
                              "horizon_order": horizon_order, "ranking": ranking,
                              "ranking_by_horizon": ranking_by_horizon,
                              "cross_horizon_rankings_diverge": diverge,
