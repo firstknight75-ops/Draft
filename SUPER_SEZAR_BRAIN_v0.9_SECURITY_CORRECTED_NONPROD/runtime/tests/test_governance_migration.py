@@ -83,7 +83,7 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
                 "SELECT name FROM sqlite_master WHERE type='trigger' "
                 "AND tbl_name='governance_authorization_events'"
             )}
-            self.assertIn("governance_authorization_event_entity", indexes)
+            self.assertIn("governance_event_entity", indexes)
             self.assertIn("governance_authorization_events_no_update", triggers)
             self.assertIn("governance_authorization_events_no_delete", triggers)
         finally:
