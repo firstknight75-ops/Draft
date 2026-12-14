@@ -80,7 +80,7 @@ jobs:
         continue-on-error: true
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         env:
-          PYTHONPATH: runtime
+          PYTHONPATH: runtime:runtime/tests
         run: |
           python -m unittest \
             tests.test_event_contracts \
