@@ -112,6 +112,20 @@ class Portfolio(Intelligence):
                              "allocation_exact": True, "alternatives_evaluated": 1 << len(keys),
                              "input_fingerprint": fingerprint(inputs)})
 
+    def explain(self, actor, version):
+        saved = self.read(actor, version)
+        if saved["kind"] != "portfolio/v1":
+            raise ValueError("portfolio explanation requires a portfolio snapshot")
+        result = saved["result"]
+        return {"version": version, "status": result["status"],
+                "priority_of_attention": result.get("priority_of_attention", result.get("attention_order", [])),
+                "execution_readiness": result.get("execution_readiness", {}),
+                "feasible_portfolio_allocation": result.get("feasible_portfolio_allocation"),
+                "opportunities": result.get("opportunities", {}),
+                "deferred": result.get("deferred", {}),
+                "allocation_method": result.get("allocation_method"),
+                "allocation_exact": result.get("allocation_exact")}
+
     @staticmethod
     def _better(option, previous):
         return previous is None or (-option[0], option[1]) < (-previous[0], previous[1])
