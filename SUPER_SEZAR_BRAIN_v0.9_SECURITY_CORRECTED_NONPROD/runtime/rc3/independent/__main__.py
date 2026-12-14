@@ -32,6 +32,7 @@ from .detection import Detection, operations_status
 from .scheduling import Scheduling
 
 from .reconciliation import Reconciliation
+from .conflict import ConflictEngine
 
 CONTRACT = "brain.cli/v1"
 
@@ -42,6 +43,7 @@ def invoke(brain, actor, operation, data):
         "forecast_read": Forecasts(brain).read,
         "performance_analyze": intelligence.performance,
         "strategic_evaluate": intelligence.evaluate,
+        "conflict_evaluate": ConflictEngine(brain).evaluate,
         "strategic_explain": intelligence.explain,
         "portfolio_evaluate": Portfolio(brain).evaluate,
         "schedule_evaluate": Scheduling(brain).evaluate,
