@@ -118,6 +118,29 @@ class Scheduling(Intelligence):
                 for other in list(row["conflicts"]):
                     data[other]["conflicts"].add(key)
             result=solve(periods,limits,data,node_budget)
+            attention_order=sorted(data,key=lambda key:(-data[key]["priority"],key))
+            scheduled=set(result.get("schedule",{}))
+            deferred=set(result.get("deferred",result.get("blocked",[])))
+            readiness={}
+            for key in sorted(data):
+                if result["status"]=="DEPENDENCY_CYCLE" and key in deferred:
+                    status,reason="BLOCKED","DEPENDENCY_CYCLE"
+                elif key in scheduled:
+                    status,reason="READY_FOR_HUMAN_APPROVAL","SCHEDULED_WITHIN_CONSTRAINTS"
+                elif any(parent in deferred for parent in data[key]["requires"]):
+                    status,reason="WAITING_FOR_PREREQUISITE","PREREQUISITE_NOT_SCHEDULED"
+                elif key in deferred:
+                    status,reason="DEFERRED","CAPACITY_WINDOW_OR_CONFLICT"
+                else:
+                    status,reason="NOT_SELECTED","NO_FEASIBLE_SLOT"
+                readiness[key]={"status":status,"reason":reason,
+                                "requires":sorted(data[key]["requires"])}
+            result={**result,"priority_of_attention":attention_order,
+                    "execution_readiness":readiness,
+                    "allocation_status":"FEASIBLE_PENDING_HUMAN_APPROVAL" if scheduled else "NO_FEASIBLE_ALLOCATION",
+                    "search_method":"deterministic_branch_and_bound",
+                    "search_exact":result["status"]=="OPTIMAL",
+                    "search_limit":node_budget}
             return snapshot(self.brain,conn,actor,"period_schedule/v1",company,
                             {"periods":periods,"capacities":capacities,"initiatives":initiatives,
                              "node_budget":node_budget},result)
