@@ -306,7 +306,8 @@ class TypedEventContractTests(unittest.TestCase):
             "left": "A", "right": "C"
         }]
         conflict_definition = {"horizon": "2026-Q4", "capacity": {"team": "2"},
-                               "relationships": conflict_relationships}
+                               "relationships": conflict_relationships,
+                               "strategy_snapshot_id": None, "context_version": "context/v1"}
         conflict_approval = Portfolio(self.brain).approve_policy(
             "reviewer", "A", "conflict_resolution", conflict_definition, "OWNER-APPROVAL-PORTFOLIO-CONFLICT")
         conflict = ConflictEngine(self.brain).evaluate(
