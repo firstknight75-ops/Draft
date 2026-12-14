@@ -124,7 +124,8 @@ class Scheduling(Intelligence):
                     data[other]["conflicts"].add(key)
             policy_definition={"periods":periods,"capacities":capacities,"initiatives":initiatives,
                                "node_budget":node_budget,
-                               "priority_policy_version":priority_policy_version}
+                               "priority_policy_version":priority_policy_version,
+                               "context_version":context_version}
             policy_approval_status=self._policy_approval(
                 conn,actor,company,"multi_period_scheduling",policy_version,policy_definition)
             active_policy_version=policy_version or fingerprint([
@@ -159,6 +160,23 @@ class Scheduling(Intelligence):
                     "search_method":"deterministic_branch_and_bound",
                     "search_exact":result["status"]=="OPTIMAL",
                     "search_limit":node_budget}
+    def explain(self, actor, version):
+        saved = self.read(actor, version)
+        if saved["kind"] != "period_schedule/v1":
+            raise ValueError("schedule explanation requires a period schedule snapshot")
+        return {"version": version, "status": saved["result"]["status"],
+                "priority_of_attention": saved["result"]["priority_of_attention"],
+                "execution_readiness": saved["result"]["execution_readiness"],
+                "schedule": saved["result"].get("schedule", {}),
+                "deferred": saved["result"].get("deferred", []),
+                "search_method": saved["result"]["search_method"],
+                "search_exact": saved["result"]["search_exact"],
+                "search_limit": saved["result"]["search_limit"],
+                "policy_version": saved["result"]["policy_version"],
+                "policy_approval_status": saved["result"]["policy_approval_status"],
+                "schedule_eligible": saved["result"]["schedule_eligible"],
+                "escalation_required": saved["result"]["escalation_required"]}
+
             return snapshot(self.brain,conn,actor,"period_schedule/v1",company,
                             {"periods":periods,"capacities":capacities,"initiatives":initiatives,
                              "node_budget":node_budget,
