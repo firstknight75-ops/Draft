@@ -117,7 +117,7 @@ class GovernedEvidence(TestCase):
         result = self.act(key, "reject", 1)
         self.assertEqual(result["state"], "REJECTED")
         self.assertEqual(self.r.inspect("aud", original, "demand_actual")["eligibility"], "ELIGIBLE")
-        self.assertEqual(self.brain.db.one("PRAGMA user_version")[0], 12)
+        self.assertEqual(self.brain.db.one("PRAGMA user_version")[0], 14)
 
     def test_02a_forecast_score_rejects_affected_forecast_without_writing(self):
         earlier = self.demand("1", day="2026-12-10")["id"]

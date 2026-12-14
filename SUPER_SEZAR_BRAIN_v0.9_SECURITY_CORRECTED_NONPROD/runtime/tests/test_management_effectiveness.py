@@ -25,7 +25,9 @@ class ManagementEffectivenessTests(unittest.TestCase):
         return {
             "id": identifier, "decision_id": "decision-" + identifier, "owner": "owner-1",
             "department": "sales", "due_day": "2026-11-20", "target": "100",
-            "objective": objective, "state": state, "assigned": True,\n            "approved": state in ("APPROVED", "MEASURED", "CLOSED"),\n            "executed_at": "2026-11-18T12:00:00Z" if state in ("MEASURED", "CLOSED") else None,
+            "objective": objective, "state": state, "assigned": True,
+            "approved": state in ("APPROVED", "MEASURED", "CLOSED"),
+            "executed_at": "2026-11-18T12:00:00Z" if state in ("MEASURED", "CLOSED") else None,
             "outcome_id": "evidence-" + identifier if actual is not None else None,
             "outcome": ({"actual": str(actual), "expected": "100", "day": "2026-11-19",
                          "unit": "units"} if actual is not None else None),
@@ -57,7 +59,8 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertEqual(len(result["unmeasured_or_insufficient"]), 2)
 
     def test_closed_or_measured_without_execution_receipt_is_not_counted_as_executed(self):
-        item = self.case("CLOSED-NO-RECEIPT", actual="110", state="CLOSED")\n        item["executed_at"] = None
+        item = self.case("CLOSED-NO-RECEIPT", actual="110", state="CLOSED")
+        item["executed_at"] = None
         result = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
             "as_of": "2026-12-01", "captured": {"cases": [item], "issues": []}})
         self.assertTrue(result["observations"][0]["measured"])
@@ -82,7 +85,7 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertIsNone(empty["target_achievement"]["rate_percent"])
 
     def test_me05_outcome_success_and_external_factor_do_not_prove_causality(self):
-        successful = {"id": "I-SUCCESS", "department": "sales", "owner": "owner-1",
+        successful = {"id": "I-SUCCESS", "decision_id": "a" * 64, "department": "sales", "owner": "owner-1",
             "state": "CLOSED", "assigned": True, "approved": True, "executed": True,
             "due_day": "2026-11-20",
             "outcome": {"observed_value": "110", "observed_on": "2026-11-19",
@@ -93,7 +96,7 @@ class ManagementEffectivenessTests(unittest.TestCase):
             "objective": "MINIMUM", "target": "100", "unit": "units", "metric": "sales",
             "classification": "opportunity", "evidence_ids": ["external-evidence-1"],
             "causality": "not established"}
-        insufficient = {"id": "I-INSUFFICIENT", "department": "finance", "owner": "owner-2",
+        insufficient = {"id": "I-INSUFFICIENT", "decision_id": "b" * 64, "department": "finance", "owner": "owner-2",
             "state": "CLOSED", "assigned": True, "approved": True, "executed": True,
             "due_day": "2026-11-20", "outcome": None, "outcome_id": "artifact-missing",
             "outcome_error": "ValueError", "objective": "MAXIMUM", "target": "10",
@@ -326,7 +329,8 @@ class ManagementEffectivenessTests(unittest.TestCase):
                              recorded_at="2026-12-20T10:00:00Z")
         self.assertEqual(self.service.read("auditor", first["id"])["result"], first["result"])
         self.assertTrue(self.service.replay("auditor", first["id"])["reproduced"])
-\n    def test_me06_snapshot_is_immutable_idempotent_and_replayable(self):
+
+    def test_me06_snapshot_is_immutable_idempotent_and_replayable(self):
         first = self.service.evaluate("auditor", "A", "2026-11-01", "2026-11-30",
                                       "2026-12-01", "d11-empty-1")
         duplicate = self.service.evaluate("auditor", "A", "2026-11-01", "2026-11-30",
@@ -399,7 +403,8 @@ class ManagementEffectivenessTests(unittest.TestCase):
             inputs = {"company": "A", "period_start": period_start, "period_end": period_end,
                       "as_of": period_end, "department": None, "owner": None,
                       "context_version": "same-context", "policy_version": "management-effectiveness/v1"}
-            result = {"counts": {"assigned": 1, "approved": 1, "executed": 1, "measured": 1,
+            result = {"period": {"start": period_start, "end": period_end, "as_of": period_end, "status": "COMPLETE"},
+                      "counts": {"assigned": 1, "approved": 1, "executed": 1, "measured": 1,
                       "achieved": 1, "missed": 0, "overdue": 0, "unmeasured": 0},
                       "plan_vs_execution": {"execution_rate_percent": "100.00"},
                       "target_achievement": {"rate_percent": "100.00",
@@ -428,7 +433,7 @@ class ManagementEffectivenessTests(unittest.TestCase):
                                   "2026-12-01", "bad-period")
 
     def test_me05_general_outcome_without_direction_is_not_assumed(self):
-        issue = {"id": "I-1", "department": "sales", "owner": "owner-1",
+        issue = {"id": "I-1", "decision_id": "c" * 64, "department": "sales", "owner": "owner-1",
                  "state": "CLOSED", "assigned": True, "approved": True, "executed": True,
                  "due_day": "2026-11-20",
                  "outcome": {"observed_value": "120", "observed_on": "2026-11-19"},
