@@ -7,7 +7,8 @@ from .intelligence import Intelligence, number, snapshot
 
 
 class Portfolio(Intelligence):
-    def evaluate(self, actor, company, horizon, unit, capacity, decisions, conflicts):
+    def evaluate(self, actor, company, horizon, unit, capacity, decisions, conflicts,
+                 conflict_snapshot_id=None):
         self._scope(actor, company)
         if any(not isinstance(value, str) or not value.strip() for value in (horizon, unit)):
             raise ValueError("horizon and common value unit are required")
@@ -34,6 +35,40 @@ class Portfolio(Intelligence):
                 attention[key] = number(row["attention"])
                 demand[key] = {r: number(row["resources"].get(r, 0)) for r in limits}
             exclusions = set()
+            hard_blocked = {}
+            conflict_bundle = None
+            if conflict_snapshot_id is not None:
+                conflict_bundle = self.read(actor, conflict_snapshot_id)
+                if (conflict_bundle["kind"] != "conflict_diagnostics/v1"
+                        or conflict_bundle["company"] != company):
+                    raise ValueError("conflict snapshot must belong to this company")
+                conflict_result = conflict_bundle["result"]
+                for resource, recorded in conflict_result["resource_totals"].items():
+                    if resource in limits and limits[resource] != number(recorded["capacity"]):
+                        raise ValueError("portfolio and conflict snapshots use different resource capacities")
+                for issue_id, reasons in conflict_result["blocked_issues"].items():
+                    hard_reasons = [reason for reason in reasons
+                                    if reason.get("type") in ("POLICY_CONFLICT", "DEPENDENCY_CYCLE")]
+                    if hard_reasons and issue_id in graph:
+                        hard_blocked[issue_id] = hard_reasons
+                for relation in conflict_bundle["inputs"]["relationships"]:
+                    left, right = relation["left"], relation["right"]
+                    if relation["type"] == "PREREQUISITE" and left in graph:
+                        if right in graph:
+                            graph[left].add(right)
+                        else:
+                            hard_blocked.setdefault(left, []).append({
+                                "type": "MISSING_PREREQUISITE", "dependency_id": right,
+                                "relationship_id": relation["relationship_id"]})
+                    if relation["type"] == "POLICY_CONFLICT" and relation["classification"] == "HARD":
+                        if left in graph and right in graph:
+                            exclusions.add(tuple(sorted((left, right))))
+                        else:
+                            for present in (left, right):
+                                if present in graph:
+                                    hard_blocked.setdefault(present, []).append({
+                                        "type": "UNRESOLVED_POLICY_CONFLICT",
+                                        "relationship_id": relation["relationship_id"]})
             for pair in conflicts:
                 if (not isinstance(pair, list) or len(pair) != 2 or pair[0] == pair[1]
                         or any(not isinstance(key, str) or key not in decisions for key in pair)):
@@ -42,6 +77,8 @@ class Portfolio(Intelligence):
             attention_order = sorted(graph, key=lambda key: (-attention[key], key))
             inputs = {"horizon": horizon, "unit": unit, "capacity": capacity,
                       "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
+                      "conflict_snapshot_id": conflict_snapshot_id,
+                      "hard_blocked": hard_blocked,
                       "policy": "exact-additive-resource-envelope/v1"}
             try:
                 order = tuple(TopologicalSorter({k: sorted(v) for k, v in graph.items()}).static_order())
@@ -64,7 +101,8 @@ class Portfolio(Intelligence):
             for mask in range(1 << len(keys)):
                 selected = tuple(key for index, key in enumerate(keys) if mask & (1 << index))
                 chosen = set(selected)
-                if (any(graph[key] - chosen for key in chosen)
+                if (chosen & set(hard_blocked)
+                        or any(graph[key] - chosen for key in chosen)
                         or any(a in chosen and b in chosen for a, b in exclusions)
                         or any(sum(demand[key][r] for key in selected) > maximum for r, maximum in limits.items())):
                     continue
@@ -86,7 +124,9 @@ class Portfolio(Intelligence):
             selected = set(best[1])
             readiness = {}
             for key in keys:
-                if key in selected:
+                if key in hard_blocked:
+                    status, reason = "BLOCKED", "HARD_CONFLICT_OR_MISSING_DEPENDENCY"
+                elif key in selected:
                     status, reason = "READY_FOR_HUMAN_APPROVAL", "IN_FEASIBLE_ALLOCATION"
                 elif with_decision[key] is None:
                     status, reason = "BLOCKED", "NO_FEASIBLE_ALLOCATION_WITH_DECISION"
@@ -105,6 +145,8 @@ class Portfolio(Intelligence):
                              "execution_readiness": readiness,
                              "allocation": self._bundle(best),
                              "feasible_portfolio_allocation": self._bundle(best),
+                             "conflict_snapshot_id": conflict_snapshot_id,
+                             "hard_blocked": hard_blocked,
                              "dependency_order": [key for key in order if key in best[1]],
                              "deferred": {key: readiness[key]["reason"] for key in keys if key not in best[1]},
                              "opportunities": opportunities,
