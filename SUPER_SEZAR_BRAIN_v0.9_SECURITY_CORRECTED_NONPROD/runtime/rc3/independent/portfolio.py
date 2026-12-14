@@ -188,6 +188,7 @@ class Portfolio(Intelligence):
                 "execution_readiness": result.get("execution_readiness", {}),
                 "feasible_portfolio_allocation": result.get("feasible_portfolio_allocation"),
                 "opportunities": result.get("opportunities", {}),
+                "conflict_snapshot_id": result.get("conflict_snapshot_id"),
                 "deferred": result.get("deferred", {}),
                 "allocation_method": result.get("allocation_method"),
                 "allocation_exact": result.get("allocation_exact"),
