@@ -79,7 +79,8 @@ def solve(periods, capacities, candidates, budget):
 
 class Scheduling(Intelligence):
     def evaluate(self,actor,company,periods,capacities,initiatives,*,node_budget=100000,
-                 priority_policy_version="declared-priority/v1", context_version=None):
+                 priority_policy_version="declared-priority/v1", context_version=None,
+                 policy_version=None):
         self._scope(actor,company)
         if (not isinstance(periods,list) or not 1<=len(periods)<=104
                 or any(not isinstance(p,str) or not p.strip() for p in periods) or len(set(periods))!=len(periods)
@@ -121,6 +122,13 @@ class Scheduling(Intelligence):
             for key,row in data.items():
                 for other in list(row["conflicts"]):
                     data[other]["conflicts"].add(key)
+            policy_definition={"periods":periods,"capacities":capacities,"initiatives":initiatives,
+                               "node_budget":node_budget,
+                               "priority_policy_version":priority_policy_version}
+            policy_approval_status=self._policy_approval(
+                conn,actor,company,"multi_period_scheduling",policy_version,policy_definition)
+            active_policy_version=policy_version or fingerprint([
+                "unapproved-multi-period-policy/v1",company,policy_definition])
             result=solve(periods,limits,data,node_budget)
             attention_order=sorted(data,key=lambda key:(-data[key]["priority"],key))
             scheduled=set(result.get("schedule",{}))
@@ -141,6 +149,9 @@ class Scheduling(Intelligence):
                                 "requires":sorted(data[key]["requires"])}
             result={**result,"priority_of_attention":attention_order,
                     "priority_policy_version":priority_policy_version,
+                    "policy_version":active_policy_version,
+                    "policy_approval_status":policy_approval_status,
+                    "schedule_eligible":policy_approval_status=="APPROVED",
                     "context_version":context_version,
                     "execution_readiness":readiness,
                     "allocation_status":"FEASIBLE_PENDING_HUMAN_APPROVAL" if scheduled else "NO_FEASIBLE_ALLOCATION",
@@ -151,4 +162,6 @@ class Scheduling(Intelligence):
                             {"periods":periods,"capacities":capacities,"initiatives":initiatives,
                              "node_budget":node_budget,
                              "priority_policy_version":priority_policy_version,
+                             "policy_version":active_policy_version,
+                             "policy_approval_status":policy_approval_status,
                              "context_version":context_version},result)
