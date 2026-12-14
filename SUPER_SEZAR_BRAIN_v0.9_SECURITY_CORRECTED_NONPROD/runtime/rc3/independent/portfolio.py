@@ -8,7 +8,7 @@ from .intelligence import Intelligence, number, snapshot
 
 class Portfolio(Intelligence):
     def evaluate(self, actor, company, horizon, unit, capacity, decisions, conflicts,
-                 conflict_snapshot_id=None, policy_version="exact-additive-resource-envelope/v1",
+                 conflict_snapshot_id=None, policy_version=None,
                  attention_policy_version="declared-attention/v1", context_version=None):
         self._scope(actor, company)
         if any(not isinstance(value, str) or not value.strip() for value in (horizon, unit)):
