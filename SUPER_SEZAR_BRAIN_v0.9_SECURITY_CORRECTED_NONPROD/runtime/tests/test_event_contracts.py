@@ -345,7 +345,10 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertTrue(body["allocation_exact"])
         self.assertEqual(body["conflict_snapshot_id"], conflict["version"])
         self.assertEqual(body["soft_tradeoffs"][0]["relationship_id"], "portfolio-soft-tradeoff")
-        self.assertIn("HARD_POLICY_CONFLICT", {item["type"] for item in body["unresolved_conflicts"]})
+        resolution = {item["type"]: item["portfolio_resolution"] for item in body["conflict_resolution"]}
+        self.assertEqual(resolution["HARD_POLICY_CONFLICT"], "RESOLVED_BY_PORTFOLIO_EXCLUSION")
+        self.assertEqual(resolution["RESOURCE_CAPACITY"], "RESOLVED_BY_FEASIBLE_CAPACITY_ALLOCATION")
+        self.assertEqual(body["unresolved_conflicts"], [])
         self.assertEqual(body["policy_approval_status"], "APPROVED")
         self.assertTrue(body["allocation_eligible"])
         explanation = Portfolio(self.brain).explain("reviewer", result["version"])
