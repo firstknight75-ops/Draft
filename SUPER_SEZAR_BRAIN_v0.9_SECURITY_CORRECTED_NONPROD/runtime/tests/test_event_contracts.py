@@ -129,10 +129,15 @@ class TypedEventContractTests(unittest.TestCase):
             relation("resource-ab", "RESOURCE_COMPETITION", "HARD", "A", "B"),
             relation("impact-ca", "ISSUE_IMPACT", "SOFT", "C", "A")
         ]
-        result = ConflictEngine(self.brain).evaluate(
-            "operator", "A", "2026-12", {"warehouse": "10"}, issues,
-            relationships, "policy/v3", "context/12")
+        from rc3.independent.__main__ import invoke
+        result = invoke(self.brain, "operator", "conflict_evaluate", {
+            "company": "A", "horizon": "2026-12", "capacity": {"warehouse": "10"},
+            "issues": issues, "relationships": relationships,
+            "policy_version": "policy/v3", "context_version": "context/12"})
         body = result["result"]
+        explanation = invoke(self.brain, "reviewer", "conflict_explain", {"version": result["version"]})
+        self.assertEqual(explanation["dependency_cycle"], body["dependency_cycle"])
+        self.assertEqual(explanation["policy_version"], "policy/v3")
         self.assertEqual(body["status"], "BLOCKED")
         self.assertEqual(body["dependency_cycle"][0], body["dependency_cycle"][-1])
         self.assertIn("A", body["blocked_issues"])
@@ -180,6 +185,9 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["opportunities"]["C"]["with"]["value"], "15")
         self.assertEqual(body["opportunities"]["C"]["opportunity_cost"], "4")
         self.assertTrue(body["allocation_exact"])
+        explanation = Portfolio(self.brain).explain("reviewer", result["version"])
+        self.assertEqual(explanation["feasible_portfolio_allocation"], body["feasible_portfolio_allocation"])
+        self.assertEqual(explanation["priority_of_attention"], body["priority_of_attention"])
 
     def test_thirty_issue_schedule_respects_shared_capacity_and_exposes_attention(self):
         from rc3.independent.scheduling import Scheduling
