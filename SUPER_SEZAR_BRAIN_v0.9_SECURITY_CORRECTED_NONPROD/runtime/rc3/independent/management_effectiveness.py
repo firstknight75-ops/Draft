@@ -86,10 +86,12 @@ class ManagementEffectiveness:
                          "case_reject": "REJECTED", "case_measure": "MEASURED", "case_close": "CLOSED"}
             for event in visible_history:
                 state_at_cutoff = state_map[event["action"]]
-            history_complete = any(event["action"] == "case_assign" for event in history)
+            has_assignment_event = any(event["action"] == "case_assign" for event in history)
+            has_measure_event = any(event["action"] == "case_measure" for event in history)
+            history_complete = has_assignment_event and (not item["outcome_id"] or has_measure_event)
             if not history_complete:
                 state_at_cutoff = item["state"]
-            if not any(event["action"] == "case_measure" for event in visible_history):
+            if history_complete and not any(event["action"] == "case_measure" for event in visible_history):
                 outcome = None
             assigned_at = next((event["recorded_at"] for event in visible_history
                                 if event["action"] == "case_assign"), None)
