@@ -273,17 +273,36 @@ class ManagementEffectiveness:
         target_achievement = (str((Decimal(counts["achieved"]) / eligible * 100).quantize(Decimal("0.01")))
                               if eligible and len(metric_definitions) == 1 else None)
         def group_by(field):
-            groups = {}
+            groups, members = {}, {}
             for row in rows:
                 key = row[field] or "UNASSIGNED"
                 bucket = groups.setdefault(key, {"commitments": 0, "approved": 0, "executed": 0,
                     "overdue": 0, "measured": 0, "achieved": 0, "missed": 0, "unmeasured": 0})
+                members.setdefault(key, []).append(row)
                 bucket["commitments"] += int(row["assigned"])
                 for metric in ("approved", "executed", "overdue", "measured"):
                     bucket[metric] += int(row[metric])
                 bucket["achieved"] += int(row["achieved"] is True)
                 bucket["missed"] += int(row["achieved"] is False)
                 bucket["unmeasured"] += int(not row["measured"])
+            for key, bucket in groups.items():
+                assigned = bucket["commitments"]
+                eligible_group = bucket["achieved"] + bucket["missed"]
+                definitions = sorted({
+                    (row.get("metric") or "UNSPECIFIED", row.get("unit") or "UNSPECIFIED",
+                     row.get("objective") or "UNSPECIFIED")
+                    for row in members[key] if row["achieved"] is not None
+                })
+                bucket["execution_rate_percent"] = (
+                    str((Decimal(bucket["executed"]) / assigned * 100).quantize(Decimal("0.01")))
+                    if assigned else None)
+                bucket["target_achievement_percent"] = (
+                    str((Decimal(bucket["achieved"]) / eligible_group * 100).quantize(Decimal("0.01")))
+                    if eligible_group and len(definitions) == 1 else None)
+                bucket["eligible_results"] = eligible_group
+                bucket["metric_definitions"] = [list(item) for item in definitions]
+                bucket["sample_adequacy"] = ("SUFFICIENT" if eligible_group >= MIN_CLASSIFICATION_SAMPLE
+                                             else "INSUFFICIENT_SAMPLE")
             return {key: groups[key] for key in sorted(groups)}
         delays = {}
         for row in rows:
