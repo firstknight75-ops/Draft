@@ -10,6 +10,7 @@ import json
 from rc3.util import now_iso
 from .data import fingerprint, stable
 from .management import Management
+from .measurement import validate_evidence
 from .operations import Cases
 
 
@@ -98,7 +99,8 @@ class ManagementEffectiveness:
             "SELECT * FROM management_issues WHERE company=? ORDER BY id", (company,)).fetchall()
         for row in issue_rows:
             body = json.loads(row["body"])
-            if fingerprint(body) != row["body_hash"]:
+            if (fingerprint(body) != row["body_hash"] or body.get("company") != company
+                    or body.get("snapshot_id") != row["snapshot_id"]):
                 raise ValueError("management issue integrity failure in management report")
             if body["end"] < start or body["start"] > end:
                 continue
@@ -122,10 +124,17 @@ class ManagementEffectiveness:
                     if fingerprint(decision) != decision_row["checksum"]:
                         raise ValueError("management decision integrity failure")
             outcome = by_kind.get("OutcomeMeasurement/v1", {}).get("body")
+            outcome_error = None
             if outcome:
                 measured_on = outcome.get("observed_on")
                 if measured_on and measured_on > as_of:
                     outcome = None
+                else:
+                    try:
+                        validate_evidence(self.brain, conn, outcome)
+                    except (ValueError, PermissionError, KeyError, TypeError) as exc:
+                        outcome = None
+                        outcome_error = type(exc).__name__
             due = assignment.get("deadline")[:10] if assignment and assignment.get("deadline") else None
             issues.append({
                 "id": row["id"], "decision_id": row["decision_id"], "department": dept,
@@ -133,7 +142,7 @@ class ManagementEffectiveness:
                 "state": row["stage"], "assigned": bool(assignment),
                 "approved": "Approval/v1" in by_kind, "executed": "ExecutionReceipt/v1" in by_kind,
                 "outcome": outcome, "outcome_id": by_kind.get("OutcomeMeasurement/v1", {}).get("id"),
-                "objective": (decision or {}).get("measurement", {}).get("objective"),
+                "outcome_error": outcome_error, "objective": (decision or {}).get("measurement", {}).get("objective"),
                 "target": (decision or {}).get("measurement", {}).get("target"),
                 "unit": (decision or {}).get("measurement", {}).get("unit"),
                 "metric": (decision or {}).get("measurement", {}).get("metric"),
@@ -186,7 +195,7 @@ class ManagementEffectiveness:
             outcome = item["outcome"] or {}
             measured = bool(outcome)
             achieved = None
-            reason = None
+            reason = item.get("outcome_error")
             actual_value = target_value = absolute_variance = relative_variance = None
             relative_variance_reason = None
             if measured and item["objective"] in ("MINIMUM", "MAXIMUM") and item["target"] is not None:
