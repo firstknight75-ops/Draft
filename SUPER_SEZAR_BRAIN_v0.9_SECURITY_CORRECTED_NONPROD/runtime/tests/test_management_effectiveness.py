@@ -69,6 +69,32 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertIsNone(empty["plan_vs_execution"]["execution_rate_percent"])
         self.assertIsNone(empty["target_achievement"]["rate_percent"])
 
+    def test_me05_outcome_success_and_external_factor_do_not_prove_causality(self):
+        successful = {"id": "I-SUCCESS", "department": "sales", "owner": "owner-1",
+            "state": "CLOSED", "assigned": True, "approved": True, "executed": True,
+            "due_day": "2026-11-20",
+            "outcome": {"observed_value": "110", "observed_on": "2026-11-19",
+                        "external_factors": [{"description": "documented market shock",
+                                              "evidence_ids": ["external-evidence-1"]}],
+                        "uncertainty": "market conditions changed"},
+            "outcome_id": "artifact-success", "outcome_error": None,
+            "objective": "MINIMUM", "target": "100", "unit": "units", "metric": "sales",
+            "classification": "opportunity", "evidence_ids": ["external-evidence-1"],
+            "causality": "not established"}
+        insufficient = {"id": "I-INSUFFICIENT", "department": "finance", "owner": "owner-2",
+            "state": "CLOSED", "assigned": True, "approved": True, "executed": True,
+            "due_day": "2026-11-20", "outcome": None, "outcome_id": "artifact-missing",
+            "outcome_error": "ValueError", "objective": "MAXIMUM", "target": "10",
+            "unit": "IQD", "metric": "cost", "classification": "risk",
+            "evidence_ids": [], "causality": "not established"}
+        result = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
+            "as_of": "2026-12-01", "captured": {"cases": [], "issues": [successful, insufficient]}})
+        self.assertEqual(result["counts"]["achieved"], 1)
+        self.assertEqual(result["counts"]["insufficient_evidence"], 1)
+        self.assertEqual(result["observations"][0]["causality"], "not established")
+        self.assertEqual(result["observations"][0]["external_factors"][0]["description"],
+                         "documented market shock")
+
     def test_me06_new_current_snapshot_does_not_mutate_historical_report(self):
         trace = {"engine": "brain.replenishment/v1",
                  "evidence": {"data": {"company": "A", "product": "P", "day": "2026-12-01"}}}
