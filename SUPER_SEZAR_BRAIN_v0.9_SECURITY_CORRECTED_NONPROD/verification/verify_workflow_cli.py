@@ -152,7 +152,7 @@ def verify():
         pair_relations = [relationship("policy-ac", "POLICY_CONFLICT", "HARD", "A", "C")]
         pair_definition = {"horizon": "2026-12", "capacity": {"team": "2"},
                            "relationships": pair_relations, "strategy_snapshot_id": strategic["version"],
-                           "context_version": None}
+                           "context_version": "CLI-CONTEXT-1"}
         pair_policy = call("reviewer", "policy_approve", {
             "company": "A", "kind": "conflict_resolution", "definition": pair_definition,
             "approval_reference": "CLI-OWNER-CONFLICT-PAIR"})
