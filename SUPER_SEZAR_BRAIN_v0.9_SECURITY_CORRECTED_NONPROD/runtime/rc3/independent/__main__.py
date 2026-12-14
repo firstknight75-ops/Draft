@@ -9,6 +9,7 @@ import sqlite3
 import sys
 
 from .analytics import Analytics
+from .market_intelligence import MarketIntelligence
 from .authority import ingest_signed
 from .catalog import Catalog
 from .deployment import consume_mfa, mfa_counter, settings
@@ -177,6 +178,16 @@ def invoke(brain, actor, operation, data):
         return brain.monitor(actor, **data)
     if operation == "backup":
         return {"name": brain.backup(actor, **data).name}
+    if operation == "market_position":
+        return MarketIntelligence(brain).market_position(actor, **data)
+    if operation == "market_competitors":
+        return MarketIntelligence(brain).market_competitors(actor, **data)
+    if operation == "market_index":
+        return MarketIntelligence(brain).market_index(actor, **data)
+    if operation == "market_signals":
+        return MarketIntelligence(brain).market_signals(actor, **data)
+    if operation == "market_intelligence_read":
+        return MarketIntelligence(brain).read(actor, **data)
     if operation == "market_trend":
         return Analytics(brain).market_trend(actor, **data)
     if operation == "compare":
