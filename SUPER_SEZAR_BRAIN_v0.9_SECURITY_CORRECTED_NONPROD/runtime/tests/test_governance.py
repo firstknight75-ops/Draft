@@ -108,6 +108,17 @@ class GovernanceCompletionTests(unittest.TestCase):
         self.assertFalse(Governance.protected("market_position"))
         self.assertFalse(Governance.protected("health"))
 
+    def test_ingestion_mapping_metadata_is_not_a_company_scope_claim(self):
+        self.policy(approvals=0)
+        payload = self.ingest_input()
+        request = self.governance.request("operator", "ingest", payload)
+        self.assertEqual(request["status"], "VALIDATED")
+
+        foreign = self.ingest_input()
+        foreign["rows"][0]["company"] = "OTHER"
+        with self.assertRaisesRegex(PermissionError, "company scope mismatch"):
+            self.governance.request("operator", "ingest", foreign)
+
     def test_client_role_or_company_claim_cannot_escalate_identity(self):
         self.policy(required_roles=["auditor"])
         payload = {**self.ingest_input(), "role": "auditor"}

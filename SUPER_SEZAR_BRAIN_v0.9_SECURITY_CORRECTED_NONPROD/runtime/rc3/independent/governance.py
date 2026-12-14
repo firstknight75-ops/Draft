@@ -61,7 +61,8 @@ class Governance:
                 for key, child in value.items():
                     if key in ("company", "company_id", "tenant", "tenant_id") and child != actual:
                         raise PermissionError("client-supplied company scope mismatch")
-                    inspect(child)
+                    if key != "mapping":
+                        inspect(child)
             elif isinstance(value, list):
                 for child in value:
                     inspect(child)

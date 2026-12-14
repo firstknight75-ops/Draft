@@ -14,6 +14,7 @@ import unittest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 from jsonschema import Draft202012Validator, FormatChecker
+from verification.governed_cli import governed_cli_call
 
 
 RUNTIME = Path(__file__).resolve().parents[1]
@@ -52,8 +53,11 @@ class ManagementAcceptance(unittest.TestCase):
         self.signer_dir = self.root / "fixture-authorities"
         self.signer_dir.mkdir(mode=0o700)
         self.outbox = self.data / "execution-outbox"
-        self.tokens = {name: secrets.token_urlsafe(48) for name in ("owner", "other", "approver", "auditor")}
-        roles = {"owner": "operator", "other": "operator", "approver": "reviewer", "auditor": "auditor"}
+        self.tokens = {name: secrets.token_urlsafe(48) for name in
+                       ("owner", "other", "approver", "auditor", "auditor2")}
+        roles = {"owner": "operator", "other": "operator", "approver": "reviewer",
+                 "auditor": "auditor", "auditor2": "auditor"}
+        self.roles = roles
         self.write(self.data / "deployment.json", {"company": "ACME"})
         self.write(self.data / "principals.json", {name: {"role": roles[name], "company": "ACME",
             "token_sha256": sha256(token.encode()).hexdigest()} for name, token in self.tokens.items()})
@@ -84,18 +88,14 @@ class ManagementAcceptance(unittest.TestCase):
         validator.validate(value)
 
     def call(self, actor, op, payload=None, *, flags=(), error=None, directory=None):
-        env = {k: v for k, v in os.environ.items() if not k.startswith("SEZAR_")}
-        env["SEZAR_BRAIN_TOKEN"] = self.tokens[actor]
-        invocation = [sys.executable, "-m", "rc3.independent", "--directory",
-                      str(directory or self.data), "--actor", actor, *flags]
-        result = subprocess.run(invocation, cwd=RUNTIME, env=env, capture_output=True, text=True, timeout=15,
-                                input=json.dumps({"contract": "brain.cli/v1", "operation": op, "input": payload or {}}))
-        output = json.loads(result.stdout)
+        output = governed_cli_call(
+            RUNTIME, directory or self.data, self.tokens, self.roles, actor, op, payload or {},
+            flags=flags, timeout=15,
+        )
         if error:
-            self.assertEqual((result.returncode, output.get("error")), (1, error))
+            self.assertEqual((output.get("ok"), output.get("error")), (False, error), output)
             return output
-        self.assertEqual(result.returncode, 0, (op, output, result.stderr))
-        self.assertTrue(output["ok"])
+        self.assertTrue(output["ok"], (op, output))
         return output["result"]
 
     def enqueue(self, actor, issue, action, revision, payload=None, predecessor=None, event_id=None, error=None):

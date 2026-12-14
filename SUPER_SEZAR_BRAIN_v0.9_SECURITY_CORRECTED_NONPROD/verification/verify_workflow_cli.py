@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+from governed_cli import governed_cli_call
+
 
 def verify():
     from base64 import b64encode
@@ -19,9 +21,10 @@ def verify():
 
     runtime = Path(__file__).resolve().parents[1] / "runtime"
     with tempfile.TemporaryDirectory() as directory:
-        tokens = {name: secrets.token_urlsafe(48) for name in ("operator", "reviewer", "auditor")}
+        roles = {name: name for name in ("operator", "reviewer", "auditor", "auditor2")}
+        tokens = {name: secrets.token_urlsafe(48) for name in roles}
         config = Path(directory, "principals.json")
-        config.write_text(json.dumps({name: {"role": name, "company": "A",
+        config.write_text(json.dumps({name: {"role": roles[name], "company": "A",
             "token_sha256": sha256(token.encode()).hexdigest()} for name, token in tokens.items()}))
         config.chmod(0o600)
         settings = Path(directory, "deployment.json")
@@ -29,15 +32,12 @@ def verify():
         settings.chmod(0o600)
 
         def call(actor, operation, data=None, *, initialize=False, allow=True):
-            flags = ["--initialize"] if initialize else []
-            result = subprocess.run(
-                [sys.executable, "-m", "rc3.independent", "--directory", directory,
-                 "--actor", actor, "--require-closed-case", *flags],
-                input=json.dumps({"contract": "brain.cli/v1", "operation": operation, "input": data or {}}),
-                cwd=runtime, capture_output=True, text=True, timeout=10,
-                env={**os.environ, "SEZAR_BRAIN_TOKEN": tokens[actor]})
-            response = json.loads(result.stdout)
-            assert response["ok"] == allow and result.returncode == (0 if allow else 1), response
+            flags = ["--require-closed-case"]
+            if initialize:
+                flags.append("--initialize")
+            response = governed_cli_call(runtime, directory, tokens, roles, actor, operation,
+                                          data or {}, flags=flags, timeout=10)
+            assert response.get("ok") is allow, response
             return response.get("result")
 
         def ingest(kind, fields):
@@ -49,7 +49,7 @@ def verify():
             return call(actor, "workflow_event", {"workflow_id": "D-1", "event_id": action,
                         "action": action, "expected_revision": revision, "payload": payload}, allow=allow)
 
-        assert call("auditor", "health", initialize=True)["schema"] == 12
+        assert call("auditor", "health", initialize=True)["schema"] == 15
         evidence = ingest("inventory", {"company": "A", "product": "P", "day": "2026-12-01",
                           "on_hand": "12", "average_daily_demand": "5",
                           "demand_sd_daily": "1", "lead_time_days": "3"})

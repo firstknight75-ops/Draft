@@ -76,6 +76,7 @@ jobs:
               print(f"VALID {path}")
           PY
       - name: Run focused SQLite migration regression tests
+        id: sqlite_migration
         continue-on-error: true
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         env:
@@ -83,6 +84,7 @@ jobs:
           PYTHONPATH: runtime
         run: python -m unittest tests.test_governance_migration -v
       - name: Run D13 governance tests
+        id: d13_governance
         continue-on-error: true
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         env:
@@ -90,6 +92,7 @@ jobs:
           PYTHONPATH: runtime
         run: python -m unittest tests.test_governance -v
       - name: Run D14 trust and security tests
+        id: d14_trust
         continue-on-error: true
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         env:
@@ -97,12 +100,16 @@ jobs:
           PYTHONPATH: runtime
         run: python -m unittest tests.test_d14_trust_security -v
       - name: Run complete Brain unit suite
+        id: brain_unit_suite
+        if: always()
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONPATH: runtime
         run: python -m unittest discover -s runtime/tests -v
       - name: Run standalone runtime and public workflow verifiers
+        id: standalone_verifiers
+        if: always()
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         env:
           PYTHONDONTWRITEBYTECODE: "1"
@@ -115,3 +122,20 @@ jobs:
           python verification/verify_signed_source_cli.py
           python verification/verify_representative_integration.py
           python verification/verify_management_effectiveness_cli.py
+
+      - name: Enforce all regression gates
+        if: always()
+        env:
+          SQLITE_OUTCOME: ${{ steps.sqlite_migration.outcome }}
+          D13_OUTCOME: ${{ steps.d13_governance.outcome }}
+          D14_OUTCOME: ${{ steps.d14_trust.outcome }}
+          UNIT_OUTCOME: ${{ steps.brain_unit_suite.outcome }}
+          VERIFIER_OUTCOME: ${{ steps.standalone_verifiers.outcome }}
+        run: |
+          printf 'SQLite=%s D13=%s D14=%s Unit=%s Verifiers=%s\\n' \
+            "$SQLITE_OUTCOME" "$D13_OUTCOME" "$D14_OUTCOME" "$UNIT_OUTCOME" "$VERIFIER_OUTCOME"
+          test "$SQLITE_OUTCOME" = "success"
+          test "$D13_OUTCOME" = "success"
+          test "$D14_OUTCOME" = "success"
+          test "$UNIT_OUTCOME" = "success"
+          test "$VERIFIER_OUTCOME" = "success"

@@ -25,7 +25,7 @@ class IntelligenceV7(unittest.TestCase):
         self.addCleanup(self.brain.db.close)
 
     def call(self, operation, actor="op", **kwargs):
-        return invoke(self.brain, actor, operation, kwargs)
+        return invoke(self.brain, actor, operation, kwargs, _governed=True)
 
     def ingest(self, kind, **fields):
         return self.call("ingest", kind=kind, source="fixture", rows=[fields],

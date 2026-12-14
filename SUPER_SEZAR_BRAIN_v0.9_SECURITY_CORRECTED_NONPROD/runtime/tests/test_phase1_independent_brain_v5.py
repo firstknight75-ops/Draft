@@ -73,7 +73,8 @@ class IndependentV5(unittest.TestCase):
         self.assertEqual(self.brain.db.one("SELECT COUNT(*) FROM signed_exports")[0], 0)
         one = ingest_signed(self.brain, "owner", **original)
         count = self.brain.db.one("SELECT COUNT(*) FROM journal")[0]
-        self.assertEqual(one, ingest_signed(self.brain, "owner", **original))
+        with self.assertRaisesRegex(PermissionError, "replay"):
+            ingest_signed(self.brain, "owner", **original)
         self.assertEqual(count, self.brain.db.one("SELECT COUNT(*) FROM journal")[0])
 
     def test_signed_case_outcomes_control_learning_and_revocation_keeps_replay(self):

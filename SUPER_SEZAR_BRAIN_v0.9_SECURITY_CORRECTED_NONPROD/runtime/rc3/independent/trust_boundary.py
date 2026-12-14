@@ -80,17 +80,28 @@ def verify_database(connection):
         from . import audit_integrity
         audit_integrity.verify(connection)
     if version >= 15:
-        previous = "0" * 64
-        rows = connection.execute("SELECT * FROM governance_events ORDER BY sequence").fetchall()
-        for row in rows:
-            body = {"company": row["company"], "entity_type": row["entity_type"],
-                    "entity_id": row["entity_id"], "state": row["state"],
-                    "actor": row["actor"], "details": json.loads(row["details"]),
-                    "previous_hash": previous, "created_at": row["created_at"]}
-            digest = fingerprint(["brain.governance-event/v1", body])
-            if row["previous_hash"] != previous or row["event_hash"] != digest:
-                raise TrustBoundaryError("governance audit integrity check failed")
-            previous = digest
+        companies = connection.execute(
+            "SELECT DISTINCT company FROM governance_authorization_events ORDER BY company"
+        ).fetchall()
+        for company_row in companies:
+            company = company_row["company"]
+            previous = "0" * 64
+            rows = connection.execute(
+                "SELECT * FROM governance_authorization_events WHERE company=? ORDER BY sequence",
+                (company,),
+            ).fetchall()
+            for row in rows:
+                try:
+                    body = {"company": row["company"], "entity_type": row["entity_type"],
+                            "entity_id": row["entity_id"], "state": row["state"],
+                            "actor": row["actor"], "details": json.loads(row["details"]),
+                            "previous_hash": previous, "created_at": row["created_at"]}
+                    digest = fingerprint(["brain.governance-event/v1", body])
+                except (KeyError, TypeError, ValueError):
+                    raise TrustBoundaryError("governance audit integrity check failed") from None
+                if row["previous_hash"] != previous or row["event_hash"] != digest:
+                    raise TrustBoundaryError("governance audit integrity check failed")
+                previous = digest
     return {"verified": True, "schema_version": version}
 
 

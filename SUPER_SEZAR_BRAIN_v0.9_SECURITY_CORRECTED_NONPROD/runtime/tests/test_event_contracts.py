@@ -116,7 +116,7 @@ class TypedEventContractTests(unittest.TestCase):
         approved = invoke(self.brain, "reviewer", "policy_approve", {
             "company": "A", "kind": "strategic_alignment",
             "definition": {"strategy": strategy, "constraints": constraints},
-            "approval_reference": "OWNER-APPROVAL-STRATEGY-7"})
+            "approval_reference": "OWNER-APPROVAL-STRATEGY-7"}, _governed=True)
         result = Intelligence(self.brain).evaluate(
             "operator", "A", strategy, alternatives, constraints,
             policy_version=approved["policy_version"], context_version="context/42")

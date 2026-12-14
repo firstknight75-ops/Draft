@@ -305,16 +305,16 @@ class MarketIntelligence:
         if base.isoformat() not in daily:
             raise ValueError("base_day has no eligible competitor observations")
         base_values = daily[base.isoformat()]
-        with localcontext() as context:
-            context.prec = 64
+        with localcontext() as decimal_context:
+            decimal_context.prec = 64
             base_mean = sum((x[1] for x in base_values), Decimal(0)) / Decimal(len(base_values))
         if base_mean == 0:
             raise ValueError("base period mean must be positive")
         periods = []
         for day in sorted(daily):
             values = daily[day]
-            with localcontext() as context:
-                context.prec = 64
+            with localcontext() as decimal_context:
+                decimal_context.prec = 64
                 mean = sum((x[1] for x in values), Decimal(0)) / Decimal(len(values))
                 index_value = mean * Decimal(100) / base_mean
             periods.append({"day": day, "index": str(index_value),
