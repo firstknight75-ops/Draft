@@ -140,7 +140,17 @@ class Quality(Intelligence):
                 outcome = {"expected": actual["expected"], "actual": actual["actual"],
                            "delta": str(Decimal(actual["actual"]) - Decimal(actual["expected"])),
                            "evidence_id": case["outcome_id"], "external_factors": "UNKNOWN",
-                           "attribution": "UNRESOLVED"}
+                           "attribution": "UNRESOLVED",
+                           "forecast_accuracy": {"status": "NOT_ASSESSABLE",
+                                                 "reason": "NO_LINKED_FORECAST"}}
+                measured = conn.execute(
+                    "SELECT details FROM journal WHERE action='decision_quality_outcome' "
+                    "AND reference=? ORDER BY sequence DESC LIMIT 1", (row["decision_id"],)).fetchone()
+                if measured:
+                    receipt = json.loads(measured["details"])
+                    if fingerprint([row["decision_id"], receipt["request_id"], receipt["result"]]) != receipt["digest"]:
+                        raise ValueError("realized outcome quality integrity check failed")
+                    outcome = receipt["result"]
             keys = row.keys()
             receipt = row["execution_evidence_id"] if "execution_evidence_id" in keys else None
             return {"quality_at_decision": self.read(actor, selected["snapshot_id"]) if selected else None,
