@@ -63,20 +63,33 @@ class ManagementEffectiveness:
             workflow = conn.execute(
                 "SELECT state FROM decision_workflows WHERE decision_id=?",
                 (item["decision_id"],)).fetchone()
-            assigned_at = conn.execute(
-                "SELECT recorded_at FROM journal WHERE action='case_assign' AND reference=? "
-                "ORDER BY sequence LIMIT 1", (item["id"],)).fetchone()
-            completed_at = conn.execute(
-                "SELECT recorded_at FROM journal WHERE action='case_close' AND reference=? "
-                "ORDER BY sequence DESC LIMIT 1", (item["id"],)).fetchone()
+            history = conn.execute(
+                "SELECT action,recorded_at FROM journal WHERE reference=? AND action IN "
+                "('case_assign','case_approve','case_reject','case_measure','case_close') ORDER BY sequence",
+                (item["id"],)).fetchall()
+            visible_history = [dict(event) for event in history if event["recorded_at"][:10] <= as_of]
+            state_at_cutoff = "NOT_YET_ASSIGNED"
+            state_map = {"case_assign": "ASSIGNED", "case_approve": "APPROVED",
+                         "case_reject": "REJECTED", "case_measure": "MEASURED", "case_close": "CLOSED"}
+            for event in visible_history:
+                state_at_cutoff = state_map[event["action"]]
+            history_complete = bool(history)
+            if not history_complete:
+                state_at_cutoff = item["state"]
+            if not any(event["action"] == "case_measure" for event in visible_history):
+                outcome = None
+            assigned_at = next((event["recorded_at"] for event in visible_history
+                                if event["action"] == "case_assign"), None)
+            completed_at = next((event["recorded_at"] for event in reversed(visible_history)
+                                 if event["action"] == "case_close"), None)
             cases.append({
                 "id": item["id"], "decision_id": item["decision_id"], "owner": item["owner"],
                 "department": item["department"], "due_day": item["due_day"], "target": item["target"],
-                "objective": item["objective"], "state": item["state"], "outcome_id": item["outcome_id"],
+                "objective": item["objective"], "state": item["state"], "state_at_cutoff": state_at_cutoff,
+                "state_history_complete": history_complete, "outcome_id": item["outcome_id"],
                 "outcome": outcome, "outcome_error": outcome_error,
                 "workflow_state": workflow["state"] if workflow else None,
-                "assigned_at": assigned_at["recorded_at"] if assigned_at else None,
-                "completed_at": completed_at["recorded_at"] if completed_at else None,
+                "assigned_at": assigned_at, "completed_at": completed_at,
                 "unit": outcome.get("unit") if outcome else None,
                 "metric": outcome.get("metric", "decision_target") if outcome else None,
             })
@@ -136,7 +149,7 @@ class ManagementEffectiveness:
         start, end, as_of = inputs["period_start"], inputs["period_end"], inputs["as_of"]
         rows = []
         for item in inputs["captured"]["cases"]:
-            state = item["state"]
+            state = item.get("state_at_cutoff", item["state"])
             measured = item["outcome"] is not None
             outcome = item["outcome"] or {}
             achieved = None
@@ -145,7 +158,8 @@ class ManagementEffectiveness:
                 achieved = actual >= expected if item["objective"] == "MINIMUM" else actual <= expected
             rows.append({
                 "id": item["id"], "source": "management_case", "department": item["department"],
-                "owner": item["owner"], "state": state, "assigned": True,
+                "owner": item["owner"], "state": state, "assigned": state != "NOT_YET_ASSIGNED",
+                "state_history_complete": item.get("state_history_complete", False),
                 "approved": state in ("APPROVED", "MEASURED", "CLOSED"),
                 "executed": state in ("MEASURED", "CLOSED") or item["workflow_state"] == "EXECUTED",
                 "measured": measured, "achieved": achieved,
@@ -194,6 +208,8 @@ class ManagementEffectiveness:
             "insufficient_evidence": sum(row["reason"] not in (None, "OUTCOME_NOT_RECORDED",
                 "OBJECTIVE_DIRECTION_OR_TARGET_NOT_DEFINED") for row in rows),
             "unmeasured": sum(not row["measured"] for row in rows),
+            "state_history_incomplete": sum(row.get("state_history_complete") is False
+                                            for row in rows if row["source"] == "management_case"),
         }
         denominator = counts["assigned"]
         plan_execution = (str((Decimal(counts["executed"]) / denominator * 100).quantize(Decimal("0.01")))
@@ -262,6 +278,7 @@ class ManagementEffectiveness:
                 "Legacy case records do not define an explicit KPI identifier or unit; only outcome-provided units are displayed.",
                 "General management outcomes without an explicit MINIMUM/MAXIMUM objective and target are not assessed for achievement.",
                 "Missing outcome evidence is not treated as failure.",
+                "Case states are reconstructed from append-only journal events where available; rows without a complete event history use their current stored state and are flagged.",
                 "Time-to-completion is shown only where append-only assignment and closure timestamps exist.",
                 "Associations between owners, decisions and outcomes do not establish causality."
             ],
