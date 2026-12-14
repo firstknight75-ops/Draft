@@ -78,6 +78,7 @@ class ManagementEffectiveness:
                 "assigned_at": assigned_at["recorded_at"] if assigned_at else None,
                 "completed_at": completed_at["recorded_at"] if completed_at else None,
                 "unit": outcome.get("unit") if outcome else None,
+                "metric": outcome.get("metric", "decision_target") if outcome else None,
             })
         manager = Management(self.brain)
         issue_rows = conn.execute(
@@ -122,6 +123,7 @@ class ManagementEffectiveness:
                 "objective": (decision or {}).get("measurement", {}).get("objective"),
                 "target": (decision or {}).get("measurement", {}).get("target"),
                 "unit": (decision or {}).get("measurement", {}).get("unit"),
+                "metric": (decision or {}).get("measurement", {}).get("metric"),
                 "classification": body.get("classification"),
                 "evidence_ids": sorted(set(body.get("evidence_ids", []) +
                     (outcome.get("evidence_ids", []) if outcome else []))),
@@ -149,7 +151,8 @@ class ManagementEffectiveness:
                 "measured": measured, "achieved": achieved,
                 "overdue": bool(item["due_day"] < as_of and state not in TERMINAL and not measured),
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
-                "objective": item["objective"], "evidence_ids": [item["outcome_id"]] if measured else [],
+                "objective": item["objective"], "metric": item["metric"],
+                "evidence_ids": [item["outcome_id"]] if measured else [],
                 "reason": item["outcome_error"] or ("OUTCOME_NOT_RECORDED" if not measured else None),
                 "decision_id": item["decision_id"], "causality": "not established",
                 "assigned_at": item["assigned_at"], "completed_at": item["completed_at"],
@@ -172,7 +175,8 @@ class ManagementEffectiveness:
                 "overdue": bool(item["due_day"] and item["due_day"] < as_of
                                 and item["state"] not in TERMINAL and not measured),
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
-                "objective": item["objective"], "evidence_ids": item["evidence_ids"],
+                "objective": item["objective"], "metric": item["metric"],
+                "evidence_ids": item["evidence_ids"],
                 "reason": reason or (None if measured else "OUTCOME_NOT_RECORDED"),
                 "decision_id": item["decision_id"], "causality": item["causality"],
                 "assigned_at": None, "completed_at": None,
@@ -195,8 +199,12 @@ class ManagementEffectiveness:
         plan_execution = (str((Decimal(counts["executed"]) / denominator * 100).quantize(Decimal("0.01")))
                           if denominator else None)
         eligible = counts["achieved"] + counts["missed"]
+        metric_definitions = sorted({
+            (row.get("metric") or "UNSPECIFIED", row.get("unit") or "UNSPECIFIED", row.get("objective") or "UNSPECIFIED")
+            for row in rows if row["achieved"] is not None
+        })
         target_achievement = (str((Decimal(counts["achieved"]) / eligible * 100).quantize(Decimal("0.01")))
-                              if eligible else None)
+                              if eligible and len(metric_definitions) == 1 else None)
         def group_by(field):
             groups = {}
             for row in rows:
@@ -233,6 +241,9 @@ class ManagementEffectiveness:
             "counts": counts, "plan_vs_execution": {"execution_rate_percent": plan_execution,
                 "definition": "executed commitments / assigned commitments; separate from target achievement"},
             "target_achievement": {"rate_percent": target_achievement, "eligible_measured": eligible,
+                "metric_definitions": [list(item) for item in metric_definitions],
+                "comparability": "COMPATIBLE" if len(metric_definitions) == 1 else
+                    "NO_ELIGIBLE_KPI" if not metric_definitions else "MIXED_KPI_DEFINITIONS",
                 "definition": "achieved / (achieved + missed); not a task completion rate"},
             "accountability_by_department": group_by("department"),
             "accountability_by_owner": group_by("owner"),
@@ -327,14 +338,21 @@ class ManagementEffectiveness:
             raise ValueError("period comparison requires identical scope and policy/context versions")
         if a["period_end"] >= b["period_start"] and b["period_end"] >= a["period_start"]:
             raise ValueError("periods must not overlap")
+        first_metrics = first["result"]["target_achievement"]["metric_definitions"]
+        second_metrics = second["result"]["target_achievement"]["metric_definitions"]
+        if first_metrics and second_metrics and first_metrics != second_metrics:
+            raise ValueError("period comparison rejected: KPI metric, unit or direction definitions differ")
+        metric_compatible = bool(first_metrics and second_metrics and first_metrics == second_metrics)
         keys = ("assigned", "approved", "executed", "measured", "achieved", "missed", "overdue", "unmeasured")
         delta = {key: second["result"]["counts"][key] - first["result"]["counts"][key] for key in keys}
         return {"company": company, "first": first_version, "second": second_version,
                 "compatible_scope": True, "counts_delta": delta,
                 "execution_rate_delta_pp": self._rate_delta(first["result"]["plan_vs_execution"]["execution_rate_percent"],
                                                              second["result"]["plan_vs_execution"]["execution_rate_percent"]),
-                "target_achievement_delta_pp": self._rate_delta(first["result"]["target_achievement"]["rate_percent"],
-                                                                second["result"]["target_achievement"]["rate_percent"]),
+                "target_achievement_delta_pp": (self._rate_delta(first["result"]["target_achievement"]["rate_percent"],
+                                                                second["result"]["target_achievement"]["rate_percent"])
+                                                    if metric_compatible else None),
+                "metric_compatible": metric_compatible,
                 "limitations": ["Counts are compared only under the same company, scope, context and policy versions.",
                                 "Rate deltas are unavailable where either period has no eligible denominator."]}
 
