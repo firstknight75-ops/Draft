@@ -161,7 +161,8 @@ def verify():
         assert proposed["state"] == "QUEUED"
         proposal_result = call("auditor", "management_step", {})
         assert proposal_result["state"] == "COMPLETED"
-        proposal_body = proposal_result["result"]["artifact"]["body"]
+        proposal_artifact = proposal_result["result"]["artifact"]
+        proposal_body = proposal_artifact["body"]
         assert proposal_body["contract"] == "DecisionRevision/v1"
         assert proposal_body["recommendation"] == "balanced"
         assert proposal_body["integration_status"] == "COMPLETE"
@@ -175,7 +176,7 @@ def verify():
         approved = call("reviewer", "management_enqueue", {
             "event_id": "B03-M-APPROVE", "issue_id": "B03-ISSUE", "action": "approve",
             "expected_revision": 2,
-            "payload": {"decision_hash": proposal_body["decision_hash"]}})
+            "payload": {"decision_hash": proposal_artifact["decision_hash"]}})
         assert approved["state"] == "QUEUED"
         approval_result = call("auditor", "management_step", {})
         assert approval_result["state"] == "COMPLETED"
