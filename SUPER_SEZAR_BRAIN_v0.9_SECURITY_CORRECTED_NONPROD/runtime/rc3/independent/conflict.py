@@ -57,15 +57,17 @@ class ConflictEngine(Intelligence):
             for relation in relationships:
                 required = {"relationship_id", "type", "classification", "source", "version",
                             "scope", "valid_from", "valid_to", "left", "right"}
-                if (not isinstance(relation, dict) or relation.keys() != required
-                        or not isinstance(relation["relationship_id"], str)
+                if not isinstance(relation, dict) or relation.keys() != required:
+                    raise ValueError("invalid conflict relationship contract")
+                if relation["scope"] != company:
+                    raise PermissionError("conflict relationship belongs to another company")
+                if (not isinstance(relation["relationship_id"], str)
                         or not relation["relationship_id"].strip()
                         or relation["type"] not in self.TYPES
                         or relation["classification"] not in self.CLASSIFICATIONS
                         or any(not isinstance(relation[field], str) or not relation[field].strip()
                                for field in ("source", "version", "scope", "valid_from", "valid_to",
                                              "left", "right"))
-                        or relation["scope"] != company
                         or relation["left"] not in normalized or relation["right"] not in normalized
                         or relation["valid_from"] > horizon
                         or (relation["valid_to"] != "*" and relation["valid_to"] < horizon)):
