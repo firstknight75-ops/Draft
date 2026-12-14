@@ -81,7 +81,7 @@ class GovernanceCompletionTests(unittest.TestCase):
         self.governance.record_denial("operator", "ingest", self.ingest_input(), "PermissionError")
         self.assertTrue(self.governance.verify_audit()["verified"])
         self.assertEqual(self.brain.db.one(
-            "SELECT state FROM governance_events WHERE entity_type='AUTHORIZATION' ORDER BY sequence DESC"
+            "SELECT state FROM governance_authorization_events WHERE entity_type='AUTHORIZATION' ORDER BY sequence DESC"
         )["state"], "DENIED")
 
     def test_end_to_end_request_four_eyes_execution_and_receipt(self):
@@ -270,7 +270,7 @@ class GovernanceCompletionTests(unittest.TestCase):
         self.assertTrue(audit["integrity"]["verified"])
         with self.assertRaises(Exception):
             with self.brain.db.transaction() as conn:
-                conn.execute("UPDATE governance_events SET state='TAMPERED' WHERE sequence=1")
+                conn.execute("UPDATE governance_authorization_events SET state='TAMPERED' WHERE sequence=1")
 
     def test_unbound_deployment_has_no_governance_scope(self):
         other = tempfile.TemporaryDirectory()
@@ -287,18 +287,18 @@ class GovernanceCompletionTests(unittest.TestCase):
 
     def test_nested_transactions_rollback_inner_work_only(self):
         with self.brain.db.transaction() as conn:
-            conn.execute("INSERT INTO governance_events(company,entity_type,entity_id,state,actor,details,previous_hash,event_hash,created_at)"
+            conn.execute("INSERT INTO governance_authorization_events(company,entity_type,entity_id,state,actor,details,previous_hash,event_hash,created_at)"
                          " VALUES ('ACME','TEST','outer','OK','auditor_a','{}',?,?,'2026-12-14T00:00:00Z')",
                          ("0" * 64, "a" * 64))
             try:
                 with self.brain.db.transaction() as nested:
-                    nested.execute("INSERT INTO governance_events(company,entity_type,entity_id,state,actor,details,previous_hash,event_hash,created_at)"
+                    nested.execute("INSERT INTO governance_authorization_events(company,entity_type,entity_id,state,actor,details,previous_hash,event_hash,created_at)"
                                    " VALUES ('ACME','TEST','inner','OK','auditor_a','{}',?,?,'2026-12-14T00:00:00Z')",
                                    ("a" * 64, "b" * 64))
                     raise RuntimeError("rollback savepoint")
             except RuntimeError:
                 pass
-        self.assertEqual(self.brain.db.one("SELECT COUNT(*) FROM governance_events WHERE entity_type='TEST'")[0], 1)
+        self.assertEqual(self.brain.db.one("SELECT COUNT(*) FROM governance_authorization_events WHERE entity_type='TEST'")[0], 1)
 
 
 if __name__ == "__main__":
