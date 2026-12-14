@@ -83,10 +83,13 @@ class ManagementEffectivenessTests(unittest.TestCase):
                                       "2026-12-31", "D11-HISTORY-1")
         self.assertEqual(first["result"]["counts"]["assigned"], 1)
         with self.brain.db.transaction() as conn:
-            conn.execute("UPDATE management_cases SET state='CLOSED' WHERE id='case-history-1'")
+            conn.execute("UPDATE management_cases SET state='APPROVED' WHERE id='case-history-1'")
+            self.brain.event(conn, "reviewer", "case_approve", "case-history-1", {})
         second = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
                                         "2026-12-31", "D11-HISTORY-2")
         self.assertEqual(second["result"]["counts"]["assigned"], 1)
+        self.assertEqual(second["result"]["counts"]["approved"], 1)
+        self.assertEqual(first["result"]["counts"]["approved"], 0)
         self.assertEqual(self.service.read("auditor", first["id"])["result"], first["result"])
         self.assertTrue(self.service.replay("auditor", first["id"])["reproduced"])
 
