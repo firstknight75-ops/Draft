@@ -166,6 +166,17 @@ class ManagementEffectivenessTests(unittest.TestCase):
             self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
                                   "2027-01-01", "D11-CONTEXT-3", context_version="CURRENT-OLD")
 
+    def test_me02_mixed_kpi_units_do_not_produce_a_combined_target_rate(self):
+        first = self.case("UNIT-1", actual="110")
+        second = self.case("UNIT-2", actual="110")
+        second["unit"] = "IQD"
+        second["outcome"]["unit"] = "IQD"
+        second["metric"] = "revenue"
+        result = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
+            "as_of": "2026-12-01", "captured": {"cases": [first, second], "issues": []}})
+        self.assertIsNone(result["target_achievement"]["rate_percent"])
+        self.assertEqual(result["target_achievement"]["comparability"], "MIXED_KPI_DEFINITIONS")
+
     def test_me03_company_scope_and_invalid_period(self):
         with self.assertRaises(PermissionError):
             self.service.evaluate("auditor", "B", "2026-11-01", "2026-11-30",
