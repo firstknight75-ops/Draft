@@ -149,10 +149,14 @@ class TypedEventContractTests(unittest.TestCase):
             policy_version=approved["policy_version"], context_version="context/42")
         for row in issues.values():
             row["objectives"] = ["sales"]
+        conflict_definition = {"horizon": "2026-12", "capacity": {"warehouse": "10"},
+                               "relationships": relationships}
+        conflict_approval = Intelligence(self.brain).approve_policy(
+            "reviewer", "A", "conflict_resolution", conflict_definition, "OWNER-APPROVAL-CONFLICT-3")
         result = invoke(self.brain, "operator", "conflict_evaluate", {
             "company": "A", "horizon": "2026-12", "capacity": {"warehouse": "10"},
             "issues": issues, "relationships": relationships,
-            "policy_version": "policy/v3", "context_version": "context/12",
+            "policy_version": conflict_approval["policy_version"], "context_version": "context/12",
             "strategy_snapshot_id": strategic["version"]})
         body = result["result"]
         explanation = invoke(self.brain, "reviewer", "conflict_explain", {"version": result["version"]})
@@ -165,7 +169,8 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["resource_conflicts"][0]["resource"], "warehouse")
         self.assertFalse(body["resource_conflicts"][0]["globally_optimal"])
         self.assertEqual(len(body["soft_tradeoffs"]), 1)
-        self.assertEqual(body["policy_version"], "policy/v3")
+        self.assertEqual(body["policy_version"], conflict_approval["policy_version"])
+        self.assertEqual(body["policy_approval_status"], "APPROVED")
         self.assertEqual(body["strategy_snapshot_id"], strategic["version"])
         self.assertEqual(body["affected_strategy_objectives"], ["sales"])
         self.assertEqual(self.brain.db.one(
@@ -202,16 +207,29 @@ class TypedEventContractTests(unittest.TestCase):
                   "resources": row["resources"], "objectives": ["growth"]}
             for key, row in decisions.items()
         }
+        conflict_relationships = [{
+            "relationship_id": "portfolio-policy-exclusion", "type": "POLICY_CONFLICT",
+            "classification": "HARD", "source": "approved-policy", "version": "v1",
+            "scope": "A", "valid_from": "2026-Q1", "valid_to": "2026-Q4",
+            "left": "A", "right": "C"
+        }]
+        conflict_definition = {"horizon": "2026-Q4", "capacity": {"team": "2"},
+                               "relationships": conflict_relationships}
+        conflict_approval = Portfolio(self.brain).approve_policy(
+            "reviewer", "A", "conflict_resolution", conflict_definition, "OWNER-APPROVAL-PORTFOLIO-CONFLICT")
         conflict = ConflictEngine(self.brain).evaluate(
-            "operator", "A", "2026-Q4", {"team": "2"}, conflict_issues, [{
-                "relationship_id": "portfolio-policy-exclusion", "type": "POLICY_CONFLICT",
-                "classification": "HARD", "source": "approved-policy", "version": "v1",
-                "scope": "A", "valid_from": "2026-Q1", "valid_to": "2026-Q4",
-                "left": "A", "right": "C"
-            }], "policy/v1", "context/v1")
+            "operator", "A", "2026-Q4", {"team": "2"}, conflict_issues,
+            conflict_relationships, conflict_approval["policy_version"], "context/v1")
+        portfolio_definition = {"horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
+                                 "decisions": decisions, "conflicts": [["A", "C"]],
+                                 "conflict_snapshot_id": conflict["version"],
+                                 "attention_policy_version": "declared-attention/v1"}
+        portfolio_approval = Portfolio(self.brain).approve_policy(
+            "reviewer", "A", "portfolio_allocation", portfolio_definition,
+            "OWNER-APPROVAL-PORTFOLIO-ALLOCATION")
         result = Portfolio(self.brain).evaluate(
             "operator", "A", "2026-Q4", "IQD", {"team": "2"}, decisions, [],
-            conflict_snapshot_id=conflict["version"])
+            conflict_snapshot_id=conflict["version"], policy_version=portfolio_approval["policy_version"])
         body = result["result"]
         self.assertEqual(body["priority_of_attention"], ["A", "B", "C"])
         self.assertEqual(body["feasible_portfolio_allocation"]["decisions"], ["A", "B"])
@@ -222,6 +240,8 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["opportunities"]["C"]["opportunity_cost"], "4")
         self.assertTrue(body["allocation_exact"])
         self.assertEqual(body["conflict_snapshot_id"], conflict["version"])
+        self.assertEqual(body["policy_approval_status"], "APPROVED")
+        self.assertTrue(body["allocation_eligible"])
         explanation = Portfolio(self.brain).explain("reviewer", result["version"])
         self.assertEqual(explanation["feasible_portfolio_allocation"], body["feasible_portfolio_allocation"])
         self.assertEqual(explanation["priority_of_attention"], body["priority_of_attention"])
