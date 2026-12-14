@@ -35,11 +35,55 @@ from .scheduling import Scheduling
 
 from .reconciliation import Reconciliation
 from .conflict import ConflictEngine
+from .governance import Governance
 
 CONTRACT = "brain.cli/v1"
 
 
-def invoke(brain, actor, operation, data):
+def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False, entitlement_check=None):
+    governance = Governance(brain)
+    if governance.protected(operation) and not _governed:
+        raise PermissionError("sensitive operation requires governance_request and governance_execute")
+    if operation == "governance_policy_create":
+        return governance.policy_create(actor, **data)
+    if operation == "governance_policy_submit":
+        return governance.policy_submit(actor, **data)
+    if operation == "governance_policy_approve":
+        return governance.policy_approve(actor, **data)
+    if operation == "governance_policy_read":
+        return governance.policy_read(actor, **data)
+    if operation == "governance_grant":
+        return governance.grant(actor, **data)
+    if operation == "governance_grant_approve":
+        return governance.grant_approve(actor, **data)
+    if operation == "governance_authorize":
+        return governance.authorize(actor, data["operation"], data.get("input", {}), mfa_verified)
+    if operation == "governance_request":
+        return governance.request(actor, data["operation"], data.get("input", {}),
+                                  data.get("correlation_id"), mfa_verified)
+    if operation == "governance_approve":
+        return governance.approve(actor, data["request_id"], data["reason"], mfa_verified)
+    if operation == "governance_reject":
+        return governance.reject(actor, data["request_id"], data["reason"], mfa_verified)
+    if operation == "governance_execute":
+        return governance.execute(
+            actor, data["request_id"],
+            lambda governed_operation, governed_input: invoke(
+                brain, actor, governed_operation, governed_input, _governed=True,
+                mfa_verified=mfa_verified, entitlement_check=entitlement_check),
+            mfa_verified=mfa_verified,
+            entitlement_check=lambda op, required: entitlement_check(op, required) if entitlement_check else None)
+    if operation == "governance_revoke":
+        target = data.get("target_type")
+        if target == "request":
+            return governance.revoke(actor, data["target_id"], data["reason"])
+        if target == "policy":
+            return governance.policy_revoke(actor, data["policy_id"], data["version"], data["reason"])
+        if target == "grant":
+            return governance.grant_revoke(actor, data["target_id"], data["reason"])
+        raise ValueError("target_type must be request, policy or grant")
+    if operation == "governance_audit_read":
+        return governance.audit_read(actor, data.get("after_sequence", 0), data.get("limit", 100))
     intelligence = Intelligence(brain)
     operations = {
         "forecast_read": Forecasts(brain).read,
@@ -222,6 +266,7 @@ def main():
     parser.add_argument("--require-closed-case", action="store_true")
     args = parser.parse_args()
     brain = None
+    request = None
     try:
         Brain._private(args.directory, directory=True)
         config = args.directory / "principals.json"
@@ -235,12 +280,15 @@ def main():
             raise PermissionError("authentication failed")
         deployment = settings(args.directory, Brain._private)
         company = deployment.get("company")
-        if company is not None and principal.get("company") != company:
+        if not isinstance(company, str) or not company.strip():
+            raise PermissionError("service deployment must prove a company scope")
+        if principal.get("company") != company:
             raise PermissionError("principal is not scoped to this deployment company")
         request = json.load(sys.stdin)
         if request["contract"] != CONTRACT:
             raise ValueError("unsupported contract")
-        authorize(args.directory, request["operation"], args.require_license, Brain._private)
+        if not request["operation"].startswith("governance_"):
+            authorize(args.directory, request["operation"], args.require_license, Brain._private)
         counter = None
         if deployment.get("require_mfa"):
             mfa_key = args.directory / "mfa_storage_key"
@@ -252,13 +300,21 @@ def main():
                       require_closed_case=args.require_closed_case, company=company,
                       skill_key_sha256=deployment.get("skill_key_sha256"),
                       require_signed_evidence=deployment.get("require_signed_evidence", False))
+        brain.require_mfa = deployment.get("require_mfa", False)
         if counter is not None:
             consume_mfa(brain, args.actor, counter)
-        payload = invoke(brain, args.actor, request["operation"], request.get("input", {}))
+        payload = invoke(
+            brain, args.actor, request["operation"], request.get("input", {}),
+            mfa_verified=counter is not None,
+            entitlement_check=lambda op, required: authorize(
+                args.directory, op, args.require_license or required, Brain._private))
         print(json.dumps({"contract": CONTRACT, "ok": True, "result": payload}, ensure_ascii=False))
         return 0
     except (ValueError, PermissionError, OSError, KeyError, TypeError, AttributeError,
             TrustError, sqlite3.Error, ImportError) as exc:
+        if brain is not None and request is not None:
+            Governance(brain).record_denial(args.actor, request.get("operation", "unknown"),
+                                            request.get("input", {}), type(exc).__name__)
         print(json.dumps({"contract": CONTRACT, "ok": False, "error": type(exc).__name__}))
         return 1
     finally:

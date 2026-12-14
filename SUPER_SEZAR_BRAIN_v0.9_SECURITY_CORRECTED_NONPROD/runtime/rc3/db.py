@@ -18,7 +18,7 @@ class Rc3Database:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=15.0, isolation_level=None)
@@ -39,15 +39,30 @@ class Rc3Database:
     def transaction(self) -> Iterator[sqlite3.Connection]:
         connection = self.connection
         with self._lock:
-            connection.execute("BEGIN IMMEDIATE")
+            depth = getattr(self._local, "transaction_depth", 0)
+            savepoint = f"rc3_nested_{depth}"
+            if depth == 0:
+                connection.execute("BEGIN IMMEDIATE")
+            else:
+                connection.execute(f"SAVEPOINT {savepoint}")
+            self._local.transaction_depth = depth + 1
             try:
                 yield connection
             except BaseException:
-                if connection.in_transaction:
-                    connection.execute("ROLLBACK")
+                if depth == 0:
+                    if connection.in_transaction:
+                        connection.execute("ROLLBACK")
+                else:
+                    connection.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+                    connection.execute(f"RELEASE SAVEPOINT {savepoint}")
                 raise
             else:
-                connection.execute("COMMIT")
+                if depth == 0:
+                    connection.execute("COMMIT")
+                else:
+                    connection.execute(f"RELEASE SAVEPOINT {savepoint}")
+            finally:
+                self._local.transaction_depth = depth
 
     def one(self, sql: str, params: tuple = ()) -> sqlite3.Row | None:
         return self.connection.execute(sql, params).fetchone()
