@@ -123,7 +123,8 @@ def verify():
         pair_conflict = call("operator", "conflict_evaluate", {
             "company": "A", "horizon": "2026-12", "capacity": {"team": "2"},
             "issues": pair_issues, "relationships": pair_relations,
-            "policy_version": pair_policy["policy_version"]})
+            "policy_version": pair_policy["policy_version"], "context_version": "CLI-CONTEXT-1",
+            "strategy_snapshot_id": strategic["version"]})
         portfolio_decisions = {
             "A": {"value": "10", "attention": "100", "resources": {"team": "1"},
                   "requires": [], "evidence_ids": [evidence]},
