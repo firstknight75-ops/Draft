@@ -411,6 +411,29 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(explanation["schedule"], body["schedule"])
         self.assertEqual(explanation["policy_approval_status"], "APPROVED")
 
+    def test_schedule_opportunity_proves_exact_inclusion_and_budget_limit(self):
+        from decimal import Decimal
+        from rc3.independent.scheduling import opportunities, solve
+
+        periods = ["one", "two"]
+        capacity = {period: {"team": Decimal(1)} for period in periods}
+
+        def option(value, *, requires=(), conflicts=()):
+            return {"value": Decimal(value), "priority": 1, "earliest": 0, "latest": 1,
+                    "duration": 1, "resources": {"team": Decimal(1)},
+                    "requires": requires, "conflicts": set(conflicts)}
+
+        rows = {"a": option(10, conflicts=("c",)), "b": option(9, requires=("a",)),
+                "c": option(16, conflicts=("a",))}
+        result = opportunities(periods, capacity, rows, 100, 600)
+        self.assertEqual(result["c"]["with"]["objective_value"], "16")
+        self.assertEqual(result["c"]["without"]["objective_value"], "19")
+        self.assertEqual(result["c"]["opportunity_cost"], "3")
+        self.assertEqual(result, opportunities(periods, capacity, dict(reversed(list(rows.items()))), 100, 600))
+        self.assertEqual(solve(periods, capacity, rows, 100)["objective_value"], "19")
+        bounded = opportunities(periods, capacity, rows, 100, 6)
+        self.assertTrue(all(item["opportunity_cost"] is None for item in bounded.values()))
+
     def test_decision_quality_keeps_time_of_decision_separate_from_realized_outcome(self):
         from rc3.independent.data import fingerprint, stable
         from rc3.independent.forecast import Forecasts

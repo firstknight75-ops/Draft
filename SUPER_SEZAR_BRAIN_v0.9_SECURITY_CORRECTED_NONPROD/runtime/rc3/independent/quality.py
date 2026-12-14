@@ -287,7 +287,7 @@ class Quality(Intelligence):
                 else:
                     forecast_accuracy = {"status": "ASSESSABLE", "forecast_version": forecast_version,
                                          "actual_evidence_ids": scored["actual_evidence_ids"],
-                                         "metrics": scored["metrics"], "unit": forecast["subject"][-1],
+                                         "metrics": scored["metrics"], "unit": trace["measurement"]["unit"],
                                          "horizon": len(forecast["forecast"])}
             learning_body = {
                 "decision_id": decision_id, "decision_checksum": row["checksum"],

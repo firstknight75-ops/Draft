@@ -51,11 +51,14 @@ class Forecasts:
             self.brain.check_company(row["data"]["company"])
         rows.sort(key=lambda row: row["data"]["day"])
         keys = ("company", "product") if kind == "demand_actual" else ("company", "product", "metric", "unit")
+        if kind == "entity_observation":
+            keys = ("company", "entity_type", "entity_id", "metric", "unit", "currency")
         subjects = {tuple(row["data"][key] for key in keys) for row in rows}
         days = [date.fromisoformat(row["data"]["day"]) for row in rows]
         if len(subjects) != 1 or len(set(days)) != len(days):
             raise ValueError("expected unique dates for one company and product")
-        values = [Decimal(row["data"]["units"]) for row in rows]
+        values = [Decimal(row["data"]["observed_value" if kind == "entity_observation" else "units"])
+                  for row in rows]
         return days, values, rows, subjects.pop()
 
     def create(self, actor, evidence_ids, window, horizon, model="moving-average-daily/v1",
@@ -67,7 +70,7 @@ class Forecasts:
     def _create(self, connection, actor, evidence_ids, window, horizon, model, kind, selection=None):
         if type(window) is not int or not 1 <= window <= 90 or type(horizon) is not int or not 1 <= horizon <= 90:
             raise ValueError("invalid window or horizon")
-        if model not in MODELS or kind not in ("demand_actual", "business_actual"):
+        if model not in MODELS or kind not in ("demand_actual", "business_actual", "entity_observation"):
             raise ValueError("unknown forecast model or series kind")
         if (model == "linear-trend-daily/v1" and window < 2
                 or model == "weekly-seasonal-naive/v1" and window != 7):
@@ -75,6 +78,8 @@ class Forecasts:
         with localcontext() as arithmetic:
             arithmetic.prec = 64
             days, values, rows, subject = self._observations(connection, evidence_ids, kind)
+            if kind == "entity_observation" and model == "linear-trend-daily/v1":
+                raise ValueError("nonnegative linear model is not supported for general entity observations")
             if len(days) < window + 1 or any((b - a).days != 1 for a, b in zip(days, days[1:])):
                 raise ValueError("need consecutive history with at least one backtest observation")
             if (date.max - days[-1]).days < horizon:

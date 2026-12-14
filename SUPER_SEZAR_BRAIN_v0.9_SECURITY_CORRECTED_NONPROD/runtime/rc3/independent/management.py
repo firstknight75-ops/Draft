@@ -279,8 +279,13 @@ class Management:
             version = label(data["forecast_version"])
             require_objects_current(conn, version)
             forecast = Forecasts(self.brain).read(actor, version)
-            if (PLAN_FIELDS.intersection(m) or forecast.get("series_kind") != "business_actual"
-                    or forecast["subject"] != [issue["company"], m["subject"], m["metric"], m["unit"]]
+            if PLAN_FIELDS.intersection(m):
+                kind = "entity_observation"
+                subject = [issue["company"], m["entity_type"], m["subject"], m["metric"], m["unit"], m["currency"]]
+            else:
+                kind = "business_actual"
+                subject = [issue["company"], m["subject"], m["metric"], m["unit"]]
+            if (forecast.get("series_kind") != kind or forecast["subject"] != subject
                     or forecast["forecast"][0]["day"] != m["start"]
                     or forecast["forecast"][-1]["day"] != m["end"]):
                 raise ValueError("forecast must match the approved observation subject, metric, unit and period")

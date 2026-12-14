@@ -202,12 +202,23 @@ class ManagementAcceptance(unittest.TestCase):
             **portfolio_policy, "company": "ACME", "policy_version": approve("portfolio_allocation", portfolio_policy)})
         measurement = {"subject": subject, "metric": "contribution", "unit": "IQD",
                        "baseline": 40, "target": 60, "expected": 65, "start": self.today, "end": self.today}
+        forecast_link = {}
         if entity_type:
             measurement.update(entity_type=entity_type,currency="IQD",aggregation="sum")
+            history = []
+            for offset in (3, 2, 1):
+                observed_day = (date.fromisoformat(self.today) - timedelta(days=offset)).isoformat()
+                history.append(self.ingest("entity_observation", {
+                    "company": "ACME", "entity_type": entity_type, "entity_id": subject,
+                    "metric": "contribution", "unit": "IQD", "currency": "IQD", "day": observed_day,
+                    "observed_at": observed_day + "T12:00:00Z", "observed_value": "60"})["id"])
+            forecast = self.call("owner", "forecast_create", {"kind": "entity_observation",
+                                 "evidence_ids": history, "window": 2, "horizon": 1})
+            forecast_link["forecast_version"] = forecast["version"]
         decision = self.apply("owner", subject, "propose", 1,
                               {"strategy_snapshot_id": strategy["version"], "measurement": measurement,
                                "conflict_snapshot_id": conflict["version"],
-                               "portfolio_snapshot_id": allocation["version"]})
+                               "portfolio_snapshot_id": allocation["version"], **forecast_link})
         self.call("approver", "quality_review_decision", {
             "decision_id": decision["id"],
             "ratings": dict.fromkeys(("evidence", "assumptions", "alternatives", "risk", "policy", "traceability"), "ADEQUATE"),
@@ -294,6 +305,11 @@ class ManagementAcceptance(unittest.TestCase):
         self.apply("approver", subject, "close", 10)
         learn = self.apply("owner", subject, "learn", 11, {"lesson": "Review action cost", "priority": "medium"})
         self.validate("LearningProposal", learn["body"])
+        if entity_type:
+            accuracy = learn["body"]["quality_assessment"]["body"]["forecast_accuracy"]
+            self.assertEqual(accuracy["status"], "ASSESSABLE")
+            self.assertEqual(accuracy["forecast_version"], proposal["body"]["forecast_version"])
+            self.assertEqual(accuracy["metrics"]["mae"], "3")
         if negative:
             self.enqueue("owner", subject, "publish_learning", 12, error="PermissionError")
             self.apply("approver", subject, "publish_learning", 12, state="DEAD")

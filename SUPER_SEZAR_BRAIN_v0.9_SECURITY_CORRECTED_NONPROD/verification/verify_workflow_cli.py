@@ -328,6 +328,38 @@ def verify():
         cycle_report = call("operator", "conflict_explain", {"version": cycle_conflict["version"]})
         assert cycle_report["dependency_cycle"][0] == cycle_report["dependency_cycle"][-1]
 
+        next_capacity = {"warehouse": "9", "liquidity": "20"}
+        next_definition = {**cycle_definition, "capacity": next_capacity}
+        next_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "conflict_resolution", "definition": next_definition,
+            "approval_reference": "CLI-INCREMENTAL-CAPACITY"})
+        first_refresh = call("operator", "conflict_evaluate", {
+            **next_definition, "company": "A", "issues": conflict_issues,
+            "policy_version": next_policy["policy_version"], "previous_version": cycle_conflict["version"]})
+        assert first_refresh["result"]["reevaluation"]["dependency_reused"]
+        refreshed_issues = {key: dict(row) for key, row in conflict_issues.items()}
+        refreshed_issues["A"]["resources"] = {"warehouse": "7"}
+        refreshed = call("operator", "conflict_evaluate", {
+            **next_definition, "company": "A", "issues": refreshed_issues,
+            "policy_version": next_policy["policy_version"], "previous_version": first_refresh["version"]})
+        refresh_scope = refreshed["result"]["reevaluation"]
+        assert refresh_scope["resource_recomputed"] == ["warehouse"]
+        assert refresh_scope["resource_reused"] == ["liquidity"]
+        assert refresh_scope["dependency_reused"]
+        assert refreshed["result"]["dependency_cycle"] == first_refresh["result"]["dependency_cycle"]
+        next_graph = {**next_definition, "relationships": cycle_relations[:1]}
+        graph_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "conflict_resolution", "definition": next_graph,
+            "approval_reference": "CLI-INCREMENTAL-DEPENDENCY"})
+        dependency_refresh = call("operator", "conflict_evaluate", {
+            **next_graph, "company": "A", "issues": refreshed_issues,
+            "policy_version": graph_policy["policy_version"], "previous_version": refreshed["version"]})
+        assert not dependency_refresh["result"]["reevaluation"]["dependency_reused"]
+        assert dependency_refresh["result"]["reevaluation"]["resource_recomputed"] == []
+        assert dependency_refresh["result"]["dependency_cycle"] == []
+        assert dependency_refresh["result"]["reevaluation"]["dependency_components_recomputed"] == [["A", "B"]]
+        assert dependency_refresh["result"]["reevaluation"]["dependency_components_reused"] == [["C"]]
+
         pair_relations = [relationship("policy-ac", "POLICY_CONFLICT", "HARD", "A", "C")]
         pair_definition = {"horizon": "2026-12", "capacity": {"team": "2"},
                            "relationships": pair_relations, "strategy_snapshot_id": strategic["version"],
@@ -472,17 +504,18 @@ def verify():
         proposal = call("auditor", "learning_proposal_read", {"version": proposal_version})
         assert proposal["artifact"]["quality_assessment"]["snapshot_id"] == quality_outcome["learning_input"]["snapshot_id"]
         assert proposal["artifact"]["quality_assessment"]["body"]["attribution"] == "UNKNOWN"
-        periods = ["2026-12"]
-        capacities = {"2026-12": {"team": "5"}}
+        periods = ["2026-12", "2027-01"]
+        capacities = {"2026-12": {"team": "3"}, "2027-01": {"team": "2"}}
         initiatives = {
             f"CLI-ISSUE-{index:02d}": {
-                "value": str(100-index), "priority": 100-index, "earliest": "2026-12",
-                "latest": "2026-12", "duration": 1, "resources": {"team": "1"},
-                "requires": [], "conflicts": [], "evidence_ids": [evidence]
+                "value": str(100-index//2), "priority": 100-index//2, "earliest": "2026-12",
+                "latest": "2027-01", "duration": 1, "resources": {"team": "1"},
+                "requires": ["CLI-ISSUE-00"] if index == 2 else [],
+                "conflicts": ["CLI-ISSUE-01"] if index == 3 else [], "evidence_ids": [evidence]
             } for index in range(30)
         }
         schedule_definition = {"periods": periods, "capacities": capacities,
-                               "initiatives": initiatives, "node_budget": 10000,
+                               "initiatives": initiatives, "node_budget": 10000, "opportunity_node_budget": 200000,
                                "priority_policy_version": "declared-priority/v1",
                                "context_version": None}
         schedule_policy = call("reviewer", "policy_approve", {
@@ -490,14 +523,25 @@ def verify():
             "approval_reference": "CLI-OWNER-SCHEDULE-30"})
         schedule = call("operator", "schedule_evaluate", {
             "company": "A", "periods": periods, "capacities": capacities,
-            "initiatives": initiatives, "node_budget": 10000,
-            "policy_version": schedule_policy["policy_version"]})
+            "initiatives": initiatives, "node_budget": 10000, "opportunity_node_budget": 200000,
+            "policy_version": schedule_policy["policy_version"], "opportunity_node_budget": 200000})
+        assert set(schedule["result"]["opportunities"]) == set(initiatives)
+        for key, estimate in schedule["result"]["opportunities"].items():
+            if estimate["status"] == "EXACT":
+                assert key in estimate["with"]["schedule"]
+                assert key not in estimate["without"]["schedule"]
+                assert len(estimate["with"]["schedule"]) <= 5
+                assert len(estimate["without"]["schedule"]) <= 5
+            else:
+                assert estimate["opportunity_cost"] is None and estimate["reason"]
         assert len(schedule["result"]["priority_of_attention"]) == 30
         assert len(schedule["result"]["schedule"]) <= 5
         assert call("operator", "schedule_explain", {"version": schedule["version"]})["policy_approval_status"] == "APPROVED"
         return {"status": "PASSED", "fixture": "representative", "revision": 6,
                 "premature_execution_denied": True, "duplicate_event_idempotent": True,
-                "linked_learning_proposal_created": True}
+                "linked_learning_proposal_created": True,
+                "opportunity_exact": sum(item["status"] == "EXACT" for item in schedule["result"]["opportunities"].values()),
+                "opportunity_attempted": len(schedule["result"]["opportunities"])}
 
 
 if __name__ == "__main__":

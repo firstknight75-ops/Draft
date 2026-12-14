@@ -110,7 +110,7 @@ A proposal may be created from a strategic snapshot alone for compatibility, but
 - `conflict_snapshot_id`
 - `portfolio_snapshot_id`
 
-A proposal may pin an existing `forecast_version` on its immutable decision trace. For the business-actual measurement contract, the forecast must match company, subject, metric, unit and the entire approved measurement period. Entity-observation forecasts are outside this input contract.
+A proposal may pin an existing `forecast_version` on its immutable decision trace. For the business-actual measurement contract, the forecast must match company, subject, metric, unit and the entire approved measurement period. Entity-observation forecasts require an entity-aware plan and an exact company, entity type, identifier, metric, unit, currency and horizon match. The nonnegative linear model is unavailable for these potentially signed observations.
 
 The three snapshots must be same-company, use the same context revision, have approved policies, and the portfolio's feasible allocation must contain the recommendation. The immutable `DecisionRevision/v1` trace records all three identifiers. Approval revalidates the linked snapshots and requires a different reviewer from the proposer.
 
@@ -155,3 +155,17 @@ A learning action may include `quality_input_snapshot_id`. For an integrated dec
 ## Authorization and tenancy
 
 All operations use the existing Brain CLI authentication and company-bound deployment. Company scope is checked when snapshots are read and when linked across engines. Reviewer, auditor, and operator responsibilities remain distinct. Permission failures, validation failures, stale revisions, missing prerequisites, and incomplete evidence are returned as errors or explicit blocked/waiting statuses; they are not converted into successful recommendations.
+
+## R1 reevaluation and schedule sensitivity
+
+`conflict_evaluate` accepts `previous_version` for the same verified company and horizon.
+The result records the originating snapshot and which resource diagnostics were reused or
+recomputed. Dependency diagnostics are partitioned into weakly connected components. Verified prior component results are reused when their membership and prerequisites match. Older snapshots without sufficient per-component results require a one-time recomputation for those components. The comparison does not replace policy
+approval or context validation.
+
+`schedule_evaluate` optionally accepts `opportunity_node_budget`, also present in the approved
+policy definition. The solver divides that total among two searches per initiative. Each search
+retains the same capacities, periods, prerequisites and exclusions. A numeric cost is emitted
+only when both searches prove optimal bundles. The signed difference is the inclusion value
+minus the exclusion value. The cost is the positive part of the reverse difference. A bounded
+or infeasible comparison returns a reason and null cost. `schedule_explain` reads these stored results.

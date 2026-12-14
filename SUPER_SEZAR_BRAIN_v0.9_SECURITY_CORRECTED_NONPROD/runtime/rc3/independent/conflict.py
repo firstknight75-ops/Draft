@@ -5,6 +5,37 @@ from graphlib import CycleError, TopologicalSorter
 from .intelligence import Intelligence, number, snapshot
 
 
+def dependency_components(graph):
+    adjacent = {key: set(parents) for key, parents in graph.items()}
+    for key, parents in graph.items():
+        for parent in parents:
+            adjacent[parent].add(key)
+    unseen = set(graph)
+    for key in sorted(graph):
+        if key not in unseen:
+            continue
+        pending = [key]
+        unseen.remove(key)
+        component = []
+        while pending:
+            node = pending.pop()
+            component.append(node)
+            neighbors = adjacent[node] & unseen
+            unseen.difference_update(neighbors)
+            pending.extend(sorted(neighbors))
+        yield tuple(sorted(component))
+
+
+def dependency_result(graph):
+    try:
+        return list(TopologicalSorter({key: sorted(value) for key, value in graph.items()}).static_order()), []
+    except CycleError as exc:
+        cycle = list(exc.args[1]) if len(exc.args) > 1 else []
+        if cycle and cycle[0] != cycle[-1]:
+            cycle.append(cycle[0])
+        return [], cycle
+
+
 class ConflictEngine(Intelligence):
     """Evaluate policy conflicts, resource contention and prerequisite cycles.
 
@@ -16,7 +47,7 @@ class ConflictEngine(Intelligence):
     CLASSIFICATIONS = {"HARD", "SOFT"}
 
     def evaluate(self, actor, company, horizon, capacity, issues, relationships,
-                 policy_version, context_version, strategy_snapshot_id=None):
+                 policy_version, context_version, strategy_snapshot_id=None, previous_version=None):
         self._scope(actor, company)
         if (not isinstance(horizon, str) or not horizon.strip()
                 or not isinstance(policy_version, str) or not policy_version.strip()
@@ -25,6 +56,13 @@ class ConflictEngine(Intelligence):
                 or not isinstance(issues, dict) or not 1 <= len(issues) <= 250
                 or not isinstance(relationships, list) or len(relationships) > 2000):
             raise ValueError("explicit bounded conflict scope and versioned inputs are required")
+        previous = self.read(actor, previous_version) if previous_version is not None else None
+        if previous and (previous["kind"] != "conflict_diagnostics/v1"
+                         or previous["company"] != company
+                         or previous["inputs"]["horizon"] != horizon):
+            raise ValueError("previous diagnostics must share company and horizon")
+        prior_inputs = previous["inputs"] if previous else {}
+        prior_result = previous["result"] if previous else {}
         strategy_bundle = None
         if strategy_snapshot_id is not None:
             strategy_bundle = self.read(actor, strategy_snapshot_id)
@@ -106,18 +144,59 @@ class ConflictEngine(Intelligence):
                                          "from": left, "to": right,
                                          "source": relation["source"], "version": relation["version"]})
 
-            try:
-                order = list(TopologicalSorter({key: sorted(value) for key, value in graph.items()}).static_order())
-                cycle = []
-            except CycleError as exc:
-                order = []
-                cycle = list(exc.args[1]) if len(exc.args) > 1 else []
-                if cycle and cycle[0] != cycle[-1]:
-                    cycle.append(cycle[0])
+            prior_graph = {key: set() for key in prior_inputs.get("issues", {})}
+            for relation in prior_inputs.get("relationships", []):
+                if relation["type"] == "PREREQUISITE":
+                    prior_graph[relation["left"]].add(relation["right"])
+            dependency_reused = previous is not None and graph == prior_graph
+            components = []
+            if previous is None:
+                order, cycle = dependency_result(graph)
+                cycles = [cycle] if cycle else []
+            else:
+                saved_components = {tuple(item["issues"]): item
+                                    for item in prior_result.get("dependency_components", [])}
+                for keys in dependency_components(graph):
+                    unchanged = all(key in prior_graph and graph[key] == prior_graph[key] for key in keys)
+                    saved = saved_components.get(keys) if unchanged else None
+                    if saved is None and unchanged:
+                        known_order = [key for key in prior_result["dependency_order"] if key in keys]
+                        known_cycle = prior_result["dependency_cycle"]
+                        if len(known_order) == len(keys):
+                            saved = {"order": known_order, "cycle": []}
+                        elif known_cycle and set(known_cycle).issubset(keys):
+                            saved = {"order": [], "cycle": known_cycle}
+                    if saved is None:
+                        local_order, local_cycle = dependency_result({key: graph[key] for key in keys})
+                    else:
+                        local_order, local_cycle = saved["order"], saved["cycle"]
+                    components.append({"issues": list(keys), "order": local_order,
+                                       "cycle": local_cycle, "reused": saved is not None})
+                cycles = [item["cycle"] for item in components if item["cycle"]]
+                cycle = cycles[0] if cycles else []
+                order = [] if cycles else [key for item in components for key in item["order"]]
 
             resource_totals = {}
             capacity_conflicts = []
+            recomputed_resources = []
+            reused_resources = []
+            prior_conflicts = {item["resource"]: item for item in prior_result.get("resource_conflicts", [])}
+            prior_issues = prior_inputs.get("issues", {})
             for resource, maximum in sorted(limits.items()):
+                previous_total = prior_result.get("resource_totals", {}).get(resource)
+                if previous_total and number(previous_total["capacity"]) == maximum:
+                    current_users = {key for key, row in normalized.items()
+                                     if row["resources"].get(resource, 0) > 0}
+                    if current_users == set(previous_total["issues"]) and all(
+                            all(issues[key][field] == prior_issues[key][field] for field in ("value", "priority"))
+                            and normalized[key]["resources"][resource] == number(prior_issues[key]["resources"][resource])
+                            for key in current_users):
+                        resource_totals[resource] = previous_total
+                        if resource in prior_conflicts:
+                            capacity_conflicts.append(prior_conflicts[resource])
+                        reused_resources.append(resource)
+                        continue
+                recomputed_resources.append(resource)
                 users = [key for key, row in normalized.items() if row["resources"].get(resource, 0) > 0]
                 total = sum((normalized[key]["resources"].get(resource, 0) for key in users), number(0))
                 resource_totals[resource] = {"demand": str(total), "capacity": str(maximum),
@@ -144,9 +223,9 @@ class ConflictEngine(Intelligence):
                     })
 
             blocked = {}
-            if cycle:
-                for key in set(cycle):
-                    blocked.setdefault(key, []).append({"type": "DEPENDENCY_CYCLE", "cycle": cycle})
+            for path in cycles:
+                for key in set(path):
+                    blocked.setdefault(key, []).append({"type": "DEPENDENCY_CYCLE", "cycle": path})
             for conflict in capacity_conflicts:
                 for key in conflict["issues"]:
                     blocked.setdefault(key, []).append({"type": "RESOURCE_CAPACITY",
@@ -181,7 +260,7 @@ class ConflictEngine(Intelligence):
                 "resource_relationships": resource_edges,
                 "blocked_issues": {key: value for key, value in sorted(blocked.items())},
                 "unresolved": (
-                    ([{"type": "DEPENDENCY_CYCLE", "path": cycle}] if cycle else [])
+                    [{"type": "DEPENDENCY_CYCLE", "path": path} for path in cycles]
                     + [{**item, "type": "HARD_POLICY_CONFLICT"} for item in
                        sorted(hard_policy_conflicts, key=lambda item: item["relationship_id"])]
                     + [{"type": "RESOURCE_CAPACITY", **item} for item in
@@ -193,6 +272,17 @@ class ConflictEngine(Intelligence):
                       "policy_version": policy_version or fingerprint(["unapproved-conflict-policy/v1", company, policy_definition]),
                       "context_version": context_version,
                       "strategy_snapshot_id": strategy_snapshot_id}
+            if previous is not None:
+                inputs["previous_version"] = previous_version
+                result["dependency_components"] = components
+                result["reevaluation"] = {
+                    "previous_version": previous_version,
+                    "resource_recomputed": recomputed_resources,
+                    "resource_reused": reused_resources,
+                    "dependency_reused": dependency_reused,
+                    "dependency_components_recomputed": [item["issues"] for item in components if not item["reused"]],
+                    "dependency_components_reused": [item["issues"] for item in components if item["reused"]],
+                }
             with self.brain.db.transaction() as conn:
                 return snapshot(self.brain, conn, actor, "conflict_diagnostics/v1",
                                 company, inputs, result)
@@ -212,4 +302,6 @@ class ConflictEngine(Intelligence):
                 "dependency_cycle": saved["result"]["dependency_cycle"],
                 "soft_tradeoffs": saved["result"]["soft_tradeoffs"],
                 "blocked_issues": saved["result"]["blocked_issues"],
-                "unresolved": saved["result"]["unresolved"]}
+                "unresolved": saved["result"]["unresolved"],
+                **({"reevaluation": saved["result"]["reevaluation"]}
+                   if "reevaluation" in saved["result"] else {})}
