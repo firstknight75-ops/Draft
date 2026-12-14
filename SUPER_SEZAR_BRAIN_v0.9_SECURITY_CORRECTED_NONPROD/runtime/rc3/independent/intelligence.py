@@ -436,7 +436,12 @@ class Intelligence:
                              "constraints": normalized_constraints, "alternatives": alternatives},
                             {"alternatives": evaluated, "priority_order": priority_order,
                              "policy_approval_status": policy_approval_status,
-                             "recommendation_eligible": policy_approval_status == "APPROVED",
+                             "recommendation_eligible": (policy_approval_status == "APPROVED"
+                                                         and single_horizon and bool(ranking)),
+                             "recommendation_eligible_by_horizon": {
+                                 horizon: policy_approval_status == "APPROVED" and bool(ranking_by_horizon[horizon])
+                                 for horizon in horizon_order
+                             },
                              "objective_relationships": [
                                  {"objective_id": key, "scope": row.get("scope", "ENTERPRISE"),
                                   "department": row.get("department"),
