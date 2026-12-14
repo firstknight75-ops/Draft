@@ -223,10 +223,13 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertIsNone(state["outcome_id"])
 
     def test_r1_05_close_after_cutoff_does_not_hide_overdue(self):
-        item = self.case("CLOSE-AFTER-CUTOFF", actual=None, state="APPROVED")
-        item["executed_at"] = None
-        item["due_day"] = "2026-12-10"
-        item["completed_at"] = "2026-12-20T10:00:00Z"
+        history = [{"sequence": 1, "action": "case_assign", "recorded_at": "2026-12-01T10:00:00Z", "details": "{}"},
+                   {"sequence": 2, "action": "case_close", "recorded_at": "2026-12-20T10:00:00Z", "details": "{}"}]
+        state = self.service._case_history(history, "2026-12-14")
+        item = self.case("CLOSE-AFTER-CUTOFF", actual=None, state="ASSIGNED")
+        item.update({"state_at_cutoff": state["state"], "assigned": state["assigned"],
+                     "approved": state["approved"], "executed_at": None,
+                     "completed_at": state["completed_at"], "due_day": "2026-12-10"})
         result = self.service._compute({"period_start": "2026-12-01", "period_end": "2026-12-31",
             "as_of": "2026-12-14", "captured": {"cases": [item], "issues": []}})
         self.assertTrue(result["observations"][0]["overdue"])
