@@ -174,8 +174,22 @@ class TypedEventContractTests(unittest.TestCase):
             "C": {"value": "15", "attention": "70", "resources": {"team": "1"},
                   "requires": [], "evidence_ids": [evidence]}
         }
+        from rc3.independent.conflict import ConflictEngine
+        conflict_issues = {
+            key: {"value": row["value"], "priority": int(row["attention"]),
+                  "resources": row["resources"], "objectives": ["growth"]}
+            for key, row in decisions.items()
+        }
+        conflict = ConflictEngine(self.brain).evaluate(
+            "operator", "A", "2026-Q4", {"team": "2"}, conflict_issues, [{
+                "relationship_id": "portfolio-policy-exclusion", "type": "POLICY_CONFLICT",
+                "classification": "HARD", "source": "approved-policy", "version": "v1",
+                "scope": "A", "valid_from": "2026-Q1", "valid_to": "2026-Q4",
+                "left": "A", "right": "C"
+            }], "policy/v1", "context/v1")
         result = Portfolio(self.brain).evaluate(
-            "operator", "A", "2026-Q4", "IQD", {"team": "2"}, decisions, [["A", "C"]])
+            "operator", "A", "2026-Q4", "IQD", {"team": "2"}, decisions, [],
+            conflict_snapshot_id=conflict["version"])
         body = result["result"]
         self.assertEqual(body["priority_of_attention"], ["A", "B", "C"])
         self.assertEqual(body["feasible_portfolio_allocation"]["decisions"], ["A", "B"])
@@ -185,6 +199,7 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["opportunities"]["C"]["with"]["value"], "15")
         self.assertEqual(body["opportunities"]["C"]["opportunity_cost"], "4")
         self.assertTrue(body["allocation_exact"])
+        self.assertEqual(body["conflict_snapshot_id"], conflict["version"])
         explanation = Portfolio(self.brain).explain("reviewer", result["version"])
         self.assertEqual(explanation["feasible_portfolio_allocation"], body["feasible_portfolio_allocation"])
         self.assertEqual(explanation["priority_of_attention"], body["priority_of_attention"])
