@@ -130,10 +130,18 @@ class TypedEventContractTests(unittest.TestCase):
             relation("impact-ca", "ISSUE_IMPACT", "SOFT", "C", "A")
         ]
         from rc3.independent.__main__ import invoke
+        from rc3.independent.intelligence import Intelligence
+        _, strategy, constraints, alternatives = self._strategic_fixture()
+        strategic = Intelligence(self.brain).evaluate(
+            "operator", "A", strategy, alternatives, constraints,
+            policy_version="approved-strategy/v7", context_version="context/42")
+        for row in issues.values():
+            row["objectives"] = ["sales"]
         result = invoke(self.brain, "operator", "conflict_evaluate", {
             "company": "A", "horizon": "2026-12", "capacity": {"warehouse": "10"},
             "issues": issues, "relationships": relationships,
-            "policy_version": "policy/v3", "context_version": "context/12"})
+            "policy_version": "policy/v3", "context_version": "context/12",
+            "strategy_snapshot_id": strategic["version"]})
         body = result["result"]
         explanation = invoke(self.brain, "reviewer", "conflict_explain", {"version": result["version"]})
         self.assertEqual(explanation["dependency_cycle"], body["dependency_cycle"])
@@ -146,6 +154,8 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertFalse(body["resource_conflicts"][0]["globally_optimal"])
         self.assertEqual(len(body["soft_tradeoffs"]), 1)
         self.assertEqual(body["policy_version"], "policy/v3")
+        self.assertEqual(body["strategy_snapshot_id"], strategic["version"])
+        self.assertEqual(body["affected_strategy_objectives"], ["sales"])
         self.assertEqual(self.brain.db.one(
             "SELECT COUNT(*) AS n FROM intelligence_snapshots WHERE kind='conflict_diagnostics/v1'")["n"], 1)
 
