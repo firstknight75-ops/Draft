@@ -404,7 +404,8 @@ class ManagementEffectiveness:
                 "uncertainty": outcome.get("uncertainty", "NOT_RECORDED"),
                 "reason": reason or (None if measured else "OUTCOME_NOT_RECORDED"),
                 "decision_id": item["decision_id"], "causality": item["causality"],
-                "assigned_at": item.get("assigned_at"), "completed_at": item.get("completed_at"),
+                "assigned_at": item.get("assigned_at"), "executed_at": item.get("executed_at"),
+                "completed_at": item.get("completed_at"),
             })
         counts = {
             "planned": len(rows),
