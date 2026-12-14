@@ -26,6 +26,39 @@ jobs:
           python-version: "3.12"
       - name: Install pinned verification dependencies
         run: python -m pip install --require-hashes -r SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/audit-test-requirements.lock.txt
+      - name: Verify Brain integrity manifest coverage and hashes
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+
+          root = "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD"
+          manifest = Path(root, "SHA256SUMS")
+          listed = set()
+          for line in manifest.read_text(encoding="utf-8").splitlines():
+              if not line.strip():
+                  continue
+              digest, path = line.split(None, 1)
+              if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+                  raise SystemExit(f"Invalid SHA256 entry: {line}")
+              listed.add(path.strip())
+          tracked = subprocess.check_output(
+              ["git", "ls-files", f"{root}/"], text=True
+          ).splitlines()
+          expected = {
+              path[len(root) + 1:]
+              for path in tracked
+              if path != f"{root}/SHA256SUMS"
+          }
+          if listed != expected:
+              raise SystemExit(
+                  f"Manifest coverage mismatch: missing={sorted(expected-listed)}, "
+                  f"stale={sorted(listed-expected)}"
+              )
+          print(f"Manifest covers all {len(expected)} tracked Brain files")
+          PY
+          cd SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+          sha256sum -c SHA256SUMS
       - name: Validate JSON schemas
         run: |
           python - <<'PY'
