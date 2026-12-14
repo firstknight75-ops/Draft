@@ -70,6 +70,45 @@ class TypedEventContractTests(unittest.TestCase):
         }
         return evidence, strategy, constraints, alternatives
 
+    def test_strategic_alignment_links_department_objectives_to_enterprise_parent(self):
+        from rc3.independent.intelligence import Intelligence
+        evidence, _, _, _ = self._strategic_fixture()
+        strategy = {
+            "enterprise_sales": {"unit": "IQD", "horizon": "short", "direction": "maximize",
+                                 "reference": "100", "scale": "100", "weight": "0.3",
+                                 "priority": 1, "minimum": None, "maximum": None,
+                                 "scope": "ENTERPRISE"},
+            "enterprise_margin": {"unit": "percent", "horizon": "short", "direction": "maximize",
+                                  "reference": "10", "scale": "2", "weight": "0.4",
+                                  "priority": 1, "minimum": None, "maximum": None,
+                                  "scope": "ENTERPRISE"},
+            "sales_department_margin": {"unit": "percent", "horizon": "short", "direction": "maximize",
+                                         "reference": "12", "scale": "2", "weight": "0.3",
+                                         "priority": 1, "minimum": None, "maximum": None,
+                                         "scope": "DEPARTMENT", "department": "sales",
+                                         "parent_objective": "enterprise_sales", "alignment": "COMPETES"}
+        }
+        alternatives = {
+            "balanced": {"effects": {"enterprise_sales": "110", "enterprise_margin": "12",
+                                     "sales_department_margin": "11"},
+                         "evidence_ids": [evidence], "assumptions": ["department plan"]},
+            "margin-first": {"effects": {"enterprise_sales": "105", "enterprise_margin": "14",
+                                         "sales_department_margin": "13"},
+                             "evidence_ids": [evidence], "assumptions": ["department plan"]}
+        }
+        engine = Intelligence(self.brain)
+        approval = engine.approve_policy("reviewer", "A", "strategic_alignment",
+                                         {"strategy": strategy, "constraints": []},
+                                         "OWNER-APPROVAL-DEPARTMENT-OBJECTIVES")
+        result = engine.evaluate("operator", "A", strategy, alternatives, [],
+                                 policy_version=approval["policy_version"])
+        relationship = next(item for item in result["result"]["objective_relationships"]
+                            if item["objective_id"] == "sales_department_margin")
+        self.assertEqual(relationship["scope"], "DEPARTMENT")
+        self.assertEqual(relationship["department"], "sales")
+        self.assertEqual(relationship["parent_objective"], "enterprise_sales")
+        self.assertEqual(relationship["alignment"], "COMPETES")
+
     def test_strategic_alignment_applies_hard_margin_and_liquidity_constraints(self):
         from rc3.independent.intelligence import Intelligence
         _, strategy, constraints, alternatives = self._strategic_fixture()
