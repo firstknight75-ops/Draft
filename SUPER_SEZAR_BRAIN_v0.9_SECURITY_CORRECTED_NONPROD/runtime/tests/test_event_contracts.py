@@ -158,7 +158,9 @@ class TypedEventContractTests(unittest.TestCase):
         for row in issues.values():
             row["objectives"] = ["sales"]
         conflict_definition = {"horizon": "2026-12", "capacity": {"warehouse": "10"},
-                               "relationships": relationships}
+                               "relationships": relationships,
+                               "strategy_snapshot_id": strategic["version"],
+                               "context_version": "context/12"}
         conflict_approval = Intelligence(self.brain).approve_policy(
             "reviewer", "A", "conflict_resolution", conflict_definition, "OWNER-APPROVAL-CONFLICT-3")
         result = invoke(self.brain, "operator", "conflict_evaluate", {
@@ -231,7 +233,8 @@ class TypedEventContractTests(unittest.TestCase):
         portfolio_definition = {"horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
                                  "decisions": decisions, "conflicts": [["A", "C"]],
                                  "conflict_snapshot_id": conflict["version"],
-                                 "attention_policy_version": "declared-attention/v1"}
+                                 "attention_policy_version": "declared-attention/v1",
+                                 "context_version": None}
         portfolio_approval = Portfolio(self.brain).approve_policy(
             "reviewer", "A", "portfolio_allocation", portfolio_definition,
             "OWNER-APPROVAL-PORTFOLIO-ALLOCATION")
@@ -271,7 +274,8 @@ class TypedEventContractTests(unittest.TestCase):
         schedule_definition = {"periods": ["2026-12"],
                                "capacities": {"2026-12": {"team": "5"}},
                                "initiatives": initiatives, "node_budget": 10000,
-                               "priority_policy_version": "declared-priority/v1"}
+                               "priority_policy_version": "declared-priority/v1",
+                               "context_version": None}
         approved = scheduler.approve_policy(
             "reviewer", "A", "multi_period_scheduling", schedule_definition,
             "OWNER-APPROVAL-30-ISSUE-SCHEDULE")
@@ -287,6 +291,9 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["escalation_required"], body["status"] != "OPTIMAL")
         self.assertEqual(body["execution_readiness"][body["priority_of_attention"][0]]["status"],
                          "READY_FOR_HUMAN_APPROVAL")
+        explanation = Scheduling(self.brain).explain("reviewer", result["version"])
+        self.assertEqual(explanation["schedule"], body["schedule"])
+        self.assertEqual(explanation["policy_approval_status"], "APPROVED")
 
     def test_decision_quality_keeps_time_of_decision_separate_from_realized_outcome(self):
         from rc3.independent.data import fingerprint, stable
