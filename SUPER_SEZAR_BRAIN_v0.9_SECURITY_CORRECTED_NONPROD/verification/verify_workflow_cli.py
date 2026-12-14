@@ -83,6 +83,47 @@ def verify():
         assert strategic["result"]["policy_approval_status"] == "APPROVED"
         assert call("operator", "strategic_explain", {"version": strategic["version"]})["recommendation_eligible"]
 
+        management_strategy = call("operator", "strategic_evaluate", {
+            "company": "A", "strategy": strategy, "constraints": constraints,
+            "policy_version": strategic_policy["policy_version"],
+            "context_version": "CLI-CONTEXT-1",
+            "alternatives": {
+                "high-sales-invalid-margin": alternative(sales="180", margin="8"),
+                "balanced": alternative(sales="120", margin="12"),
+                "inaction": alternative(sales="100", margin="10")}})
+        opened = call("operator", "management_enqueue", {
+            "event_id": "B03-M-OPEN", "issue_id": "B03-ISSUE", "action": "open",
+            "expected_revision": 0, "payload": {
+                "snapshot_id": management_strategy["version"], "classification": "opportunity",
+                "severity": "medium", "subject": "P", "dimensions": {},
+                "start": "2026-12-01", "end": "2026-12-01"}})
+        assert opened["state"] == "QUEUED"
+        opened_result = call("auditor", "management_step", {})
+        assert opened_result["state"] == "COMPLETED"
+        proposed = call("operator", "management_enqueue", {
+            "event_id": "B03-M-PROPOSE", "issue_id": "B03-ISSUE", "action": "propose",
+            "expected_revision": 1, "payload": {
+                "strategy_snapshot_id": management_strategy["version"],
+                "measurement": {"subject": "P", "metric": "sales", "unit": "units",
+                                "baseline": "10", "target": "12", "expected": "12",
+                                "start": "2026-12-02", "end": "2026-12-03"}}})
+        assert proposed["state"] == "QUEUED"
+        proposal_result = call("auditor", "management_step", {})
+        assert proposal_result["state"] == "COMPLETED"
+        proposal_body = proposal_result["result"]["artifact"]["body"]
+        assert proposal_body["contract"] == "DecisionRevision/v1"
+        assert proposal_body["recommendation"] == "balanced"
+        approved = call("reviewer", "management_enqueue", {
+            "event_id": "B03-M-APPROVE", "issue_id": "B03-ISSUE", "action": "approve",
+            "expected_revision": 2,
+            "payload": {"decision_hash": proposal_body["decision_hash"]}})
+        assert approved["state"] == "QUEUED"
+        approval_result = call("auditor", "management_step", {})
+        assert approval_result["state"] == "COMPLETED"
+        management_state = call("auditor", "management_read", {"issue_id": "B03-ISSUE"})
+        assert management_state["issue"]["stage"] == "APPROVED"
+        assert management_state["artifacts"][-1]["kind"] == "Approval/v1"
+
         conflict_issues = {
             "A": {"value": "90", "priority": 90, "resources": {"warehouse": "6"}, "objectives": ["sales"]},
             "B": {"value": "70", "priority": 70, "resources": {"warehouse": "6"}, "objectives": ["margin"]},
