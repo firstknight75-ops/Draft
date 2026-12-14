@@ -115,20 +115,23 @@ class Forecasts:
 
     def score(self, actor, version, evidence_ids):
         self.brain.require(actor, "operator", "auditor")
-        with self.brain.db.transaction() as connection, localcontext() as arithmetic:
-            arithmetic.prec = 64
-            stored = connection.execute("SELECT body FROM forecast_versions WHERE id=?", (version,)).fetchone()
-            if stored is None:
-                raise ValueError("unknown forecast version")
-            forecast = json.loads(stored["body"])
-            if fingerprint(forecast) != version:
-                raise ValueError("forecast integrity check failed")
-            self.brain.check_company(forecast["subject"][0])
-            require_objects_current(connection, version)
-            days, values, rows, subject = self._observations(connection, evidence_ids, forecast.get("series_kind", "demand_actual"))
-            predictions = {entry["day"]: Decimal(entry["units"]) for entry in forecast["forecast"]}
-            if list(subject) != forecast["subject"] or any(day.isoformat() not in predictions for day in days):
-                raise ValueError("actuals must match forecast horizon and subject")
-            matched = [(predictions[day.isoformat()], value) for day, value in zip(days, values)]
-            return {"version": version, "actual_evidence_ids": [row["id"] for row in rows],
-                    "unmatched_forecast_days": len(predictions) - len(matched), "metrics": errors(matched)}
+        with self.brain.db.transaction() as connection:
+            return self._score(connection, version, evidence_ids)
+
+    def _score(self, connection, version, evidence_ids):
+        stored = connection.execute("SELECT body FROM forecast_versions WHERE id=?", (version,)).fetchone()
+        if stored is None:
+            raise ValueError("unknown forecast version")
+        forecast = json.loads(stored["body"])
+        if fingerprint(forecast) != version:
+            raise ValueError("forecast integrity check failed")
+        self.brain.check_company(forecast["subject"][0])
+        require_objects_current(connection, version)
+        days, values, rows, subject = self._observations(
+            connection, evidence_ids, forecast.get("series_kind", "demand_actual"))
+        predictions = {entry["day"]: Decimal(entry["units"]) for entry in forecast["forecast"]}
+        if list(subject) != forecast["subject"] or any(day.isoformat() not in predictions for day in days):
+            raise ValueError("actuals must match forecast horizon and subject")
+        matched = [(predictions[day.isoformat()], value) for day, value in zip(days, values)]
+        return {"version": version, "actual_evidence_ids": [row["id"] for row in rows],
+                "unmatched_forecast_days": len(predictions) - len(matched), "metrics": errors(matched)}
