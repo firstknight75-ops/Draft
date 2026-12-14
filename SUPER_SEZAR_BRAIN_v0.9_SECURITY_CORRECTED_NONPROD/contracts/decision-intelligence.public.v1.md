@@ -135,7 +135,7 @@ Output:
 - Immutable realized-outcome receipt bound to the decision checksum and measured outcome artifact.
 - Expected versus actual value and delta, independently corroborated execution reference, external factors, and forecast accuracy status.
 - Forecast accuracy is `NOT_ASSESSABLE` unless a compatible forecast/evidence horizon is available.
-- A `decision_learning_input/v1` snapshot is created with publication explicitly `NOT_AUTHORIZED`.
+- A `decision_learning_input/v1` snapshot is created with publication explicitly `NOT_AUTHORIZED`. In this management-specific operation, forecast accuracy remains `NOT_ASSESSABLE` because no linked multi-period forecast input is accepted by the contract.
 
 Errors and escalation:
 - Measurement is rejected if decision-time quality was not frozen, execution lacks independent corroboration, outcome evidence does not match the approved measurement, or external-factor evidence is invalid.
