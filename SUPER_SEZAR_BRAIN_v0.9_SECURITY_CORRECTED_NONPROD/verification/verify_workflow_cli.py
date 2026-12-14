@@ -563,8 +563,27 @@ def verify():
         assert event("record_execution", 4, payload=execution) == event("record_execution", 4, payload=execution)
         outcome = ingest("outcome", {"company": "A", "product": "P", "day": "2026-12-10",
                                     "expected": "10", "actual": "12"})
+        d11_input = {"company": "A", "period_start": "2026-12-01", "period_end": "2026-12-31",
+                      "as_of": "2026-12-31", "request_id": "D11-WORKFLOW-BEFORE"}
+        d11_before = call("auditor", "management_effectiveness", d11_input)
+        assert d11_before["result"]["counts"]["assigned"] == 1
+        assert d11_before["result"]["counts"]["executed"] == 1
+        assert d11_before["result"]["counts"]["measured"] == 0
+        assert d11_before["result"]["counts"]["overdue"] == 1
+        assert call("auditor", "management_effectiveness", d11_input)["id"] == d11_before["id"]
         call("operator", "case_change", {"case_id": case, "action": "measure", "outcome_id": outcome})
         call("reviewer", "case_change", {"case_id": case, "action": "close"})
+        d11_after = call("auditor", "management_effectiveness", {
+            **{key: value for key, value in d11_input.items() if key != "request_id"},
+            "request_id": "D11-WORKFLOW-AFTER"})
+        assert d11_after["result"]["counts"]["measured"] == 1
+        assert d11_after["result"]["counts"]["achieved"] == 1
+        assert d11_after["result"]["counts"]["overdue"] == 0
+        assert call("auditor", "management_effectiveness_read", {"version": d11_before["id"]})["result"]["counts"]["measured"] == 0
+        assert call("auditor", "management_effectiveness_replay", {"version": d11_before["id"]})["reproduced"]
+        accountability = call("auditor", "management_accountability", {
+            "version": d11_after["id"], "dimension": "department"})
+        assert accountability["groups"]["operations"]["commitments"] == 1
         assert event("evaluate_outcome", 5, "reviewer", {"case_id": case})["state"] == "OUTCOME_EVALUATED"
         quality_outcome = call("auditor", "quality_measure", {
             "workflow_id": "D-1", "request_id": "CLI-QUALITY-OUTCOME-1",
