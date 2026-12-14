@@ -55,6 +55,100 @@ def verify():
         def alternative(**effects):
             return {"effects": effects, "evidence_ids": [evidence], "assumptions": ["CLI regression fixture"]}
 
+        strategy = {
+            "sales": {"unit": "IQD", "horizon": "short", "direction": "maximize",
+                      "reference": "100", "scale": "100", "weight": "0.6",
+                      "priority": 1, "minimum": None, "maximum": None},
+            "margin": {"unit": "percent", "horizon": "short", "direction": "maximize",
+                       "reference": "10", "scale": "2", "weight": "0.4",
+                       "priority": 1, "minimum": None, "maximum": None}
+        }
+        constraints = [{
+            "constraint_id": "MIN-MARGIN", "objective_id": "margin", "operator": ">=",
+            "bound": "10", "unit": "percent", "horizon": "short",
+            "source": "approved-margin-policy", "mandatory": True
+        }]
+        strategic_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "strategic_alignment",
+            "definition": {"strategy": strategy, "constraints": constraints},
+            "approval_reference": "CLI-OWNER-STRATEGY-1"})
+        strategic = call("operator", "strategic_evaluate", {
+            "company": "A", "strategy": strategy, "constraints": constraints,
+            "policy_version": strategic_policy["policy_version"],
+            "context_version": "CLI-CONTEXT-1",
+            "alternatives": {
+                "high-sales-invalid-margin": alternative(sales="180", margin="8"),
+                "balanced": alternative(sales="120", margin="12")}})
+        assert strategic["result"]["ranking"] == ["balanced"]
+        assert strategic["result"]["policy_approval_status"] == "APPROVED"
+        assert call("operator", "strategic_explain", {"version": strategic["version"]})["recommendation_eligible"]
+
+        conflict_issues = {
+            "A": {"value": "90", "priority": 90, "resources": {"warehouse": "6"}, "objectives": ["sales"]},
+            "B": {"value": "70", "priority": 70, "resources": {"warehouse": "6"}, "objectives": ["margin"]},
+            "C": {"value": "40", "priority": 40, "resources": {"warehouse": "1"}, "objectives": ["sales"]}
+        }
+        def relationship(identifier, kind, classification, left, right):
+            return {"relationship_id": identifier, "type": kind, "classification": classification,
+                    "source": "approved-cli-policy", "version": "v1", "scope": "A",
+                    "valid_from": "2026-01", "valid_to": "2026-12", "left": left, "right": right}
+        cycle_relations = [relationship("cycle-ab", "PREREQUISITE", "HARD", "A", "B"),
+                           relationship("cycle-ba", "PREREQUISITE", "HARD", "B", "A")]
+        cycle_definition = {"horizon": "2026-12", "capacity": {"warehouse": "10"},
+                            "relationships": cycle_relations, "strategy_snapshot_id": strategic["version"],
+                            "context_version": "CLI-CONTEXT-1"}
+        cycle_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "conflict_resolution", "definition": cycle_definition,
+            "approval_reference": "CLI-OWNER-CONFLICT-CYCLE"})
+        cycle_conflict = call("operator", "conflict_evaluate", {
+            "company": "A", "horizon": "2026-12", "capacity": {"warehouse": "10"},
+            "issues": conflict_issues, "relationships": cycle_relations,
+            "policy_version": cycle_policy["policy_version"], "context_version": "CLI-CONTEXT-1",
+            "strategy_snapshot_id": strategic["version"]})
+        cycle_report = call("operator", "conflict_explain", {"version": cycle_conflict["version"]})
+        assert cycle_report["dependency_cycle"][0] == cycle_report["dependency_cycle"][-1]
+
+        pair_relations = [relationship("policy-ac", "POLICY_CONFLICT", "HARD", "A", "C")]
+        pair_definition = {"horizon": "2026-Q4", "capacity": {"team": "2"},
+                           "relationships": pair_relations, "strategy_snapshot_id": strategic["version"],
+                           "context_version": None}
+        pair_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "conflict_resolution", "definition": pair_definition,
+            "approval_reference": "CLI-OWNER-CONFLICT-PAIR"})
+        pair_issues = {
+            "A": {"value": "10", "priority": 90, "resources": {"team": "1"}, "objectives": ["sales"]},
+            "B": {"value": "9", "priority": 80, "resources": {"team": "1"}, "objectives": ["margin"]},
+            "C": {"value": "15", "priority": 70, "resources": {"team": "1"}, "objectives": ["sales"]}
+        }
+        pair_conflict = call("operator", "conflict_evaluate", {
+            "company": "A", "horizon": "2026-Q4", "capacity": {"team": "2"},
+            "issues": pair_issues, "relationships": pair_relations,
+            "policy_version": pair_policy["policy_version"]})
+        portfolio_decisions = {
+            "A": {"value": "10", "attention": "100", "resources": {"team": "1"},
+                  "requires": [], "evidence_ids": [evidence]},
+            "B": {"value": "9", "attention": "80", "resources": {"team": "1"},
+                  "requires": ["A"], "evidence_ids": [evidence]},
+            "C": {"value": "15", "attention": "70", "resources": {"team": "1"},
+                  "requires": [], "evidence_ids": [evidence]}
+        }
+        portfolio_definition = {"horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
+                                "decisions": portfolio_decisions, "conflicts": [["A", "C"]],
+                                "conflict_snapshot_id": pair_conflict["version"],
+                                "attention_policy_version": "declared-attention/v1",
+                                "context_version": None}
+        portfolio_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "portfolio_allocation", "definition": portfolio_definition,
+            "approval_reference": "CLI-OWNER-PORTFOLIO-1"})
+        portfolio = call("operator", "portfolio_evaluate", {
+            "company": "A", "horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
+            "decisions": portfolio_decisions, "conflicts": [],
+            "conflict_snapshot_id": pair_conflict["version"],
+            "policy_version": portfolio_policy["policy_version"]})
+        assert portfolio["result"]["feasible_portfolio_allocation"]["decisions"] == ["A", "B"]
+        portfolio_read = call("operator", "portfolio_explain", {"version": portfolio["version"]})
+        assert portfolio_read["allocation_eligible"] is True
+
         single = call("operator", "strategic_evaluate", {
             "company": "A", "strategy": {"annual": objective("2027")},
             "alternatives": {"A": alternative(annual="1"), "B": alternative(annual="2")}})
@@ -120,6 +214,11 @@ def verify():
         recommendation = event("recommend", 2)
         execution = {"execution_ref": "FIXTURE-ORDER-1"}
         event("record_execution", 3, payload=execution, allow=False)
+        quality_at_decision = call("reviewer", "quality_review", {
+            "workflow_id": "D-1",
+            "ratings": {"evidence": "WEAK", "assumptions": "WEAK", "alternatives": "WEAK",
+                        "risk": "ADEQUATE", "policy": "ADEQUATE", "traceability": "ADEQUATE"},
+            "rationale": "Independent time-of-decision review."})
         event("approve", 3, "reviewer")
         case = call("operator", "case_create", {"decision_id": recommendation["decision_id"],
                     "owner": "operator", "department": "operations", "due_day": "2026-12-11",
@@ -131,10 +230,41 @@ def verify():
         call("operator", "case_change", {"case_id": case, "action": "measure", "outcome_id": outcome})
         call("reviewer", "case_change", {"case_id": case, "action": "close"})
         assert event("evaluate_outcome", 5, "reviewer", {"case_id": case})["state"] == "OUTCOME_EVALUATED"
+        quality_outcome = call("auditor", "quality_measure", {
+            "workflow_id": "D-1", "request_id": "CLI-QUALITY-OUTCOME-1",
+            "external_factors": [], "attribution": "UNKNOWN",
+            "rationale": "No independent external-factor evidence was available."})
+        quality_report = call("auditor", "quality_report", {"workflow_id": "D-1"})
+        assert quality_report["quality_at_decision"]["version"] == quality_at_decision["version"]
+        assert quality_outcome["forecast_accuracy"]["status"] == "NOT_ASSESSABLE"
+        assert quality_report["outcome"]["attribution"] == "UNKNOWN"
         learning = {"decision_id": recommendation["decision_id"], "observed_id": outcome,
                     "case_id": case, "policy": {"service_level_z": "0", "review_period_days": "1"},
                     "checks": [{"evidence_id": evidence, "candidate": "REPLENISH"}]}
         assert call("operator", "propose", learning)["version"]
+        periods = ["2026-12"]
+        capacities = {"2026-12": {"team": "5"}}
+        initiatives = {
+            f"CLI-ISSUE-{index:02d}": {
+                "value": str(100-index), "priority": 100-index, "earliest": "2026-12",
+                "latest": "2026-12", "duration": 1, "resources": {"team": "1"},
+                "requires": [], "conflicts": [], "evidence_ids": [evidence]
+            } for index in range(30)
+        }
+        schedule_definition = {"periods": periods, "capacities": capacities,
+                               "initiatives": initiatives, "node_budget": 10000,
+                               "priority_policy_version": "declared-priority/v1",
+                               "context_version": None}
+        schedule_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "multi_period_scheduling", "definition": schedule_definition,
+            "approval_reference": "CLI-OWNER-SCHEDULE-30"})
+        schedule = call("operator", "schedule_evaluate", {
+            "company": "A", "periods": periods, "capacities": capacities,
+            "initiatives": initiatives, "node_budget": 10000,
+            "policy_version": schedule_policy["policy_version"]})
+        assert len(schedule["result"]["priority_of_attention"]) == 30
+        assert len(schedule["result"]["schedule"]) <= 5
+        assert call("operator", "schedule_explain", {"version": schedule["version"]})["policy_approval_status"] == "APPROVED"
         return {"status": "PASSED", "fixture": "representative", "revision": 6,
                 "premature_execution_denied": True, "duplicate_event_idempotent": True,
                 "linked_learning_proposal_created": True}
