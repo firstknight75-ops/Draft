@@ -213,6 +213,84 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["execution_readiness"][body["priority_of_attention"][0]]["status"],
                          "READY_FOR_HUMAN_APPROVAL")
 
+    def test_decision_quality_keeps_time_of_decision_separate_from_realized_outcome(self):
+        from rc3.independent.data import fingerprint, stable
+        from rc3.independent.forecast import Forecasts
+        from rc3.independent.quality import Quality
+
+        inventory = self.brain.ingest("operator", "inventory", "quality-decision", [{
+            "company": "A", "product": "QUALITY-P", "day": "2026-12-01",
+            "on_hand": "10", "average_daily_demand": "2",
+            "demand_sd_daily": "1", "lead_time_days": "2"
+        }], {"company": "company", "product": "product", "day": "day",
+             "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+             "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
+           "2026-12-13")["records"][0]["id"]
+        actual_history = self.brain.ingest("operator", "demand_actual", "quality-history", [
+            {"company": "A", "product": "QUALITY-P", "day": day, "units": units}
+            for day, units in (("2026-12-01", "2"), ("2026-12-02", "3"), ("2026-12-03", "4"))
+        ], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"]
+        forecast = Forecasts(self.brain).create(
+            "operator", [row["id"] for row in actual_history], 2, 2)
+        future_actuals = self.brain.ingest("operator", "demand_actual", "quality-future", [
+            {"company": "A", "product": "QUALITY-P", "day": day, "units": units}
+            for day, units in (("2026-12-04", "5"), ("2026-12-05", "7"))
+        ], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"]
+        outcome = self.brain.ingest("operator", "outcome", "quality-outcome", [{
+            "company": "A", "product": "QUALITY-P", "day": "2026-12-06",
+            "expected": "10", "actual": "12"
+        }], {"company": "company", "product": "product", "day": "day",
+             "expected": "expected", "actual": "actual"}, "2026-12-13")["records"][0]["id"]
+
+        with self.brain.db.transaction() as conn:
+            source = self.brain.evidence(conn, inventory, "inventory")
+            trace = {"engine": "brain.replenishment/v1", "evidence": source,
+                     "recommended": "HOLD", "approval_status": "HUMAN_REVIEW_REQUIRED"}
+            checksum = fingerprint(trace)
+            conn.execute("INSERT INTO decisions(id,trace,checksum) VALUES(?,?,?)",
+                         ("quality-decision-1", stable(trace), checksum))
+            conn.execute("INSERT INTO management_cases(id,decision_id,owner,department,due_day,target,"
+                         "objective,state,reviewer,outcome_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         ("quality-case-1", "quality-decision-1", "operator", "sales",
+                          "2026-12-20", "10", "MINIMUM", "CLOSED", "reviewer", outcome))
+            conn.execute("INSERT INTO decision_workflows(id,owner,evidence_id,kind,state,revision,decision_id,"
+                         "execution_ref,case_id,replacement_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         ("quality-workflow-1", "operator", inventory, "inventory", "RECOMMENDED",
+                          3, "quality-decision-1", "ERP-EXEC-42", None, None))
+
+        quality = Quality(self.brain)
+        before = quality.review("reviewer", "quality-workflow-1", {
+            "evidence": "WEAK", "assumptions": "WEAK", "alternatives": "WEAK",
+            "risk": "WEAK", "policy": "ADEQUATE", "traceability": "ADEQUATE"
+        }, "Decision was made with weak evidence.")
+        with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE decision_workflows SET state='OUTCOME_EVALUATED',case_id=? WHERE id=?",
+                         ("quality-case-1", "quality-workflow-1"))
+
+        from rc3.independent.__main__ import invoke
+        measured = invoke(self.brain, "auditor", "quality_measure", {
+            "workflow_id": "quality-workflow-1", "request_id": "quality-measure-1",
+            "external_factors": [{"factor": "market shock", "evidence_ids": [future_actuals[0]["id"]]}],
+            "attribution": "RESOLVED", "rationale": "External market shock documented.",
+            "forecast_version": forecast["version"],
+            "actual_evidence_ids": [row["id"] for row in future_actuals]
+        })
+        replay = quality.measure("auditor", "quality-workflow-1", "quality-measure-1",
+                                 [{"factor": "market shock", "evidence_ids": [future_actuals[0]["id"]]}],
+                                 "RESOLVED", "External market shock documented.",
+                                 forecast["version"], [row["id"] for row in future_actuals])
+        self.assertEqual(measured, replay)
+        self.assertEqual(measured["forecast_accuracy"]["status"], "ASSESSABLE")
+        self.assertEqual(measured["execution"]["reference"], "ERP-EXEC-42")
+        report = quality.report("auditor", "quality-workflow-1")
+        self.assertEqual(report["quality_at_decision"]["version"], before["version"])
+        self.assertEqual(report["outcome"]["attribution"], "RESOLVED")
+        self.assertEqual(report["outcome"]["forecast_accuracy"]["status"], "ASSESSABLE")
+        self.assertEqual(report["outcome"]["learning_input"]["learning_policy_publication"], "NOT_AUTHORIZED")
+        self.assertEqual(report["quality_at_decision"]["result"]["ratings"]["evidence"], "WEAK")
+
     def test_registry_contains_all_thirteen_named_types(self):
         self.assertEqual(len(EVENTS), 13)
         self.assertIn("EvidenceConflictDetected", EVENTS)
