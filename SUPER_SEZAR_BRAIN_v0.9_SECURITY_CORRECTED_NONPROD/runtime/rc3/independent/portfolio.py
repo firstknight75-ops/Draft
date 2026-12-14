@@ -62,6 +62,9 @@ class Portfolio(Intelligence):
                 raise ValueError("scalar attention requires the declared scalar attention policy")
             exclusions = set()
             hard_blocked = {}
+            soft_tradeoffs = []
+            issue_impacts = []
+            resource_relationships = []
             conflict_bundle = None
             if conflict_snapshot_id is not None:
                 conflict_bundle = self.read(actor, conflict_snapshot_id)
@@ -69,6 +72,9 @@ class Portfolio(Intelligence):
                         or conflict_bundle["company"] != company):
                     raise ValueError("conflict snapshot must belong to this company")
                 conflict_result = conflict_bundle["result"]
+                soft_tradeoffs = conflict_result.get("soft_tradeoffs", [])
+                issue_impacts = conflict_result.get("issue_impacts", [])
+                resource_relationships = conflict_result.get("resource_relationships", [])
                 if conflict_bundle["inputs"].get("context_version") != context_version:
                     raise ValueError("portfolio and conflict snapshots must use the same context revision")
                 if conflict_result.get("policy_approval_status") != "APPROVED":
@@ -195,6 +201,9 @@ class Portfolio(Intelligence):
                              "allocation": self._bundle(best),
                              "feasible_portfolio_allocation": self._bundle(best),
                              "conflict_snapshot_id": conflict_snapshot_id,
+                             "soft_tradeoffs": soft_tradeoffs,
+                             "issue_impacts": issue_impacts,
+                             "resource_relationships": resource_relationships,
                              "policy_version": active_policy_version,
                              "policy_approval_status": policy_approval_status,
                              "allocation_eligible": (policy_approval_status == "APPROVED"
@@ -222,6 +231,9 @@ class Portfolio(Intelligence):
                 "feasible_portfolio_allocation": result.get("feasible_portfolio_allocation"),
                 "opportunities": result.get("opportunities", {}),
                 "conflict_snapshot_id": result.get("conflict_snapshot_id"),
+                "soft_tradeoffs": result.get("soft_tradeoffs", []),
+                "issue_impacts": result.get("issue_impacts", []),
+                "resource_relationships": result.get("resource_relationships", []),
                 "deferred": result.get("deferred", {}),
                 "allocation_method": result.get("allocation_method"),
                 "allocation_exact": result.get("allocation_exact"),
