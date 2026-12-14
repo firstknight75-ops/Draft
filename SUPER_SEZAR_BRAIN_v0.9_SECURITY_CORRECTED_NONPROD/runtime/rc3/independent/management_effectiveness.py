@@ -1,0 +1,345 @@
+"""Deterministic, company-scoped management effectiveness snapshots.
+
+This service composes the existing governed case and general-management artifacts.
+It does not infer execution from approval or causality from temporal association.
+"""
+from datetime import date
+from decimal import Decimal, localcontext
+import json
+
+from rc3.util import now_iso
+from .data import fingerprint, stable
+from .management import Management
+from .operations import Cases
+
+
+ROLES = ("reviewer", "auditor")
+TERMINAL = {"CLOSED", "REJECTED", "LEARNING_ACTIVE", "LEARNING_ROLLED_BACK"}
+MIN_CLASSIFICATION_SAMPLE = 5
+
+
+class ManagementEffectiveness:
+    def __init__(self, brain):
+        self.brain = brain
+
+    @staticmethod
+    def _day(value):
+        if not isinstance(value, str) or date.fromisoformat(value).isoformat() != value:
+            raise ValueError("expected ISO calendar date")
+        return value
+
+    def _scope(self, actor, company):
+        self.brain.require(actor, *ROLES)
+        if not isinstance(company, str) or not company.strip():
+            raise ValueError("company is required")
+        self.brain.check_company(company)
+
+    def _capture(self, conn, company, start, end, as_of, department, owner):
+        cases, issues = [], []
+        case_rows = conn.execute(
+            "SELECT c.*,d.trace,d.checksum FROM management_cases c "
+            "JOIN decisions d ON d.id=c.decision_id "
+            "WHERE json_extract(d.trace,'$.evidence.data.company')=? "
+            "AND c.due_day BETWEEN ? AND ? ORDER BY c.id",
+            (company, start, end)).fetchall()
+        case_service = Cases(self.brain)
+        for row in case_rows:
+            item = dict(row)
+            trace = json.loads(item["trace"])
+            if fingerprint(trace) != item["checksum"]:
+                raise ValueError("decision trace integrity failure in management report")
+            if department and item["department"] != department:
+                continue
+            if owner and item["owner"] != owner:
+                continue
+            outcome, outcome_error = None, None
+            if item["outcome_id"]:
+                try:
+                    outcome = case_service._outcome(conn, item, item["outcome_id"])
+                    if outcome["day"] > as_of:
+                        outcome = None
+                except (ValueError, KeyError, TypeError) as exc:
+                    outcome_error = type(exc).__name__
+            workflow = conn.execute(
+                "SELECT state FROM decision_workflows WHERE decision_id=?",
+                (item["decision_id"],)).fetchone()
+            assigned_at = conn.execute(
+                "SELECT recorded_at FROM journal WHERE action='case_assign' AND reference=? "
+                "ORDER BY sequence LIMIT 1", (item["id"],)).fetchone()
+            completed_at = conn.execute(
+                "SELECT recorded_at FROM journal WHERE action='case_close' AND reference=? "
+                "ORDER BY sequence DESC LIMIT 1", (item["id"],)).fetchone()
+            cases.append({
+                "id": item["id"], "decision_id": item["decision_id"], "owner": item["owner"],
+                "department": item["department"], "due_day": item["due_day"], "target": item["target"],
+                "objective": item["objective"], "state": item["state"], "outcome_id": item["outcome_id"],
+                "outcome": outcome, "outcome_error": outcome_error,
+                "workflow_state": workflow["state"] if workflow else None,
+                "assigned_at": assigned_at["recorded_at"] if assigned_at else None,
+                "completed_at": completed_at["recorded_at"] if completed_at else None,
+                "unit": outcome.get("unit") if outcome else None,
+            })
+        manager = Management(self.brain)
+        issue_rows = conn.execute(
+            "SELECT * FROM management_issues WHERE company=? ORDER BY id", (company,)).fetchall()
+        for row in issue_rows:
+            body = json.loads(row["body"])
+            if fingerprint(body) != row["body_hash"]:
+                raise ValueError("management issue integrity failure in management report")
+            if body["end"] < start or body["start"] > end:
+                continue
+            dimensions = body.get("dimensions", {})
+            dept = dimensions.get("department", "UNSPECIFIED")
+            artifacts = conn.execute(
+                "SELECT id FROM general_artifacts WHERE issue_id=? ORDER BY rowid", (row["id"],)).fetchall()
+            saved = [manager.artifact(conn, artifact["id"]) for artifact in artifacts]
+            by_kind = {artifact["kind"]: artifact for artifact in saved}
+            assignment = by_kind.get("ResponsibilityAssignment/v1", {}).get("body")
+            if department and dept != department:
+                continue
+            if owner and (not assignment or assignment.get("owner") != owner):
+                continue
+            decision = None
+            if row["decision_id"]:
+                decision_row = conn.execute("SELECT trace,checksum FROM decisions WHERE id=?",
+                                            (row["decision_id"],)).fetchone()
+                if decision_row:
+                    decision = json.loads(decision_row["trace"])
+                    if fingerprint(decision) != decision_row["checksum"]:
+                        raise ValueError("management decision integrity failure")
+            outcome = by_kind.get("OutcomeMeasurement/v1", {}).get("body")
+            if outcome:
+                measured_on = outcome.get("observed_on")
+                if measured_on and measured_on > as_of:
+                    outcome = None
+            due = assignment.get("deadline")[:10] if assignment and assignment.get("deadline") else None
+            issues.append({
+                "id": row["id"], "decision_id": row["decision_id"], "department": dept,
+                "owner": assignment.get("owner") if assignment else None, "due_day": due,
+                "state": row["stage"], "assigned": bool(assignment),
+                "approved": "Approval/v1" in by_kind, "executed": "ExecutionReceipt/v1" in by_kind,
+                "outcome": outcome, "outcome_id": by_kind.get("OutcomeMeasurement/v1", {}).get("id"),
+                "objective": (decision or {}).get("measurement", {}).get("objective"),
+                "target": (decision or {}).get("measurement", {}).get("target"),
+                "unit": (decision or {}).get("measurement", {}).get("unit"),
+                "classification": body.get("classification"),
+                "evidence_ids": sorted(set(body.get("evidence_ids", []) +
+                    (outcome.get("evidence_ids", []) if outcome else []))),
+                "causality": "not established",
+            })
+        return {"cases": cases, "issues": issues}
+
+    @staticmethod
+    def _compute(inputs):
+        start, end, as_of = inputs["period_start"], inputs["period_end"], inputs["as_of"]
+        rows = []
+        for item in inputs["captured"]["cases"]:
+            state = item["state"]
+            measured = item["outcome"] is not None
+            outcome = item["outcome"] or {}
+            achieved = None
+            if measured:
+                actual, expected = Decimal(outcome["actual"]), Decimal(outcome["expected"])
+                achieved = actual >= expected if item["objective"] == "MINIMUM" else actual <= expected
+            rows.append({
+                "id": item["id"], "source": "management_case", "department": item["department"],
+                "owner": item["owner"], "state": state, "assigned": True,
+                "approved": state in ("APPROVED", "MEASURED", "CLOSED"),
+                "executed": state in ("MEASURED", "CLOSED") or item["workflow_state"] == "EXECUTED",
+                "measured": measured, "achieved": achieved,
+                "overdue": bool(item["due_day"] < as_of and state not in TERMINAL and not measured),
+                "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
+                "objective": item["objective"], "evidence_ids": [item["outcome_id"]] if measured else [],
+                "reason": item["outcome_error"] or ("OUTCOME_NOT_RECORDED" if not measured else None),
+                "decision_id": item["decision_id"], "causality": "not established",
+                "assigned_at": item["assigned_at"], "completed_at": item["completed_at"],
+            })
+        for item in inputs["captured"]["issues"]:
+            outcome = item["outcome"] or {}
+            measured = bool(outcome)
+            achieved = None
+            reason = None
+            if measured and item["objective"] in ("MINIMUM", "MAXIMUM") and item["target"] is not None:
+                actual, target = Decimal(outcome["observed_value"]), Decimal(item["target"])
+                achieved = actual >= target if item["objective"] == "MINIMUM" else actual <= target
+            elif measured:
+                reason = "OBJECTIVE_DIRECTION_OR_TARGET_NOT_DEFINED"
+            rows.append({
+                "id": item["id"], "source": "general_management_issue", "department": item["department"],
+                "owner": item["owner"], "state": item["state"], "assigned": item["assigned"],
+                "approved": item["approved"], "executed": item["executed"],
+                "measured": measured, "achieved": achieved,
+                "overdue": bool(item["due_day"] and item["due_day"] < as_of
+                                and item["state"] not in TERMINAL and not measured),
+                "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
+                "objective": item["objective"], "evidence_ids": item["evidence_ids"],
+                "reason": reason or (None if measured else "OUTCOME_NOT_RECORDED"),
+                "decision_id": item["decision_id"], "causality": item["causality"],
+                "assigned_at": None, "completed_at": None,
+            })
+        counts = {
+            "planned": len(inputs["captured"]["issues"]),
+            "assigned": sum(row["assigned"] for row in rows),
+            "approved": sum(row["approved"] for row in rows),
+            "executed": sum(row["executed"] for row in rows),
+            "measured": sum(row["measured"] for row in rows),
+            "achieved": sum(row["achieved"] is True for row in rows),
+            "missed": sum(row["achieved"] is False for row in rows),
+            "overdue": sum(row["overdue"] for row in rows),
+            "not_measurable": sum(row["reason"] == "OBJECTIVE_DIRECTION_OR_TARGET_NOT_DEFINED" for row in rows),
+            "insufficient_evidence": sum(row["reason"] not in (None, "OUTCOME_NOT_RECORDED",
+                "OBJECTIVE_DIRECTION_OR_TARGET_NOT_DEFINED") for row in rows),
+            "unmeasured": sum(not row["measured"] for row in rows),
+        }
+        denominator = counts["assigned"]
+        plan_execution = (str((Decimal(counts["executed"]) / denominator * 100).quantize(Decimal("0.01")))
+                          if denominator else None)
+        eligible = counts["achieved"] + counts["missed"]
+        target_achievement = (str((Decimal(counts["achieved"]) / eligible * 100).quantize(Decimal("0.01")))
+                              if eligible else None)
+        def group_by(field):
+            groups = {}
+            for row in rows:
+                key = row[field] or "UNASSIGNED"
+                bucket = groups.setdefault(key, {"commitments": 0, "approved": 0, "executed": 0,
+                    "overdue": 0, "measured": 0, "achieved": 0, "missed": 0, "unmeasured": 0})
+                bucket["commitments"] += int(row["assigned"])
+                for metric in ("approved", "executed", "overdue", "measured"):
+                    bucket[metric] += int(row[metric])
+                bucket["achieved"] += int(row["achieved"] is True)
+                bucket["missed"] += int(row["achieved"] is False)
+                bucket["unmeasured"] += int(not row["measured"])
+            return {key: groups[key] for key in sorted(groups)}
+        delays = {}
+        for row in rows:
+            if row["overdue"]:
+                key = row["owner"] or "UNASSIGNED"
+                delays[key] = delays.get(key, 0) + 1
+        repeated = [{"owner": key, "overdue_count": value, "observation": "repeated overdue commitments"}
+                    for key, value in sorted(delays.items()) if value >= 2]
+        cycle_days = []
+        for row in rows:
+            if row["assigned_at"] and row["completed_at"]:
+                from datetime import datetime
+                try:
+                    delta = datetime.fromisoformat(row["completed_at"].replace("Z", "+00:00")) - datetime.fromisoformat(
+                        row["assigned_at"].replace("Z", "+00:00"))
+                    if delta.total_seconds() >= 0:
+                        cycle_days.append(str((Decimal(str(delta.total_seconds())) / Decimal(86400)).quantize(Decimal("0.01"))))
+                except ValueError:
+                    pass
+        return {
+            "period": {"start": start, "end": end, "as_of": as_of},
+            "counts": counts, "plan_vs_execution": {"execution_rate_percent": plan_execution,
+                "definition": "executed commitments / assigned commitments; separate from target achievement"},
+            "target_achievement": {"rate_percent": target_achievement, "eligible_measured": eligible,
+                "definition": "achieved / (achieved + missed); not a task completion rate"},
+            "accountability_by_department": group_by("department"),
+            "accountability_by_owner": group_by("owner"),
+            "overdue_commitments": [row for row in rows if row["overdue"]],
+            "unmeasured_or_insufficient": [row for row in rows if not row["measured"] or row["reason"]],
+            "repeated_deviations": repeated,
+            "completion_cycle_days": {"sample": len(cycle_days), "values": cycle_days,
+                "mean": (str((sum(map(Decimal, cycle_days), Decimal(0)) / len(cycle_days)).quantize(Decimal("0.01")))
+                         if cycle_days else None)},
+            "overall_effectiveness": None,
+            "overall_effectiveness_reason": "no approved composite weighting policy; component rates are reported separately",
+            "observations": rows,
+            "causality": "not established unless an independently reviewed causal artifact exists",
+            "limitations": [
+                "No composite management score is emitted.",
+                "Legacy case records do not define an explicit KPI identifier or unit; only outcome-provided units are displayed.",
+                "General management outcomes without an explicit MINIMUM/MAXIMUM objective and target are not assessed for achievement.",
+                "Missing outcome evidence is not treated as failure.",
+                "Time-to-completion is shown only where append-only assignment and closure timestamps exist.",
+                "Associations between owners, decisions and outcomes do not establish causality."
+            ],
+        }
+
+    def evaluate(self, actor, company, period_start, period_end, as_of, request_id,
+                 department=None, owner=None, context_version="CURRENT", policy_version="management-effectiveness/v1"):
+        self._scope(actor, company)
+        start, end, cut = self._day(period_start), self._day(period_end), self._day(as_of)
+        if start > end or cut < end:
+            raise ValueError("period must be ordered and the cut-off must include the complete period")
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
+            raise ValueError("bounded request_id is required for idempotency")
+        for value in (department, owner, context_version, policy_version):
+            if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
+                raise ValueError("invalid management report scope or version")
+        with self.brain.db.transaction() as conn:
+            request = {"company": company, "period_start": start, "period_end": end, "as_of": cut,
+                       "department": department, "owner": owner, "context_version": context_version,
+                       "policy_version": policy_version}
+            request_hash = fingerprint(request)
+            existing = conn.execute(
+                "SELECT id,request_hash,body FROM management_effectiveness_snapshots "
+                "WHERE company=? AND request_id=?", (company, request_id)).fetchone()
+            if existing:
+                if existing["request_hash"] != request_hash:
+                    raise ValueError("request_id already used with different management report inputs")
+                body = json.loads(existing["body"])
+                if fingerprint(body) != existing["id"]:
+                    raise ValueError("historical management report integrity failure")
+                return body
+            captured = self._capture(conn, company, start, end, cut, department, owner)
+            inputs = {**request, "captured": captured, "captured_at": now_iso()}
+            result = self._compute(inputs)
+            body = {"contract": "ManagementEffectiveness/v1", "company": company,
+                    "inputs": inputs, "result": result}
+            identifier = fingerprint(body)
+            conn.execute("INSERT INTO management_effectiveness_snapshots "
+                "(id,company,request_id,request_hash,period_start,period_end,as_of,context_version,policy_version,body,created_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (identifier, company, request_id, request_hash, start, end, cut, context_version,
+                 policy_version, stable(body), inputs["captured_at"]))
+            self.brain.event(conn, actor, "management_effectiveness_snapshot", identifier,
+                             {"period_start": start, "period_end": end, "request_id": request_id})
+            return {"id": identifier, **body}
+
+    def read(self, actor, version):
+        self.brain.require(actor, *ROLES)
+        with self.brain.db.transaction() as conn:
+            row = conn.execute("SELECT * FROM management_effectiveness_snapshots WHERE id=?", (version,)).fetchone()
+            if row is None:
+                raise ValueError("unknown management effectiveness snapshot")
+            self.brain.check_company(row["company"])
+            body = json.loads(row["body"])
+            if fingerprint(body) != row["id"]:
+                raise ValueError("management effectiveness snapshot integrity failure")
+            return {"id": row["id"], **body}
+
+    def replay(self, actor, version):
+        body = self.read(actor, version)
+        reproduced = self._compute(body["inputs"])
+        return {"version": version, "reproduced": fingerprint(reproduced) == fingerprint(body["result"]),
+                "result_hash": fingerprint(reproduced), "stored_result_hash": fingerprint(body["result"])}
+
+    def compare(self, actor, company, first_version, second_version):
+        self._scope(actor, company)
+        first, second = self.read(actor, first_version), self.read(actor, second_version)
+        for body in (first, second):
+            if body["company"] != company:
+                raise PermissionError("period comparison company mismatch")
+        a, b = first["inputs"], second["inputs"]
+        if (a["department"], a["owner"], a["policy_version"], a["context_version"]) != (
+                b["department"], b["owner"], b["policy_version"], b["context_version"]):
+            raise ValueError("period comparison requires identical scope and policy/context versions")
+        if a["period_end"] >= b["period_start"] and b["period_end"] >= a["period_start"]:
+            raise ValueError("periods must not overlap")
+        keys = ("assigned", "approved", "executed", "measured", "achieved", "missed", "overdue", "unmeasured")
+        delta = {key: second["result"]["counts"][key] - first["result"]["counts"][key] for key in keys}
+        return {"company": company, "first": first_version, "second": second_version,
+                "compatible_scope": True, "counts_delta": delta,
+                "execution_rate_delta_pp": self._rate_delta(first["result"]["plan_vs_execution"]["execution_rate_percent"],
+                                                             second["result"]["plan_vs_execution"]["execution_rate_percent"]),
+                "target_achievement_delta_pp": self._rate_delta(first["result"]["target_achievement"]["rate_percent"],
+                                                                second["result"]["target_achievement"]["rate_percent"]),
+                "limitations": ["Counts are compared only under the same company, scope, context and policy versions.",
+                                "Rate deltas are unavailable where either period has no eligible denominator."]}
+
+    @staticmethod
+    def _rate_delta(first, second):
+        if first is None or second is None:
+            return None
+        return str((Decimal(second) - Decimal(first)).quantize(Decimal("0.01")))
