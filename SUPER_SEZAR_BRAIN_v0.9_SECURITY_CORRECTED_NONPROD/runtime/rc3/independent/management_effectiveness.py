@@ -278,7 +278,18 @@ class ManagementEffectiveness:
         for value in (department, owner, context_version, policy_version):
             if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
                 raise ValueError("invalid management report scope or version")
+        if policy_version != "management-effectiveness/v1":
+            raise ValueError("unsupported management effectiveness policy version")
         with self.brain.db.transaction() as conn:
+            revisions = [dict(row) for row in conn.execute(
+                "SELECT dimension,entity_type,entity_id,MAX(revision) AS revision "
+                "FROM context_revisions WHERE company=? GROUP BY dimension,entity_type,entity_id "
+                "ORDER BY dimension,entity_type,entity_id", (company,)).fetchall()]
+            current_context = fingerprint(revisions)
+            if context_version == "CURRENT":
+                context_version = current_context
+            elif context_version != current_context:
+                raise ValueError("stale management effectiveness context revision")
             request = {"company": company, "period_start": start, "period_end": end, "as_of": cut,
                        "department": department, "owner": owner, "context_version": context_version,
                        "policy_version": policy_version}
@@ -294,6 +305,7 @@ class ManagementEffectiveness:
                     raise ValueError("historical management report integrity failure")
                 return {"id": existing["id"], **body}
             captured = self._capture(conn, company, start, end, cut, department, owner)
+            captured["context_revisions"] = revisions
             inputs = {**request, "captured": captured, "captured_at": now_iso()}
             result = self._compute(inputs)
             body = {"contract": "ManagementEffectiveness/v1", "company": company,
