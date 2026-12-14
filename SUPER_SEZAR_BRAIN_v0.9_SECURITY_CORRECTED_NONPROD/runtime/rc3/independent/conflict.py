@@ -150,6 +150,10 @@ class ConflictEngine(Intelligence):
                     blocked.setdefault(key, []).append({"type": "RESOURCE_CAPACITY",
                                                         "resource": conflict["resource"],
                                                         "conflict_issues": conflict["issues"]})
+            policy_definition = {"horizon": horizon, "capacity": capacity,
+                                 "relationships": sorted(parsed, key=lambda item: item["relationship_id"])}
+            policy_approval_status = self._policy_approval(
+                conn, actor, company, "conflict_resolution", policy_version, policy_definition)
             strategy_objectives = set(strategy_bundle["inputs"]["strategy"]) if strategy_bundle else set()
             affected_objectives = sorted({objective for item in normalized.values()
                                           for objective in item["objectives"] if objective in strategy_objectives})
@@ -157,7 +161,11 @@ class ConflictEngine(Intelligence):
                 "status": "BLOCKED" if blocked or cycle else
                           ("HARD_CONFLICT_REVIEW" if hard_policy_conflicts else
                            ("TRADEOFF_REVIEW" if soft_tradeoffs else "CLEAR")),
-                "horizon": horizon, "policy_version": policy_version, "context_version": context_version,
+                "horizon": horizon,
+                "policy_version": policy_version or fingerprint(["unapproved-conflict-policy/v1", company, policy_definition]),
+                "policy_approval_status": policy_approval_status,
+                "conflict_resolution_eligible": policy_approval_status == "APPROVED",
+                "context_version": context_version,
                 "strategy_snapshot_id": strategy_snapshot_id,
                 "affected_strategy_objectives": affected_objectives,
                 "dependency_order": order, "dependency_cycle": cycle,
@@ -171,7 +179,8 @@ class ConflictEngine(Intelligence):
             }
             inputs = {"horizon": horizon, "company": company, "capacity": capacity,
                       "issues": issues, "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
-                      "policy_version": policy_version, "context_version": context_version,
+                      "policy_version": policy_version or fingerprint(["unapproved-conflict-policy/v1", company, policy_definition]),
+                      "context_version": context_version,
                       "strategy_snapshot_id": strategy_snapshot_id}
             with self.brain.db.transaction() as conn:
                 return snapshot(self.brain, conn, actor, "conflict_diagnostics/v1",
