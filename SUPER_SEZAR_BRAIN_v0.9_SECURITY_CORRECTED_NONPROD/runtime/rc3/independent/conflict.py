@@ -180,7 +180,13 @@ class ConflictEngine(Intelligence):
                 "soft_tradeoffs": soft_tradeoffs, "issue_impacts": impact_edges,
                 "resource_relationships": resource_edges,
                 "blocked_issues": {key: value for key, value in sorted(blocked.items())},
-                "unresolved": ([{"type": "DEPENDENCY_CYCLE", "path": cycle}] if cycle else [])
+                "unresolved": (
+                    ([{"type": "DEPENDENCY_CYCLE", "path": cycle}] if cycle else [])
+                    + [{"type": "HARD_POLICY_CONFLICT", **item} for item in
+                       sorted(hard_policy_conflicts, key=lambda item: item["relationship_id"])]
+                    + [{"type": "RESOURCE_CAPACITY", **item} for item in
+                       sorted(capacity_conflicts, key=lambda item: item["resource"])]
+                )
             }
             inputs = {"horizon": horizon, "company": company, "capacity": capacity,
                       "issues": issues, "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
