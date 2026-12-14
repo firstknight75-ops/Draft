@@ -253,6 +253,8 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(body["policy_approval_status"], "APPROVED")
         self.assertEqual(body["strategy_snapshot_id"], strategic["version"])
         self.assertEqual(body["affected_strategy_objectives"], ["sales"])
+        self.assertEqual({item["type"] for item in body["unresolved"]},
+                         {"DEPENDENCY_CYCLE", "HARD_POLICY_CONFLICT", "RESOURCE_CAPACITY"})
         with self.assertRaisesRegex(ValueError, "same context revision"):
             invoke(self.brain, "operator", "conflict_evaluate", {
                 "company": "A", "horizon": "2026-12", "capacity": {"warehouse": "10"},
@@ -343,6 +345,7 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertTrue(body["allocation_exact"])
         self.assertEqual(body["conflict_snapshot_id"], conflict["version"])
         self.assertEqual(body["soft_tradeoffs"][0]["relationship_id"], "portfolio-soft-tradeoff")
+        self.assertIn("HARD_POLICY_CONFLICT", {item["type"] for item in body["unresolved_conflicts"]})
         self.assertEqual(body["policy_approval_status"], "APPROVED")
         self.assertTrue(body["allocation_eligible"])
         explanation = Portfolio(self.brain).explain("reviewer", result["version"])
