@@ -162,6 +162,35 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertFalse(result["result"]["recommendation_eligible"])
         self.assertEqual(result["result"]["policy_approval_status"], "UNAPPROVED")
 
+    def test_strategic_alignment_keeps_horizon_rankings_independent(self):
+        from rc3.independent.intelligence import Intelligence
+        evidence, _, _, _ = self._strategic_fixture()
+        strategy = {
+            "sales_short": {"unit": "IQD", "horizon": "short", "direction": "maximize",
+                            "reference": "100", "scale": "100", "weight": "1",
+                            "priority": 1, "minimum": None, "maximum": None},
+            "cash_long": {"unit": "IQD", "horizon": "long", "direction": "maximize",
+                          "reference": "10", "scale": "10", "weight": "1",
+                          "priority": 1, "minimum": None, "maximum": None}
+        }
+        alternatives = {
+            "growth": {"effects": {"sales_short": "200", "cash_long": "10"},
+                       "evidence_ids": [evidence], "assumptions": ["short horizon growth"]},
+            "resilience": {"effects": {"sales_short": "120", "cash_long": "40"},
+                           "evidence_ids": [evidence], "assumptions": ["long horizon resilience"]}
+        }
+        engine = Intelligence(self.brain)
+        approval = engine.approve_policy("reviewer", "A", "strategic_alignment",
+                                         {"strategy": strategy, "constraints": []},
+                                         "OWNER-APPROVAL-MULTI-HORIZON")
+        result = engine.evaluate("operator", "A", strategy, alternatives, [],
+                                  policy_version=approval["policy_version"])
+        self.assertEqual(result["result"]["ranking_by_horizon"]["short"], ["growth", "resilience"])
+        self.assertEqual(result["result"]["ranking_by_horizon"]["long"], ["resilience", "growth"])
+        self.assertEqual(result["result"]["ranking"], [])
+        self.assertEqual(result["result"]["status"], "REVIEW_REQUIRED_BY_HORIZON")
+        self.assertTrue(result["result"]["recommendation_eligible"])
+
     def test_conflict_engine_reports_hard_soft_resource_and_dependency_conflicts(self):
         from rc3.independent.conflict import ConflictEngine
         issues = {
