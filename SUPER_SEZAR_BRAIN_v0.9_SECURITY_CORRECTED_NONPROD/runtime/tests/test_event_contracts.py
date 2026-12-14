@@ -189,7 +189,9 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(result["result"]["ranking_by_horizon"]["long"], ["resilience", "growth"])
         self.assertEqual(result["result"]["ranking"], [])
         self.assertEqual(result["result"]["status"], "REVIEW_REQUIRED_BY_HORIZON")
-        self.assertTrue(result["result"]["recommendation_eligible"])
+        self.assertFalse(result["result"]["recommendation_eligible"])
+        self.assertEqual(result["result"]["recommendation_eligible_by_horizon"],
+                         {"long": True, "short": True})
 
     def test_conflict_engine_reports_hard_soft_resource_and_dependency_conflicts(self):
         from rc3.independent.conflict import ConflictEngine
