@@ -151,7 +151,9 @@ class ConflictEngine(Intelligence):
                                                         "resource": conflict["resource"],
                                                         "conflict_issues": conflict["issues"]})
             policy_definition = {"horizon": horizon, "capacity": capacity,
-                                 "relationships": sorted(parsed, key=lambda item: item["relationship_id"])}
+                                 "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
+                                 "strategy_snapshot_id": strategy_snapshot_id,
+                                 "context_version": context_version}
             with self.brain.db.transaction() as conn:
                 policy_approval_status = self._policy_approval(
                     conn, actor, company, "conflict_resolution", policy_version, policy_definition)
@@ -193,6 +195,7 @@ class ConflictEngine(Intelligence):
             raise ValueError("conflict explanation requires a conflict diagnostic snapshot")
         return {"version": version, "status": saved["result"]["status"],
                 "policy_version": saved["inputs"]["policy_version"],
+                "policy_approval_status": saved["result"].get("policy_approval_status", "UNAPPROVED"),
                 "context_version": saved["inputs"]["context_version"],
                 "hard_policy_conflicts": saved["result"]["hard_policy_conflicts"],
                 "resource_conflicts": saved["result"]["resource_conflicts"],
