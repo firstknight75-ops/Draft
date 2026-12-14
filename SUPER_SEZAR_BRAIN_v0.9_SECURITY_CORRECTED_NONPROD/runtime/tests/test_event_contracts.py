@@ -342,6 +342,24 @@ class TypedEventContractTests(unittest.TestCase):
         explanation = Portfolio(self.brain).explain("reviewer", result["version"])
         self.assertEqual(explanation["feasible_portfolio_allocation"], body["feasible_portfolio_allocation"])
         self.assertEqual(explanation["priority_of_attention"], body["priority_of_attention"])
+        scalar_decisions = {
+            key: {field: value for field, value in row.items() if field != "attention_factors"}
+            for key, row in decisions.items()
+        }
+        scalar_definition = {"horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
+                             "decisions": scalar_decisions, "conflicts": [["A", "C"]],
+                             "conflict_snapshot_id": conflict["version"],
+                             "attention_policy_version": "declared-attention/v1",
+                             "context_version": "context/v1"}
+        scalar_policy = Portfolio(self.brain).approve_policy(
+            "reviewer", "A", "portfolio_allocation", scalar_definition,
+            "OWNER-APPROVAL-PORTFOLIO-SCALAR-REVIEW-ONLY")
+        scalar_result = Portfolio(self.brain).evaluate(
+            "operator", "A", "2026-Q4", "IQD", {"team": "2"}, scalar_decisions, [],
+            conflict_snapshot_id=conflict["version"], policy_version=scalar_policy["policy_version"],
+            attention_policy_version="declared-attention/v1", context_version="context/v1")
+        self.assertFalse(scalar_result["result"]["attention_complete"])
+        self.assertFalse(scalar_result["result"]["allocation_eligible"])
 
     def test_thirty_issue_schedule_respects_shared_capacity_and_exposes_attention(self):
         from rc3.independent.scheduling import Scheduling
