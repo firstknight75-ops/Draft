@@ -197,6 +197,8 @@ class ConflictEngine(Intelligence):
                 "policy_version": saved["inputs"]["policy_version"],
                 "policy_approval_status": saved["result"].get("policy_approval_status", "UNAPPROVED"),
                 "context_version": saved["inputs"]["context_version"],
+                "strategy_snapshot_id": saved["inputs"].get("strategy_snapshot_id"),
+                "affected_strategy_objectives": saved["result"].get("affected_strategy_objectives", []),
                 "hard_policy_conflicts": saved["result"]["hard_policy_conflicts"],
                 "resource_conflicts": saved["result"]["resource_conflicts"],
                 "dependency_cycle": saved["result"]["dependency_cycle"],
