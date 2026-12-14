@@ -69,8 +69,13 @@ class ManagementEffectiveness:
                 except (ValueError, PermissionError, KeyError, TypeError) as exc:
                     outcome_error = type(exc).__name__
             workflow = conn.execute(
-                "SELECT state FROM decision_workflows WHERE decision_id=?",
+                "SELECT id,state FROM decision_workflows WHERE decision_id=?",
                 (item["decision_id"],)).fetchone()
+            executed_event = (conn.execute(
+                "SELECT recorded_at FROM journal WHERE action='workflow_record_execution' AND reference=? "
+                "ORDER BY sequence DESC LIMIT 1", (workflow["id"],)).fetchone() if workflow else None)
+            executed_at = (executed_event["recorded_at"] if executed_event
+                           and executed_event["recorded_at"][:10] <= as_of else None)
             history = conn.execute(
                 "SELECT action,recorded_at FROM journal WHERE reference=? AND action IN "
                 "('case_assign','case_approve','case_reject','case_measure','case_close') ORDER BY sequence",
@@ -97,7 +102,7 @@ class ManagementEffectiveness:
                 "state_history_complete": history_complete, "outcome_id": item["outcome_id"],
                 "outcome": outcome, "outcome_error": outcome_error, "outcome_lineage": outcome_lineage,
                 "workflow_state": workflow["state"] if workflow else None,
-                "assigned_at": assigned_at, "completed_at": completed_at,
+                "executed_at": executed_at, "assigned_at": assigned_at, "completed_at": completed_at,
                 "unit": outcome.get("unit") if outcome else None,
                 "metric": outcome.get("metric", "decision_target") if outcome else None,
             })
@@ -191,7 +196,7 @@ class ManagementEffectiveness:
                 "owner": item["owner"], "state": state, "assigned": state != "NOT_YET_ASSIGNED",
                 "state_history_complete": item.get("state_history_complete", False),
                 "approved": state in ("APPROVED", "MEASURED", "CLOSED"),
-                "executed": state in ("MEASURED", "CLOSED"),
+                "executed": state in ("MEASURED", "CLOSED") or item.get("executed_at") is not None,
                 "measured": measured, "achieved": achieved,
                 "actual_value": actual_value, "target_value": target_value,
                 "absolute_variance": absolute_variance, "relative_variance_percent": relative_variance,
@@ -203,7 +208,8 @@ class ManagementEffectiveness:
                 "evidence_lineage": item.get("outcome_lineage", {}),
                 "reason": item["outcome_error"] or ("OUTCOME_NOT_RECORDED" if not measured else None),
                 "decision_id": item["decision_id"], "causality": "not established",
-                "assigned_at": item["assigned_at"], "completed_at": item["completed_at"],
+                "executed_at": item.get("executed_at"), "assigned_at": item["assigned_at"],
+                "completed_at": item["completed_at"],
             })
         for item in inputs["captured"]["issues"]:
             outcome = item["outcome"] or {}
