@@ -51,6 +51,7 @@ def invoke(brain, actor, operation, data):
         "schedule_evaluate": Scheduling(brain).evaluate,
         "intelligence_snapshot": intelligence.read,
         "quality_review": Quality(brain).review,
+        "quality_measure": Quality(brain).measure,
         "quality_report": Quality(brain).report,
         "workflow_enqueue": WorkflowInbox(brain).enqueue,
         "workflow_step": WorkflowInbox(brain).step,
