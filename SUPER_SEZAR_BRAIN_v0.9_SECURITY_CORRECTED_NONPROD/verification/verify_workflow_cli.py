@@ -10,6 +10,13 @@ import tempfile
 
 
 def verify():
+    from base64 import b64encode
+    from datetime import datetime, timezone
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
+    from rc3.independent.data import stable
+
     runtime = Path(__file__).resolve().parents[1] / "runtime"
     with tempfile.TemporaryDirectory() as directory:
         tokens = {name: secrets.token_urlsafe(48) for name in ("operator", "reviewer", "auditor")}
@@ -132,6 +139,7 @@ def verify():
             "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
             "context_version": "CLI-CONTEXT-1"})
         assert management_portfolio["result"]["allocation_eligible"]
+        today = datetime.now(timezone.utc).date().isoformat()
         opened = call("operator", "management_enqueue", {
             "event_id": "B03-M-OPEN", "issue_id": "B03-ISSUE", "action": "open",
             "expected_revision": 0, "payload": {
@@ -149,7 +157,7 @@ def verify():
                 "portfolio_snapshot_id": management_portfolio["version"],
                 "measurement": {"subject": "P", "metric": "sales", "unit": "units",
                                 "baseline": "10", "target": "12", "expected": "12",
-                                "start": "2026-12-02", "end": "2026-12-03"}}})
+                                "start": today, "end": today}}})
         assert proposed["state"] == "QUEUED"
         proposal_result = call("auditor", "management_step", {})
         assert proposal_result["state"] == "COMPLETED"
@@ -169,6 +177,80 @@ def verify():
         management_state = call("auditor", "management_read", {"issue_id": "B03-ISSUE"})
         assert management_state["issue"]["stage"] == "APPROVED"
         assert management_state["artifacts"][-1]["kind"] == "Approval/v1"
+
+        # Full approval -> execution request -> independently signed receipts -> measured outcome -> reviewed learning.
+        issuer_entries = {}
+        private_keys = {}
+        for issuer, role in (("executor-main", "executor"), ("observer-independent", "observer")):
+            private_key = Ed25519PrivateKey.generate()
+            private_keys[issuer] = private_key
+            public_pem = private_key.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+            public_name = f"{issuer}.pem"
+            Path(directory, public_name).write_bytes(public_pem)
+            Path(directory, public_name).chmod(0o600)
+            issuer_entries[issuer] = {"company": "A", "role": role, "adapter": "file-outbox/v1",
+                                      "public_key_file": public_name,
+                                      "public_key_sha256": sha256(public_pem).hexdigest()}
+        issuer_config = Path(directory, "execution_issuers.json")
+        issuer_config.write_text(json.dumps(issuer_entries))
+        issuer_config.chmod(0o600)
+
+        def management_step(event_id, action, revision, actor, payload):
+            queued = call(actor, "management_enqueue", {
+                "event_id": event_id, "issue_id": "B03-ISSUE", "action": action,
+                "expected_revision": revision, "payload": payload})
+            assert queued["state"] == "QUEUED"
+            processed = call("auditor", "management_step", {})
+            assert processed["event_id"] == event_id and processed["state"] == "COMPLETED", processed
+            return processed["result"]["artifact"]
+
+        management_step("B03-M-ASSIGN", "assign", 3, "reviewer", {
+            "owner": "operator", "responsibilities": ["execute approved sales plan"],
+            "deadline": "2030-01-01T00:00:00Z"})
+        management_step("B03-M-REQUEST", "request", 4, "operator", {"adapter": "file-outbox/v1"})
+        dispatch = management_step("B03-M-DISPATCH", "dispatch", 5, "auditor", {})
+        request_artifact = next(item for item in call("auditor", "management_read", {
+            "issue_id": "B03-ISSUE"})["artifacts"] if item["kind"] == "ExecutionRequest/v1")
+        request_id = request_artifact["id"]
+        decision_hash = request_artifact["body"]["decision_hash"]
+
+        def signed_receipt(issuer, phase, observation):
+            body = {"contract": "ExecutionReceipt/v1", "issuer": issuer,
+                    "request_id": request_id, "decision_hash": decision_hash, "phase": phase,
+                    "occurred_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    "external_reference": "ERP-ORDER-B03-1",
+                    "observation_reference": observation}
+            signature = b64encode(private_keys[issuer].sign(stable(body).encode())).decode()
+            return {"receipt": body, "signature": signature}
+
+        management_step("B03-M-ACK", "acknowledge", 6, "operator",
+                        signed_receipt("executor-main", "acknowledgement", "ack-obs-1"))
+        management_step("B03-M-CLAIM", "claim", 7, "operator",
+                        signed_receipt("executor-main", "claim", "claim-obs-1"))
+        management_step("B03-M-CORROBORATE", "corroborate", 8, "operator",
+                        signed_receipt("observer-independent", "corroboration", "observer-obs-1"))
+        actual = call("operator", "ingest", {
+            "kind": "business_actual", "source": "signed execution outcome fixture",
+            "rows": [{"company": "A", "product": "P", "day": today,
+                      "metric": "sales", "unit": "IQD", "units": "110"}],
+            "mapping": {"company": "company", "product": "product", "day": "day",
+                        "metric": "metric", "unit": "unit", "units": "units"},
+            "as_of": today})["records"][0]["id"]
+        measured = management_step("B03-M-MEASURE", "measure", 9, "operator", {
+            "evidence_id": actual, "external_factors": [],
+            "uncertainty": "Observed outcome follows independently corroborated execution."})
+        assert measured["kind"] == "OutcomeMeasurement/v1"
+        management_step("B03-M-CLOSE", "close", 10, "reviewer", {})
+        management_step("B03-M-LEARN", "learn", 11, "operator", {
+            "lesson": "Retain the approved plan when the measured sales target is achieved.",
+            "priority": "medium"})
+        management_step("B03-M-LEARN-APPROVE", "approve_learning", 12, "reviewer", {})
+        published = management_step("B03-M-LEARN-PUBLISH", "publish_learning", 13, "reviewer", {})
+        assert published["kind"] == "LearningPublication/v1"
+        completed_management = call("auditor", "management_read", {"issue_id": "B03-ISSUE"})
+        assert completed_management["issue"]["stage"] == "LEARNING_ACTIVE"
+        assert any(item["kind"] == "OutcomeMeasurement/v1" for item in completed_management["artifacts"])
+        assert any(item["kind"] == "LearningPublication/v1" for item in completed_management["artifacts"])
 
         conflict_issues = {
             "A": {"value": "90", "priority": 90, "resources": {"warehouse": "6"}, "objectives": ["sales"]},
