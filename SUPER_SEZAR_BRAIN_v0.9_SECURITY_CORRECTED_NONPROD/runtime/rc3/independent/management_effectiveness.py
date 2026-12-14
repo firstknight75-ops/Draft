@@ -90,12 +90,11 @@ class ManagementEffectiveness:
             has_measure_event = any(event["action"] == "case_measure" for event in history)
             history_complete = has_assignment_event and (not item["outcome_id"] or has_measure_event)
             has_future_state_event = any(event["recorded_at"][:10] > as_of for event in history)
-            if not history_complete:
-                if has_future_state_event:
-                    state_at_cutoff = (state_map[visible_history[-1]["action"]]
-                                       if visible_history else "UNKNOWN_HISTORY")
-                else:
-                    state_at_cutoff = item["state"]
+            if has_future_state_event:
+                state_at_cutoff = (state_map[visible_history[-1]["action"]]
+                                   if visible_history else "UNKNOWN_HISTORY")
+            elif not history_complete:
+                state_at_cutoff = item["state"]
             if (any(event["action"] == "case_measure" and event["recorded_at"][:10] > as_of
                     for event in history)
                     or (history_complete and not any(event["action"] == "case_measure"
