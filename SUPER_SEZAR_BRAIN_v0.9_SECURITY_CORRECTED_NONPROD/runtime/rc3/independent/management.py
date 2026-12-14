@@ -483,6 +483,8 @@ class Management:
         classification = json.loads(issue["body"])["classification"]
         quality_assessment = None
         quality_snapshot_id = data.get("quality_input_snapshot_id")
+        if decision["trace"].get("integration_status") == "COMPLETE" and quality_snapshot_id is None:
+            raise ValueError("integrated decisions require measured decision-quality evidence before learning")
         if quality_snapshot_id is not None:
             saved = conn.execute("SELECT body FROM intelligence_snapshots WHERE id=?",
                                  (quality_snapshot_id,)).fetchone()
