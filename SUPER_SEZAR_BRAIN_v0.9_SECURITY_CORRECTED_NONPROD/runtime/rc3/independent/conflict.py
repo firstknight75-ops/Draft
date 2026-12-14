@@ -152,8 +152,9 @@ class ConflictEngine(Intelligence):
                                                         "conflict_issues": conflict["issues"]})
             policy_definition = {"horizon": horizon, "capacity": capacity,
                                  "relationships": sorted(parsed, key=lambda item: item["relationship_id"])}
-            policy_approval_status = self._policy_approval(
-                conn, actor, company, "conflict_resolution", policy_version, policy_definition)
+            with self.brain.db.transaction() as conn:
+                policy_approval_status = self._policy_approval(
+                    conn, actor, company, "conflict_resolution", policy_version, policy_definition)
             strategy_objectives = set(strategy_bundle["inputs"]["strategy"]) if strategy_bundle else set()
             affected_objectives = sorted({objective for item in normalized.values()
                                           for objective in item["objectives"] if objective in strategy_objectives})
