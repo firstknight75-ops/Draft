@@ -269,6 +269,8 @@ class Management:
         portfolio_version = data.get("portfolio_snapshot_id")
         if (conflict_version is None) != (portfolio_version is None):
             raise ValueError("conflict and portfolio snapshots must be supplied together")
+        if conflict_version is not None:
+            require_objects_current(conn, issue["id"], strategy["version"], conflict_version, portfolio_version)
         integration = (self._validate_decision_intelligence(
             actor, issue["company"], strategy["version"], conflict_version,
             portfolio_version, result["ranking"][0]) if conflict_version is not None else None)
@@ -311,6 +313,8 @@ class Management:
         trace = decision["trace"]
         if trace.get("integration_status") != "COMPLETE":
             raise PermissionError("human approval requires linked strategic, conflict and portfolio snapshots")
+        require_objects_current(conn, issue["id"], trace["strategy_snapshot_id"],
+                                 trace["conflict_snapshot_id"], trace["portfolio_snapshot_id"])
         self._validate_decision_intelligence(
             actor, issue["company"], trace["strategy_snapshot_id"], trace["conflict_snapshot_id"],
             trace["portfolio_snapshot_id"], trace["recommendation"])
