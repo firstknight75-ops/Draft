@@ -177,6 +177,23 @@ class Portfolio(Intelligence):
                                       "net_value_of_inclusion": str(yes[0] - no[0]) if yes else None,
                                       "reason": None if yes else "NO_FEASIBLE_ALLOCATION_WITH_DECISION"}
             selected = set(best[1])
+            conflict_resolution = []
+            remaining_unresolved = []
+            for item in unresolved_conflicts:
+                kind = item.get("type")
+                status = "UNRESOLVED"
+                if kind == "HARD_POLICY_CONFLICT":
+                    issues = set(item.get("issues", []))
+                    if issues.issubset(graph) and len(issues & selected) <= 1:
+                        status = "RESOLVED_BY_PORTFOLIO_EXCLUSION"
+                elif kind == "RESOURCE_CAPACITY":
+                    resource = item.get("resource")
+                    if resource in limits and sum(
+                            (demand[key][resource] for key in selected), Decimal(0)) <= limits[resource]:
+                        status = "RESOLVED_BY_FEASIBLE_CAPACITY_ALLOCATION"
+                if status == "UNRESOLVED":
+                    remaining_unresolved.append(item)
+                conflict_resolution.append({**item, "portfolio_resolution": status})
             readiness = {}
             for key in keys:
                 if key in hard_blocked:
@@ -206,7 +223,8 @@ class Portfolio(Intelligence):
                              "soft_tradeoffs": soft_tradeoffs,
                              "issue_impacts": issue_impacts,
                              "resource_relationships": resource_relationships,
-                             "unresolved_conflicts": unresolved_conflicts,
+                             "unresolved_conflicts": remaining_unresolved,
+                             "conflict_resolution": conflict_resolution,
                              "policy_version": active_policy_version,
                              "policy_approval_status": policy_approval_status,
                              "allocation_eligible": (policy_approval_status == "APPROVED"
@@ -238,6 +256,7 @@ class Portfolio(Intelligence):
                 "issue_impacts": result.get("issue_impacts", []),
                 "resource_relationships": result.get("resource_relationships", []),
                 "unresolved_conflicts": result.get("unresolved_conflicts", []),
+                "conflict_resolution": result.get("conflict_resolution", []),
                 "deferred": result.get("deferred", {}),
                 "allocation_method": result.get("allocation_method"),
                 "allocation_exact": result.get("allocation_exact"),
