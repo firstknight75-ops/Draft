@@ -33,6 +33,8 @@ class ManagementEffectiveness:
         self.brain.require(actor, *ROLES)
         if not isinstance(company, str) or not company.strip():
             raise ValueError("company is required")
+        if self.brain.company is None:
+            raise PermissionError("management effectiveness requires a company-bound deployment")
         self.brain.check_company(company)
 
     def _capture(self, conn, company, start, end, as_of, department, owner):
@@ -387,6 +389,8 @@ class ManagementEffectiveness:
 
     def read(self, actor, version):
         self.brain.require(actor, *ROLES)
+        if self.brain.company is None:
+            raise PermissionError("management effectiveness requires a company-bound deployment")
         with self.brain.db.transaction() as conn:
             row = conn.execute("SELECT * FROM management_effectiveness_snapshots WHERE id=?", (version,)).fetchone()
             if row is None:
