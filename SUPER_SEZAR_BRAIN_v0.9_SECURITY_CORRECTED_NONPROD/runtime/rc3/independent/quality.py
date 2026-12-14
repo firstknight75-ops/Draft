@@ -197,6 +197,8 @@ class Quality(Intelligence):
             if actor == row["proposer"]:
                 raise PermissionError("independent reviewer required")
             self._scope(actor, row["company"])
+            for alternative in trace.get("alternatives", {}).values():
+                self._evidence(conn, alternative.get("evidence_ids", []))
             if conn.execute("SELECT 1 FROM decision_quality_reviews WHERE decision_id=?",
                             (decision_id,)).fetchone():
                 raise ValueError("decision-time quality snapshot already recorded")
@@ -233,6 +235,9 @@ class Quality(Intelligence):
                     or trace.get("decision_id") != decision_id or trace.get("company") != row["company"]):
                 raise ValueError("management decision trace integrity failure")
             self._scope(actor, row["company"])
+            if conn.execute("SELECT 1 FROM decision_quality_reviews WHERE decision_id=?",
+                            (decision_id,)).fetchone() is None:
+                raise ValueError("decision-time quality must be frozen before outcome measurement")
             from .management import Management
             manager = Management(self.brain)
             issue = manager.issue(conn, row["issue_id"])
