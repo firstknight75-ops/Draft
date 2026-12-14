@@ -318,7 +318,14 @@ class ManagementEffectiveness:
     def _compute(inputs):
         start, end, as_of = inputs["period_start"], inputs["period_end"], inputs["as_of"]
         rows = []
+        def assert_not_future(value, label):
+            if value and value[:10] > as_of:
+                raise ValueError(f"future {label} is not eligible in a historical management snapshot")
         for item in inputs["captured"]["cases"]:
+            for field in ("assigned_at", "executed_at", "completed_at"):
+                assert_not_future(item.get(field), field)
+            if item.get("outcome"):
+                assert_not_future(item["outcome"].get("day"), "outcome observation")
             state = item.get("state_at_cutoff", item.get("state", "UNKNOWN_HISTORY"))
             measured = item["outcome"] is not None
             outcome = item["outcome"] or {}
@@ -358,7 +365,11 @@ class ManagementEffectiveness:
                 "completed_at": item["completed_at"],
             })
         for item in inputs["captured"]["issues"]:
+            for field in ("assigned_at", "executed_at", "completed_at"):
+                assert_not_future(item.get(field), field)
             outcome = item["outcome"] or {}
+            if outcome:
+                assert_not_future(outcome.get("observed_on"), "outcome observation")
             measured = bool(outcome)
             achieved = None
             reason = item.get("outcome_error")
@@ -412,7 +423,7 @@ class ManagementEffectiveness:
             "unmeasured": sum(not row["measured"] for row in rows),
             "state_history_incomplete": sum(row.get("state_history_complete") is False
                                             for row in rows if row["source"] == "management_case"),
-            "unknown_historical_state": sum(row["state"] == "UNKNOWN_HISTORY" for row in rows),
+            "unknown_historical_state": sum(row["state"] in ("UNKNOWN_HISTORY", "HISTORY_INCOMPLETE") for row in rows),
         }
         denominator = counts["assigned"]
         plan_execution = (str((Decimal(counts["executed"]) / denominator * 100).quantize(Decimal("0.01")))
