@@ -71,7 +71,7 @@ class Governance:
     def _event(self, conn, actor, entity_type, entity_id, state, details):
         company = self._company()
         prior = conn.execute(
-            "SELECT event_hash FROM governance_events WHERE company=? ORDER BY sequence DESC LIMIT 1",
+            "SELECT event_hash FROM governance_authorization_events WHERE company=? ORDER BY sequence DESC LIMIT 1",
             (company,)).fetchone()
         previous = prior["event_hash"] if prior else "0" * 64
         created = _now().isoformat().replace("+00:00", "Z")
@@ -84,7 +84,7 @@ class Governance:
                 "previous_hash": previous, "created_at": created}
         digest = fingerprint(["brain.governance-event/v1", body])
         conn.execute(
-            "INSERT INTO governance_events(company,entity_type,entity_id,state,actor,details,previous_hash,event_hash,created_at)"
+            "INSERT INTO governance_authorization_events(company,entity_type,entity_id,state,actor,details,previous_hash,event_hash,created_at)"
             " VALUES (?,?,?,?,?,?,?,?,?)",
             (company, entity_type, entity_id, state, actor, stable(details), previous, digest, created))
         self.brain.event(conn, actor, "governance_" + state.lower(), entity_id,
@@ -95,7 +95,7 @@ class Governance:
     @staticmethod
     def _latest_state(conn, entity_type, entity_id):
         row = conn.execute(
-            "SELECT state FROM governance_events WHERE entity_type=? AND entity_id=? ORDER BY sequence DESC LIMIT 1",
+            "SELECT state FROM governance_authorization_events WHERE entity_type=? AND entity_id=? ORDER BY sequence DESC LIMIT 1",
             (entity_type, entity_id)).fetchone()
         return row["state"] if row else None
 
@@ -103,7 +103,7 @@ class Governance:
         company = company or self._company()
         rows = conn.execute(
             "SELECT p.* FROM governance_policies p WHERE p.company=? AND p.operation=? "
-            "AND (SELECT e.state FROM governance_events e WHERE e.entity_type='POLICY' "
+            "AND (SELECT e.state FROM governance_authorization_events e WHERE e.entity_type='POLICY' "
             "AND e.entity_id=p.policy_id||':'||p.version ORDER BY e.sequence DESC LIMIT 1)='ACTIVE' "
             "ORDER BY p.created_at DESC", (company, operation)).fetchall()
         if len(rows) != 1:
@@ -281,7 +281,7 @@ class Governance:
                 raise PermissionError("policy is not awaiting approval")
             if row["created_by"] == actor:
                 raise PermissionError("policy author cannot approve the policy")
-            if conn.execute("SELECT 1 FROM governance_events WHERE entity_type='POLICY_APPROVAL' AND entity_id=? AND actor=?",
+            if conn.execute("SELECT 1 FROM governance_authorization_events WHERE entity_type='POLICY_APPROVAL' AND entity_id=? AND actor=?",
                             (key, actor)).fetchone():
                 raise PermissionError("policy approver cannot reuse an approval")
             if decision == "reject":
@@ -289,7 +289,7 @@ class Governance:
                 return {"policy_id": policy_id, "version": version, "status": "REJECTED"}
             active = conn.execute(
                 "SELECT policy_id,version FROM governance_policies p WHERE company=? AND operation=? "
-                "AND (SELECT state FROM governance_events e WHERE e.entity_type='POLICY' "
+                "AND (SELECT state FROM governance_authorization_events e WHERE e.entity_type='POLICY' "
                 "AND e.entity_id=p.policy_id||':'||p.version ORDER BY sequence DESC LIMIT 1)='ACTIVE'",
                 (company, row["operation"])).fetchall()
             for old in active:
@@ -374,7 +374,7 @@ class Governance:
                                (grant_id, self._company())).fetchone()
             if row is None:
                 raise ValueError("grant not found")
-            if conn.execute("SELECT 1 FROM governance_events WHERE entity_type='GRANT' AND entity_id=? AND state='REVOKED'",
+            if conn.execute("SELECT 1 FROM governance_authorization_events WHERE entity_type='GRANT' AND entity_id=? AND state='REVOKED'",
                             (grant_id,)).fetchone():
                 raise ValueError("grant already revoked")
             self._event(conn, actor, "GRANT", grant_id, "REVOKED", {"reason": reason, "grantee": row["actor"],
@@ -585,7 +585,7 @@ class Governance:
         if type(after_sequence) is not int or after_sequence < 0 or type(limit) is not int or not 1 <= limit <= 1000:
             raise ValueError("invalid audit range")
         rows = self.brain.db.all(
-            "SELECT * FROM governance_events WHERE company=? AND sequence>? ORDER BY sequence LIMIT ?",
+            "SELECT * FROM governance_authorization_events WHERE company=? AND sequence>? ORDER BY sequence LIMIT ?",
             (self._company(), after_sequence, limit))
         return {"events": [dict(row) for row in rows], "integrity": self.verify_audit()}
 
@@ -602,7 +602,7 @@ class Governance:
 
     def verify_audit(self):
         previous = "0" * 64
-        rows = self.brain.db.all("SELECT * FROM governance_events WHERE company=? ORDER BY sequence",
+        rows = self.brain.db.all("SELECT * FROM governance_authorization_events WHERE company=? ORDER BY sequence",
                                  (self._company(),))
         for row in rows:
             body = {"company": row["company"], "entity_type": row["entity_type"],
