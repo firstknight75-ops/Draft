@@ -199,13 +199,13 @@ class TypedEventContractTests(unittest.TestCase):
         conflict_definition = {"horizon": "2026-12", "capacity": {"warehouse": "10"},
                                "relationships": relationships,
                                "strategy_snapshot_id": strategic["version"],
-                               "context_version": "context/12"}
+                               "context_version": "context/42"}
         conflict_approval = Intelligence(self.brain).approve_policy(
             "reviewer", "A", "conflict_resolution", conflict_definition, "OWNER-APPROVAL-CONFLICT-3")
         result = invoke(self.brain, "operator", "conflict_evaluate", {
             "company": "A", "horizon": "2026-12", "capacity": {"warehouse": "10"},
             "issues": issues, "relationships": relationships,
-            "policy_version": conflict_approval["policy_version"], "context_version": "context/12",
+            "policy_version": conflict_approval["policy_version"], "context_version": "context/42",
             "strategy_snapshot_id": strategic["version"]})
         body = result["result"]
         explanation = invoke(self.brain, "reviewer", "conflict_explain", {"version": result["version"]})
