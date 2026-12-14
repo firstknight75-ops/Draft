@@ -36,6 +36,8 @@ class ManagementEffectivenessTests(unittest.TestCase):
     def test_me01_separates_commitments_from_eight_measured_results(self):
         cases = [self.case("C-%02d" % index, actual=value)
                  for index, value in enumerate((110, 105, 100, 99, 80, 120, 130, 90), 1)]
+        for item in cases:
+            item["executed_at"] = "2026-11-18T12:00:00Z"
         pending = [self.case("C-09", state="APPROVED"), self.case("C-10", state="APPROVED")]
         for item in pending:
             item["workflow_state"] = "APPROVED"
@@ -53,6 +55,14 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertEqual(result["plan_vs_execution"]["execution_rate_percent"], "80.00")
         self.assertEqual(result["target_achievement"]["rate_percent"], "62.50")
         self.assertEqual(len(result["unmeasured_or_insufficient"]), 2)
+
+    def test_closed_or_measured_without_execution_receipt_is_not_counted_as_executed(self):
+        item = self.case("CLOSED-NO-RECEIPT", actual="110", state="CLOSED")
+        result = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
+            "as_of": "2026-12-01", "captured": {"cases": [item], "issues": []}})
+        self.assertTrue(result["observations"][0]["measured"])
+        self.assertFalse(result["observations"][0]["executed"])
+        self.assertEqual(result["counts"]["executed"], 0)
 
     def test_me02_direction_units_and_zero_denominators(self):
         cases = [
