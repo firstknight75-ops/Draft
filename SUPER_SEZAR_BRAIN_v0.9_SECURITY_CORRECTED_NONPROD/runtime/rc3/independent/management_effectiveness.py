@@ -281,7 +281,7 @@ class ManagementEffectiveness:
                 body = json.loads(existing["body"])
                 if fingerprint(body) != existing["id"]:
                     raise ValueError("historical management report integrity failure")
-                return body
+                return {"id": existing["id"], **body}
             captured = self._capture(conn, company, start, end, cut, department, owner)
             inputs = {**request, "captured": captured, "captured_at": now_iso()}
             result = self._compute(inputs)
