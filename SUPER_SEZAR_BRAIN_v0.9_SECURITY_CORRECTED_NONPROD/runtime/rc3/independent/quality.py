@@ -85,7 +85,7 @@ class Quality(Intelligence):
                 source = trace["evidence"]["data"]
                 if forecast["subject"][:2] != [source.get("company"), source.get("product")]:
                     raise ValueError("forecast subject does not match the decision subject")
-                scored = forecasts.score(actor, forecast_version, actual_evidence_ids)
+                scored = forecasts._score(conn, forecast_version, actual_evidence_ids)
                 if scored["unmatched_forecast_days"] != 0:
                     raise ValueError("actual evidence must cover the complete forecast horizon")
                 forecast_accuracy = {"status": "ASSESSABLE", "forecast_version": forecast_version,
