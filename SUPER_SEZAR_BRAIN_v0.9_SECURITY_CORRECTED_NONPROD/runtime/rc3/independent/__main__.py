@@ -50,6 +50,7 @@ def invoke(brain, actor, operation, data):
         "portfolio_explain": Portfolio(brain).explain,
         "conflict_explain": ConflictEngine(brain).explain,
         "schedule_evaluate": Scheduling(brain).evaluate,
+        "schedule_explain": Scheduling(brain).explain,
         "intelligence_snapshot": intelligence.read,
         "quality_review": Quality(brain).review,
         "quality_measure": Quality(brain).measure,
