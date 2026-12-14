@@ -19,7 +19,7 @@ Optional input:
 - `context_version`: `CURRENT` (default) or the exact current context-revision digest.
 - `policy_version`: currently `management-effectiveness/v1`.
 
-The service captures legacy accountable cases and general-management issues/artifacts already stored in Brain, validates their integrity, and saves the captured inputs and deterministic result as an immutable `ManagementEffectiveness/v1` snapshot. A repeated request with the same request ID and identical parameters returns the same snapshot; reusing the ID with different parameters is rejected.
+The service captures legacy accountable cases and general-management issues/artifacts already stored in Brain, validates their integrity and currently eligible evidence authority, and saves the captured inputs, source lineage and deterministic result as an immutable `ManagementEffectiveness/v1` snapshot. The context version is the fingerprint of the latest company-scoped context revisions; a caller-supplied digest must match the current digest. A repeated request with the same request ID and identical parameters returns the same snapshot; reusing the ID with different parameters is rejected.
 
 ### `management_effectiveness_read`
 
@@ -54,6 +54,8 @@ The reports must belong to the same company and use identical department/owner s
 - `measured`: an outcome measurement exists within the cut-off and is valid.
 - `achieved` / `missed`: only outcomes with a declared MINIMUM/MAXIMUM direction and compatible target are classified.
 - `overdue`: an open, nonterminal commitment is past its recorded due date at the report cut-off.
+- KPI observations include actual, target, signed absolute variance, relative variance (when target is nonzero), unit, direction, evidence identifiers and available source lineage.
+- Target-achievement rates are suppressed when KPI definitions are mixed; a minimum sample of five eligible outcomes is disclosed before the result is labelled sufficient for classification.
 - `not_measurable`: an outcome exists but the direction/target contract is insufficient.
 - `insufficient_evidence`: a referenced outcome cannot be validated.
 - `unmeasured`: no eligible outcome was captured. Missing evidence is not counted as failure.
@@ -62,6 +64,6 @@ Plan execution rate and target achievement rate are separate. No overall composi
 
 ## Historical and event semantics
 
-Snapshots preserve captured records, evidence references, context revision digest, policy version, period, cut-off and result hash. Later outcome, case or responsibility changes do not mutate old snapshots. The existing `OutcomeRecorded` event changes the governed case record; subsequent evaluations with a new request ID read the changed record and create a new snapshot. `ContextVersionChanged` changes the context digest and is pinned into the next report. There is no report cache or global recomputation: evaluation reads only the requested company, period and optional department/owner scope.
+Snapshots preserve captured records, evidence references and source lineage, context revision digest, policy version, period, cut-off and result hash. Legacy case states are reconstructed from append-only journal events at the report cut-off where available; incomplete histories are flagged. Later outcome, case or responsibility changes do not mutate old snapshots. The existing `OutcomeRecorded` event changes the governed case record; subsequent evaluations with a new request ID read the changed record and create a new snapshot. `ContextVersionChanged` changes the context digest and is pinned into the next report. There is no report cache or global recomputation: evaluation reads only the requested company, period and optional department/owner scope.
 
-The current data model does not provide a common KPI identifier or an objective direction for every general-management measurement. Such observations remain visible but are not combined into a false KPI score. Historical causal attribution and time-to-completion are shown only where the source artifacts provide sufficient evidence.
+The current data model does not provide a common KPI identifier or an objective direction for every general-management measurement. A composite management score is therefore deliberately withheld; plan-execution and target-achievement rates remain separate. Such observations remain visible but are not combined into a false KPI score. Historical causal attribution and time-to-completion are shown only where the source artifacts provide sufficient evidence.
