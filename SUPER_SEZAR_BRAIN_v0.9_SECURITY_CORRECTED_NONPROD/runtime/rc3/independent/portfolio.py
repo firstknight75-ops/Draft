@@ -86,7 +86,8 @@ class Portfolio(Intelligence):
             policy_definition = {"horizon": horizon, "unit": unit, "capacity": capacity,
                                  "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                                  "conflict_snapshot_id": conflict_snapshot_id,
-                                 "attention_policy_version": attention_policy_version}
+                                 "attention_policy_version": attention_policy_version,
+                                 "context_version": context_version}
             policy_approval_status = self._policy_approval(
                 conn, actor, company, "portfolio_allocation", policy_version, policy_definition)
             active_policy_version = policy_version or fingerprint([
