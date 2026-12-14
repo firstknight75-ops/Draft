@@ -197,7 +197,8 @@ class Portfolio(Intelligence):
                              "conflict_snapshot_id": conflict_snapshot_id,
                              "policy_version": active_policy_version,
                              "policy_approval_status": policy_approval_status,
-                             "allocation_eligible": policy_approval_status == "APPROVED",
+                             "allocation_eligible": (policy_approval_status == "APPROVED"
+                                                     and bool(attention_factors)),
                              "attention_policy_version": attention_policy_version,
                              "context_version": context_version,
                              "hard_blocked": hard_blocked,
