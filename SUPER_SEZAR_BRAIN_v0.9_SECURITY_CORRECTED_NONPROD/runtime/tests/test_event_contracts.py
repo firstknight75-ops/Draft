@@ -417,7 +417,10 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(report["quality_at_decision"]["version"], before["version"])
         self.assertEqual(report["outcome"]["attribution"], "RESOLVED")
         self.assertEqual(report["outcome"]["forecast_accuracy"]["status"], "ASSESSABLE")
-        self.assertEqual(report["outcome"]["learning_input"]["learning_policy_publication"], "NOT_AUTHORIZED")
+        self.assertEqual(report["outcome"]["learning_input"]["state"], "AWAITING_LEARNING_REVIEW")
+        self.assertEqual(report["outcome"]["learning_input"]["policy_publication"], "NOT_AUTHORIZED")
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM intelligence_snapshots WHERE kind='decision_learning_input/v1'")["n"], 1)
         self.assertEqual(report["quality_at_decision"]["result"]["ratings"]["evidence"], "WEAK")
 
     def test_registry_contains_all_thirteen_named_types(self):
