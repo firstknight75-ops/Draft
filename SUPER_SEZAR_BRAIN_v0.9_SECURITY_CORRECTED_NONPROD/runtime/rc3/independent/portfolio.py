@@ -17,8 +17,9 @@ class Portfolio(Intelligence):
             raise ValueError("expected resource capacity and 1 to 16 decisions")
         if not isinstance(conflicts, list):
             raise ValueError("expected a list of mutually exclusive pairs")
-        if any(not isinstance(value, str) or not value.strip()
-               for value in (policy_version, attention_policy_version)):
+        if ((policy_version is not None and
+             (not isinstance(policy_version, str) or not policy_version.strip()))
+                or not isinstance(attention_policy_version, str) or not attention_policy_version.strip()):
             raise ValueError("portfolio policy versions must be nonblank")
         if context_version is not None and (not isinstance(context_version, str) or not context_version.strip()):
             raise ValueError("portfolio context version must be nonblank")
