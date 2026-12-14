@@ -115,13 +115,24 @@ jobs:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONPATH: runtime
         run: |
-          python verification/verify_runtime.py
-          python verification/verify_workflow_cli.py
-          python verification/verify_cli_learning.py
-          python verification/verify_forecast_cli.py
-          python verification/verify_signed_source_cli.py
-          python verification/verify_representative_integration.py
-          python verification/verify_management_effectiveness_cli.py
+          set +e
+          status=0
+          for verifier in \
+            verification/verify_runtime.py \
+            verification/verify_workflow_cli.py \
+            verification/verify_cli_learning.py \
+            verification/verify_forecast_cli.py \
+            verification/verify_signed_source_cli.py \
+            verification/verify_representative_integration.py \
+            verification/verify_management_effectiveness_cli.py
+          do
+            echo "::group::$verifier"
+            python "$verifier"
+            result=$?
+            echo "::endgroup::"
+            if [ "$result" -ne 0 ]; then status=1; fi
+          done
+          exit "$status"
 
       - name: Enforce all regression gates
         if: always()
@@ -132,7 +143,7 @@ jobs:
           UNIT_OUTCOME: ${{ steps.brain_unit_suite.outcome }}
           VERIFIER_OUTCOME: ${{ steps.standalone_verifiers.outcome }}
         run: |
-          printf 'SQLite=%s D13=%s D14=%s Unit=%s Verifiers=%s\\n' \
+          printf 'SQLite=%s D13=%s D14=%s Unit=%s Verifiers=%s\n' \
             "$SQLITE_OUTCOME" "$D13_OUTCOME" "$D14_OUTCOME" "$UNIT_OUTCOME" "$VERIFIER_OUTCOME"
           test "$SQLITE_OUTCOME" = "success"
           test "$D13_OUTCOME" = "success"

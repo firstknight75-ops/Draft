@@ -138,8 +138,12 @@ class IndependentV2(unittest.TestCase):
         token = "fixture-token-" * 4
         principal_file = base / "principals.json"
         principal_file.write_text(json.dumps({
-            "aud": {"role": "auditor", "token_sha256": sha256(token.encode()).hexdigest()}}))
+            "aud": {"role": "auditor", "company": "C1",
+                    "token_sha256": sha256(token.encode()).hexdigest()}}))
         principal_file.chmod(0o600)
+        deployment = base / "deployment.json"
+        deployment.write_text(json.dumps({"company": "C1"}))
+        deployment.chmod(0o600)
         result = subprocess.run(
             [sys.executable, "-m", "rc3.independent", "--directory", str(base), "--actor", "aud",
              "--initialize"], input='{"contract":"brain.cli/v1","operation":"health"}',

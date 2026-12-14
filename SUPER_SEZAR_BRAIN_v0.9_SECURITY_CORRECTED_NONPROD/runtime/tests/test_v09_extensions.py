@@ -47,7 +47,7 @@ class Extensions(unittest.TestCase):
                 db.execute("DROP TRIGGER journal_no_change")
                 db.execute("UPDATE journal SET details='{}' WHERE sequence=(SELECT MIN(sequence) FROM journal)")
             case.call("auditor","audit_checkpoint",error="ValueError")
-            case.call("owner","audit_checkpoint",error="PermissionError")
+            case.call("owner","audit_checkpoint",error="ValueError")
         finally:
             case.doCleanups()
 
@@ -58,7 +58,13 @@ class Extensions(unittest.TestCase):
             policy={"thresholds":{"IQD":"10"},"escalation":2}
             case.call("owner","detection_configure",policy,error="PermissionError")
             case.call("approver","detection_configure",policy)
-            case.call("approver","detection_configure",policy,error="ValueError")
+            case.call("approver","detection_configure",policy,error="PermissionError")
+            with sqlite3.connect(case.data/"brain.sqlite") as db:
+                failed = db.execute(
+                    "SELECT details FROM governance_authorization_events "
+                    "WHERE state='EXECUTION_FAILED' ORDER BY sequence DESC LIMIT 1"
+                ).fetchone()
+            self.assertEqual(json.loads(failed[0])["error_type"], "ValueError")
             obs,old=case.analysis("sales-a")
             first=case.call("auditor","detection_step")
             candidate,=first["candidate_ids"]

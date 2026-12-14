@@ -44,7 +44,8 @@ def verify():
         base = Path(tmp)
         db_dir = base / "brain"
         db_dir.mkdir(mode=0o700)
-        roles = {name: name for name in ("operator", "reviewer", "auditor", "auditor2", "ai_operator")}
+        roles = {"operator": "operator", "reviewer": "reviewer", "auditor": "auditor",
+                 "auditor2": "auditor", "ai_operator": "ai_operator"}
         tokens = {role: secrets.token_urlsafe(48) for role in roles}
         principal = db_dir / "principals.json"
         principal.write_text(json.dumps({role: {"role": role, "company": "IQ-FIXTURE",

@@ -55,7 +55,7 @@ def governed_cli_call(runtime, directory, tokens, roles, actor, operation, data=
             "required_roles": role_values,
             "required_permissions": [],
             "approval_count": 1,
-            "approver_roles": role_values,
+            "approver_roles": [role for role in role_values if role in {"reviewer", "auditor"}],
             "require_mfa": False,
             "require_license": False,
             "max_age_seconds": 3600,
@@ -84,8 +84,9 @@ def governed_cli_call(runtime, directory, tokens, roles, actor, operation, data=
     if not request.get("ok"):
         return request
     request_id = request["result"]["request_id"]
+    approver_roles = {"reviewer", "auditor"}
     approvers = [name for name, role in roles.items()
-                 if name != actor and name in tokens and role in role_values]
+                 if name != actor and name in tokens and role in approver_roles]
     approvers.sort(key=lambda name: (roles[name] == roles[actor], name))
     if not approvers:
         raise AssertionError(f"no independent request approver is available for {actor}")

@@ -21,7 +21,8 @@ def verify():
 
     runtime = Path(__file__).resolve().parents[1] / "runtime"
     with tempfile.TemporaryDirectory() as directory:
-        roles = {name: name for name in ("operator", "reviewer", "auditor", "auditor2")}
+        roles = {"operator": "operator", "reviewer": "reviewer",
+                 "auditor": "auditor", "auditor2": "auditor"}
         tokens = {name: secrets.token_urlsafe(48) for name in roles}
         config = Path(directory, "principals.json")
         config.write_text(json.dumps({name: {"role": roles[name], "company": "A",

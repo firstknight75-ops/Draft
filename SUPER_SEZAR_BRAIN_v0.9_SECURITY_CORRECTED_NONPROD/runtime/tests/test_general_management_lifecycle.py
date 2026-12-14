@@ -394,6 +394,7 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertIn("integrity", failure["reason"])
 
     def test_dead_predecessor_blocks_dependent_and_retries_are_bounded(self):
+        self.call("owner", "management_step", error="PermissionError")
         _, analysis = self.analysis("delayed")
         self.enqueue("owner", "out-of-order", "open", 1, self.issue_payload("delayed", analysis["version"]), event_id="bad-parent")
         self.enqueue("owner", "out-of-order", "propose", 1, {"strategy_snapshot_id": "a" * 64,
@@ -619,10 +620,20 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertRegex(result["reason"], "ineligible|unresolved")
         self.assertEqual(self._guard02a_state(subject), before)
         audit = self.call("auditor", "audit_checkpoint")
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            authorization_before = conn.execute(
+                "SELECT COUNT(*) FROM governance_authorization_events"
+            ).fetchone()[0]
         replay = self.enqueue("approver", subject, "approve", 2, payload, event_id="approval-once")
         self.assertEqual(replay, result)
         self.assertEqual(self.step()["state"], "IDLE")
-        self.assertEqual(self.call("auditor", "audit_checkpoint"), audit)
+        after_replay = self.call("auditor", "audit_checkpoint")
+        self.assertGreater(after_replay["checkpoint"]["count"], audit["checkpoint"]["count"])
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            authorization_after = conn.execute(
+                "SELECT COUNT(*) FROM governance_authorization_events"
+            ).fetchone()[0]
+        self.assertGreater(authorization_after, authorization_before)
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             records = conn.execute(
                 "SELECT action FROM journal WHERE json_extract(details,'$.event_id')=? ORDER BY sequence",

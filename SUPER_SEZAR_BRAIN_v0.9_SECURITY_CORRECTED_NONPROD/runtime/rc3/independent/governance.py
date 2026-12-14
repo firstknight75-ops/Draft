@@ -7,10 +7,12 @@ from .data import fingerprint, stable
 from .entitlement import utc
 
 
+# management_step intentionally remains an auditor-only worker. Its queued commands are
+# submitted through governed management_enqueue and re-authorized by GovernanceQueue.step.
 PROTECTED_OPERATIONS = {
     "ingest", "ingest_csv", "ingest_signed_csv", "case_create", "case_change",
     "catalog_change", "skill_promote", "learning", "policy_approve",
-    "forecast_model_propose", "forecast_model_change", "management_enqueue", "management_step",
+    "forecast_model_propose", "forecast_model_change", "management_enqueue",
     "workflow_event", "workflow_step", "event_process", "event_retry", "event_cancel",
     "event_worker_process", "event_worker_recover", "worker_process", "worker_recover",
     "detection_configure", "detection_step", "detection_review", "evidence_precedence_policy",

@@ -132,7 +132,7 @@ class GovernanceCompletionTests(unittest.TestCase):
         request = self.request()
         body = {"required_roles": ["operator"], "required_permissions": [], "approval_count": 1,
                 "approver_roles": ["reviewer"], "require_mfa": False,
-                "require_license": False, "max_age_seconds": 3600}
+                "require_license": False, "max_age_seconds": 3600, "eligibility": {}}
         self.governance.policy_create("auditor_a", "policy-ingest", "v2", "ingest", body,
                                       reason="new policy")
         self.governance.policy_submit("auditor_a", "policy-ingest", "v2")

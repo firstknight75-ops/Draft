@@ -14,7 +14,8 @@ from governed_cli import governed_cli_call
 def verify():
     runtime = Path(__file__).resolve().parents[1] / "runtime"
     with tempfile.TemporaryDirectory() as directory:
-        roles = {name: name for name in ("operator", "reviewer", "auditor", "auditor2")}
+        roles = {"operator": "operator", "reviewer": "reviewer",
+                 "auditor": "auditor", "auditor2": "auditor"}
         tokens = {role: secrets.token_urlsafe(48) for role in roles}
         config = Path(directory, "principals.json")
         config.write_text(json.dumps({
