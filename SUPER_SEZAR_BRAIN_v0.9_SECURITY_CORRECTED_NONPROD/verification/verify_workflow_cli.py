@@ -91,6 +91,47 @@ def verify():
                 "high-sales-invalid-margin": alternative(sales="180", margin="8"),
                 "balanced": alternative(sales="120", margin="12"),
                 "inaction": alternative(sales="100", margin="10")}})
+        management_issues = {
+            "balanced": {"value": "120", "priority": 90, "resources": {"team": "1"}, "objectives": ["sales", "margin"]},
+            "inaction": {"value": "100", "priority": 50, "resources": {"team": "1"}, "objectives": ["sales", "margin"]}
+        }
+        management_conflict_definition = {
+            "horizon": "2026-12", "capacity": {"team": "2"}, "relationships": [],
+            "strategy_snapshot_id": management_strategy["version"], "context_version": "CLI-CONTEXT-1"}
+        management_conflict_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "conflict_resolution", "definition": management_conflict_definition,
+            "approval_reference": "CLI-OWNER-MANAGEMENT-CONFLICT"})
+        management_conflict = call("operator", "conflict_evaluate", {
+            "company": "A", "horizon": "2026-12", "capacity": {"team": "2"},
+            "issues": management_issues, "relationships": [],
+            "policy_version": management_conflict_policy["policy_version"],
+            "context_version": "CLI-CONTEXT-1", "strategy_snapshot_id": management_strategy["version"]})
+        management_decisions = {
+            key: {"value": row["value"], "attention": row["priority"], "resources": row["resources"],
+                  "requires": [], "evidence_ids": [evidence],
+                  "attention_factors": {"impact": "0.8" if key == "balanced" else "0.3",
+                                        "expected_loss": "0.6" if key == "balanced" else "0.1",
+                                        "risk": "0.4", "urgency": "0.7" if key == "balanced" else "0.2",
+                                        "dependency_impact": "0.5", "confidence": "0.9"}}
+            for key, row in management_issues.items()
+        }
+        management_portfolio_definition = {
+            "horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
+            "decisions": management_decisions, "conflicts": [],
+            "conflict_snapshot_id": management_conflict["version"],
+            "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
+            "context_version": "CLI-CONTEXT-1"}
+        management_portfolio_policy = call("reviewer", "policy_approve", {
+            "company": "A", "kind": "portfolio_allocation", "definition": management_portfolio_definition,
+            "approval_reference": "CLI-OWNER-MANAGEMENT-PORTFOLIO"})
+        management_portfolio = call("operator", "portfolio_evaluate", {
+            "company": "A", "horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
+            "decisions": management_decisions, "conflicts": [],
+            "conflict_snapshot_id": management_conflict["version"],
+            "policy_version": management_portfolio_policy["policy_version"],
+            "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
+            "context_version": "CLI-CONTEXT-1"})
+        assert management_portfolio["result"]["allocation_eligible"]
         opened = call("operator", "management_enqueue", {
             "event_id": "B03-M-OPEN", "issue_id": "B03-ISSUE", "action": "open",
             "expected_revision": 0, "payload": {
@@ -104,6 +145,8 @@ def verify():
             "event_id": "B03-M-PROPOSE", "issue_id": "B03-ISSUE", "action": "propose",
             "expected_revision": 1, "payload": {
                 "strategy_snapshot_id": management_strategy["version"],
+                "conflict_snapshot_id": management_conflict["version"],
+                "portfolio_snapshot_id": management_portfolio["version"],
                 "measurement": {"subject": "P", "metric": "sales", "unit": "units",
                                 "baseline": "10", "target": "12", "expected": "12",
                                 "start": "2026-12-02", "end": "2026-12-03"}}})
@@ -113,6 +156,9 @@ def verify():
         proposal_body = proposal_result["result"]["artifact"]["body"]
         assert proposal_body["contract"] == "DecisionRevision/v1"
         assert proposal_body["recommendation"] == "balanced"
+        assert proposal_body["integration_status"] == "COMPLETE"
+        assert proposal_body["conflict_snapshot_id"] == management_conflict["version"]
+        assert proposal_body["portfolio_snapshot_id"] == management_portfolio["version"]
         approved = call("reviewer", "management_enqueue", {
             "event_id": "B03-M-APPROVE", "issue_id": "B03-ISSUE", "action": "approve",
             "expected_revision": 2,
