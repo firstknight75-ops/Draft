@@ -186,7 +186,7 @@ def verify():
             "company": "A", "horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
             "decisions": portfolio_decisions, "conflicts": [],
             "conflict_snapshot_id": pair_conflict["version"],
-            "policy_version": portfolio_policy["policy_version"]})
+            "policy_version": portfolio_policy["policy_version"], "context_version": "CLI-CONTEXT-1"})
         assert portfolio["result"]["feasible_portfolio_allocation"]["decisions"] == ["A", "B"]
         portfolio_read = call("operator", "portfolio_explain", {"version": portfolio["version"]})
         assert portfolio_read["allocation_eligible"] is True
