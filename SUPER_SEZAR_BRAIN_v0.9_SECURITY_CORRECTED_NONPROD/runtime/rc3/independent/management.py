@@ -127,6 +127,11 @@ class Management:
             integrated = base | {"conflict_snapshot_id", "portfolio_snapshot_id"}
             if not isinstance(payload, dict) or payload.keys() not in (base, integrated):
                 raise ValueError("proposal requires strategy and measurement, with both conflict and portfolio snapshots when integrated")
+        elif action == "learn":
+            base = {"lesson", "priority"}
+            integrated = base | {"quality_input_snapshot_id"}
+            if not isinstance(payload, dict) or payload.keys() not in (base, integrated):
+                raise ValueError("learning requires lesson and priority, with an optional verified decision-quality snapshot")
         else:
             check_fields(payload, FIELDSETS.get(action, ""))
         if action == "open":
@@ -476,16 +481,42 @@ class Management:
         require_objects_current(conn, outcome["id"])
         review = self._latest(conn, issue, "OutcomeReview/v1")
         classification = json.loads(issue["body"])["classification"]
+        quality_assessment = None
+        quality_snapshot_id = data.get("quality_input_snapshot_id")
+        if quality_snapshot_id is not None:
+            saved = conn.execute("SELECT body FROM intelligence_snapshots WHERE id=?",
+                                 (quality_snapshot_id,)).fetchone()
+            if saved is None:
+                raise ValueError("unknown decision quality learning snapshot")
+            quality_body = json.loads(saved["body"])
+            if (fingerprint(quality_body) != quality_snapshot_id
+                    or quality_body.get("kind") != "decision_learning_input/v1"
+                    or quality_body.get("company") != issue["company"]
+                    or quality_body.get("inputs", {}).get("decision_id") != decision["trace"]["decision_id"]
+                    or quality_body.get("inputs", {}).get("decision_checksum") != decision["hash"]
+                    or quality_body.get("inputs", {}).get("outcome_artifact_id") != outcome["id"]):
+                raise ValueError("decision quality snapshot does not match this management outcome")
+            quality_assessment = {"snapshot_id": quality_snapshot_id,
+                                  "snapshot_hash": fingerprint(quality_body),
+                                  "body": quality_body["result"]}
         return self._save(conn, issue, "LearningProposal/v1",
                           {"proposer": actor, "track": "issue_advisory/v1", "classification": classification,
                            "outcome_id": outcome["id"], "review_id": review["id"], "lesson": label(data["lesson"]),
-                           "priority": data["priority"], "replaces": self._active(conn, issue["company"], classification)})
+                           "priority": data["priority"], "replaces": self._active(conn, issue["company"], classification),
+                           "quality_assessment": quality_assessment})
 
     def approve_learning(self, conn, actor, issue, decision, data):
         proposal = self._latest(conn, issue, "LearningProposal/v1")
         outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
         if actor == proposal["body"]["proposer"] or outcome["id"] != proposal["body"]["outcome_id"]:
             raise PermissionError("separate learning reviewer and matched outcome required")
+        quality = proposal["body"].get("quality_assessment")
+        if quality is not None:
+            saved = conn.execute("SELECT body FROM intelligence_snapshots WHERE id=?",
+                                 (quality["snapshot_id"],)).fetchone()
+            if (saved is None or fingerprint(json.loads(saved["body"])) != quality["snapshot_hash"]
+                    or quality["snapshot_hash"] != quality["snapshot_id"]):
+                raise ValueError("learning quality evidence snapshot integrity failure")
         validate_evidence(self.brain,conn,outcome["body"])
         return self._save(conn, issue, "LearningApproval/v1",
                           {"proposal_id": proposal["id"], "reviewer": actor, "validation": "closed-outcome-evidence/v1"})
