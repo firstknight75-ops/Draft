@@ -199,12 +199,12 @@ class ManagementEffectivenessTests(unittest.TestCase):
     def test_r1_01_execution_before_cutoff_survives_later_event(self):
         events = [{"recorded_at": "2026-12-10T10:00:00Z", "action": "workflow_record_execution"},
                   {"recorded_at": "2026-12-20T10:00:00Z", "action": "workflow_record_execution"}]
-        eligible = [event for event in events if event["recorded_at"][:10] <= "2026-12-14"]
-        self.assertEqual(eligible[-1]["recorded_at"], "2026-12-10T10:00:00Z")
+        selected = self.service._latest_event_at_cutoff(events, "2026-12-14")
+        self.assertEqual(selected["recorded_at"], "2026-12-10T10:00:00Z")
 
     def test_r1_02_execution_only_after_cutoff_is_not_visible(self):
         events = [{"recorded_at": "2026-12-20T10:00:00Z", "action": "workflow_record_execution"}]
-        self.assertEqual([e for e in events if e["recorded_at"][:10] <= "2026-12-14"], [])
+        self.assertIsNone(self.service._latest_event_at_cutoff(events, "2026-12-14"))
 
     def test_r1_03_approval_after_cutoff_is_not_approved(self):
         history = [{"sequence": 1, "action": "case_assign", "recorded_at": "2026-12-10T10:00:00Z", "details": "{}"},
