@@ -49,6 +49,8 @@ class Portfolio(Intelligence):
                         or conflict_bundle["company"] != company):
                     raise ValueError("conflict snapshot must belong to this company")
                 conflict_result = conflict_bundle["result"]
+                if conflict_result.get("policy_approval_status") != "APPROVED":
+                    raise PermissionError("portfolio cannot consume unapproved conflict policy output")
                 for resource, recorded in conflict_result["resource_totals"].items():
                     if resource in limits and limits[resource] != number(recorded["capacity"]):
                         raise ValueError("portfolio and conflict snapshots use different resource capacities")
@@ -81,11 +83,20 @@ class Portfolio(Intelligence):
                     raise ValueError("invalid conflict pair")
                 exclusions.add(tuple(sorted(pair)))
             attention_order = sorted(graph, key=lambda key: (-attention[key], key))
+            policy_definition = {"horizon": horizon, "unit": unit, "capacity": capacity,
+                                 "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
+                                 "conflict_snapshot_id": conflict_snapshot_id,
+                                 "attention_policy_version": attention_policy_version}
+            policy_approval_status = self._policy_approval(
+                conn, actor, company, "portfolio_allocation", policy_version, policy_definition)
+            active_policy_version = policy_version or fingerprint([
+                "unapproved-portfolio-policy/v1", company, policy_definition])
             inputs = {"horizon": horizon, "unit": unit, "capacity": capacity,
                       "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                       "conflict_snapshot_id": conflict_snapshot_id,
                       "hard_blocked": hard_blocked,
-                      "policy": policy_version, "attention_policy_version": attention_policy_version,
+                      "policy": active_policy_version, "attention_policy_version": attention_policy_version,
+                      "policy_approval_status": policy_approval_status,
                       "context_version": context_version}
             try:
                 order = tuple(TopologicalSorter({k: sorted(v) for k, v in graph.items()}).static_order())
@@ -153,7 +164,9 @@ class Portfolio(Intelligence):
                              "allocation": self._bundle(best),
                              "feasible_portfolio_allocation": self._bundle(best),
                              "conflict_snapshot_id": conflict_snapshot_id,
-                             "policy_version": policy_version,
+                             "policy_version": active_policy_version,
+                             "policy_approval_status": policy_approval_status,
+                             "allocation_eligible": policy_approval_status == "APPROVED",
                              "attention_policy_version": attention_policy_version,
                              "context_version": context_version,
                              "hard_blocked": hard_blocked,
@@ -176,7 +189,10 @@ class Portfolio(Intelligence):
                 "opportunities": result.get("opportunities", {}),
                 "deferred": result.get("deferred", {}),
                 "allocation_method": result.get("allocation_method"),
-                "allocation_exact": result.get("allocation_exact")}
+                "allocation_exact": result.get("allocation_exact"),
+                "policy_version": result.get("policy_version"),
+                "policy_approval_status": result.get("policy_approval_status", "UNAPPROVED"),
+                "allocation_eligible": result.get("allocation_eligible", False)}
 
     @staticmethod
     def _better(option, previous):
