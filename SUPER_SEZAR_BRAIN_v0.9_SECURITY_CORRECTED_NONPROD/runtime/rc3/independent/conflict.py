@@ -159,3 +159,17 @@ class ConflictEngine(Intelligence):
             with self.brain.db.transaction() as conn:
                 return snapshot(self.brain, conn, actor, "conflict_diagnostics/v1",
                                 company, inputs, result)
+
+    def explain(self, actor, version):
+        saved = self.read(actor, version)
+        if saved["kind"] != "conflict_diagnostics/v1":
+            raise ValueError("conflict explanation requires a conflict diagnostic snapshot")
+        return {"version": version, "status": saved["result"]["status"],
+                "policy_version": saved["inputs"]["policy_version"],
+                "context_version": saved["inputs"]["context_version"],
+                "hard_policy_conflicts": saved["result"]["hard_policy_conflicts"],
+                "resource_conflicts": saved["result"]["resource_conflicts"],
+                "dependency_cycle": saved["result"]["dependency_cycle"],
+                "soft_tradeoffs": saved["result"]["soft_tradeoffs"],
+                "blocked_issues": saved["result"]["blocked_issues"],
+                "unresolved": saved["result"]["unresolved"]}
