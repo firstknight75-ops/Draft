@@ -46,6 +46,8 @@ def invoke(brain, actor, operation, data):
         "conflict_evaluate": ConflictEngine(brain).evaluate,
         "strategic_explain": intelligence.explain,
         "portfolio_evaluate": Portfolio(brain).evaluate,
+        "portfolio_explain": Portfolio(brain).explain,
+        "conflict_explain": ConflictEngine(brain).explain,
         "schedule_evaluate": Scheduling(brain).evaluate,
         "intelligence_snapshot": intelligence.read,
         "quality_review": Quality(brain).review,
