@@ -49,6 +49,7 @@
             "workflow_event",
             "performance_analyze",
             "strategic_evaluate",
+            "conflict_evaluate",
             "portfolio_evaluate",
             "intelligence_snapshot",
             "quality_review",
