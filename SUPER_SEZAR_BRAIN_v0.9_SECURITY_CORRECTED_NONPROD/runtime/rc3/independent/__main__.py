@@ -149,6 +149,8 @@ def invoke(brain, actor, operation, data):
         return explanation
     if operation == "propose":
         return {"version": brain.propose(actor, **data)}
+    if operation == "learning_proposal_read":
+        return brain.proposal_read(actor, **data)
     if operation == "learning":
         return brain.change(actor, **data)
     if operation == "monitor":
