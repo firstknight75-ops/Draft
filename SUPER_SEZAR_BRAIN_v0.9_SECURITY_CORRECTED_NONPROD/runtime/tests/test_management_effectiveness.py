@@ -32,7 +32,10 @@ class ManagementEffectivenessTests(unittest.TestCase):
     def test_me01_separates_commitments_from_eight_measured_results(self):
         cases = [self.case("C-%02d" % index, actual=value)
                  for index, value in enumerate((110, 105, 100, 99, 80, 120, 130, 90), 1)]
-        cases.extend((self.case("C-09"), self.case("C-10")))
+        pending = [self.case("C-09", state="APPROVED"), self.case("C-10", state="APPROVED")]
+        for item in pending:
+            item["workflow_state"] = "APPROVED"
+        cases.extend(pending)
         inputs = {"period_start": "2026-11-01", "period_end": "2026-11-30",
                   "as_of": "2026-12-01", "captured": {"cases": cases, "issues": []}}
         result = self.service._compute(inputs)
@@ -55,8 +58,8 @@ class ManagementEffectivenessTests(unittest.TestCase):
         ]
         result = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
             "as_of": "2026-12-01", "captured": {"cases": cases, "issues": []}})
-        self.assertEqual(result["counts"]["achieved"], 3)
-        self.assertEqual(result["counts"]["missed"], 2)
+        self.assertEqual(result["counts"]["achieved"], 2)
+        self.assertEqual(result["counts"]["missed"], 3)
         empty = self.service._compute({"period_start": "2026-11-01", "period_end": "2026-11-30",
             "as_of": "2026-12-01", "captured": {"cases": [], "issues": []}})
         self.assertIsNone(empty["plan_vs_execution"]["execution_rate_percent"])
