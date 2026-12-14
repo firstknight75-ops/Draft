@@ -136,14 +136,18 @@ class IndependentBrainTests(unittest.TestCase):
 
     def test_cli_headless_contract_and_authentication(self):
         token = "test-only-token-" * 4
-        config = self.root / "principals.json"
+        cli_root = self.root / "cli"
+        cli_root.mkdir(mode=0o700)
+        cli_brain = Brain(cli_root, {"audit": "auditor"}, initialize=True, company="C1")
+        cli_brain.db.close()
+        config = cli_root / "principals.json"
         config.write_text(json.dumps({"audit": {"role": "auditor", "company": "C1",
                                               "token_sha256": sha256(token.encode()).hexdigest()}}))
         config.chmod(0o600)
-        deployment = self.root / "deployment.json"
+        deployment = cli_root / "deployment.json"
         deployment.write_text(json.dumps({"company": "C1"}))
         deployment.chmod(0o600)
-        command = [sys.executable, "-m", "rc3.independent", "--directory", str(self.root),
+        command = [sys.executable, "-m", "rc3.independent", "--directory", str(cli_root),
                    "--actor", "audit"]
         body = json.dumps({"contract": "brain.cli/v1", "operation": "health"})
         result = subprocess.run(command, input=body, text=True, capture_output=True,

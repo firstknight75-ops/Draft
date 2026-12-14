@@ -48,7 +48,7 @@ def verify():
                  "auditor2": "auditor", "ai_operator": "ai_operator"}
         tokens = {role: secrets.token_urlsafe(48) for role in roles}
         principal = db_dir / "principals.json"
-        principal.write_text(json.dumps({role: {"role": role, "company": "IQ-FIXTURE",
+        principal.write_text(json.dumps({role: {"role": roles[role], "company": "IQ-FIXTURE",
                                    "token_sha256": sha256(token.encode()).hexdigest()}
                                    for role, token in tokens.items()}))
         principal.chmod(0o600)

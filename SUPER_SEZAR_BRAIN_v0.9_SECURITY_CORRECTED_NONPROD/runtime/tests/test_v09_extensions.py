@@ -1,6 +1,7 @@
 """Direct acceptance for scoped v0.9 additions."""
 from base64 import b64encode
 from datetime import datetime, timezone, timedelta
+import json
 import sqlite3
 import unittest
 

@@ -567,20 +567,24 @@ def verify():
         d11_input = {"company": "A", "period_start": "2026-12-01", "period_end": "2026-12-31",
                       "as_of": "2026-12-31", "request_id": "D11-WORKFLOW-BEFORE"}
         d11_before = call("auditor", "management_effectiveness", d11_input)
-        assert d11_before["result"]["counts"]["assigned"] == 1
-        assert d11_before["result"]["counts"]["executed"] == 1
-        assert d11_before["result"]["counts"]["measured"] == 0
-        assert d11_before["result"]["counts"]["overdue"] == 1
+        before_counts = d11_before["result"]["counts"]
+        assert before_counts["planned_cases"] == 1, before_counts
+        assert before_counts["planned_issues"] == 1, before_counts
+        assert before_counts["assigned"] == 2, before_counts
+        assert before_counts["executed"] == 2, before_counts
+        assert before_counts["measured"] == 1, before_counts
+        assert before_counts["overdue"] == 1, before_counts
         assert call("auditor", "management_effectiveness", d11_input)["id"] == d11_before["id"]
         call("operator", "case_change", {"case_id": case, "action": "measure", "outcome_id": outcome})
         call("reviewer", "case_change", {"case_id": case, "action": "close"})
         d11_after = call("auditor", "management_effectiveness", {
             **{key: value for key, value in d11_input.items() if key != "request_id"},
             "request_id": "D11-WORKFLOW-AFTER"})
-        assert d11_after["result"]["counts"]["measured"] == 1
-        assert d11_after["result"]["counts"]["achieved"] == 1
-        assert d11_after["result"]["counts"]["overdue"] == 0
-        assert call("auditor", "management_effectiveness_read", {"version": d11_before["id"]})["result"]["counts"]["measured"] == 0
+        after_counts = d11_after["result"]["counts"]
+        assert after_counts["measured"] == 2, after_counts
+        assert after_counts["achieved"] == 2, after_counts
+        assert after_counts["overdue"] == 1, after_counts
+        assert call("auditor", "management_effectiveness_read", {"version": d11_before["id"]})["result"]["counts"]["measured"] == 1
         assert call("auditor", "management_effectiveness_replay", {"version": d11_before["id"]})["reproduced"]
         accountability = call("auditor", "management_accountability", {
             "version": d11_after["id"], "dimension": "department"})

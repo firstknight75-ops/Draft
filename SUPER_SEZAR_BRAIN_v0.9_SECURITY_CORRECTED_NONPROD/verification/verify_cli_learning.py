@@ -19,7 +19,8 @@ def verify():
         tokens = {role: secrets.token_urlsafe(48) for role in roles}
         config = Path(directory, "principals.json")
         config.write_text(json.dumps({
-            role: {"role": role, "token_sha256": sha256(tokens[role].encode()).hexdigest()}
+            role: {"role": roles[role], "company": "C1",
+                   "token_sha256": sha256(tokens[role].encode()).hexdigest()}
             for role in roles
         }))
         config.chmod(0o600)

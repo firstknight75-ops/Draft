@@ -149,7 +149,7 @@ class IndependentV2(unittest.TestCase):
              "--initialize"], input='{"contract":"brain.cli/v1","operation":"health"}',
             env={**os.environ, "SEZAR_BRAIN_TOKEN": token}, capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(result.stdout)["result"]["schema"], 15)
-        upgraded = Brain(base, self.principals, initialize=True)
+        upgraded = Brain(base, self.principals, initialize=True, company="C1")
         self.addCleanup(upgraded.db.close)
         self.assertEqual(upgraded.replay("aud", old["decision_id"]), old["trace"])
 

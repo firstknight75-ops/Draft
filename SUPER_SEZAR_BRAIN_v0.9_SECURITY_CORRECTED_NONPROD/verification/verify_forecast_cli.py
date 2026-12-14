@@ -18,7 +18,7 @@ def verify():
                  "auditor": "auditor", "auditor2": "auditor"}
         tokens = {actor: secrets.token_urlsafe(48) for actor in roles}
         config = Path(directory, "principals.json")
-        config.write_text(json.dumps({actor: {"role": roles[actor],
+        config.write_text(json.dumps({actor: {"role": roles[actor], "company": "C",
                                       "token_sha256": sha256(token.encode()).hexdigest()}
                                       for actor, token in tokens.items()}))
         config.chmod(0o600)

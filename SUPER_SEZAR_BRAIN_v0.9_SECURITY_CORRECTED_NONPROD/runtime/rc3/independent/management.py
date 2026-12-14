@@ -419,7 +419,11 @@ class Management:
             Intelligence(self.brain)._evidence(conn, alternative["evidence_ids"])
         if utc(new_timestamp()) > utc(request["body"]["deadline"]):
             raise ValueError("execution authorization expired before dispatch")
-        sent = FileOutbox(self.brain).publish(request["id"], {"id": request["id"], "body": request["body"]})
+        try:
+            sent = FileOutbox(self.brain).publish(
+                request["id"], {"id": request["id"], "body": request["body"]})
+        except PermissionError as exc:
+            raise OSError("execution outbox is temporarily unavailable") from exc
         if utc(sent) < utc(request["body"]["released_at"]):
             raise ValueError("outbox receipt timestamp precedes the authorized release")
         conn.execute("UPDATE management_execution SET sent_at=? WHERE request_id=?", (sent, request["id"]))
