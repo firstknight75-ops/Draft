@@ -306,7 +306,8 @@ class Brain:
             raise ValueError("historical replay verification failed")
         return replayed
 
-    def propose(self, actor, decision_id, observed_id, policy, checks, case_id=None):
+    def propose(self, actor, decision_id, observed_id, policy, checks, case_id=None,
+                quality_input_snapshot_id=None):
         self.require(actor, "operator")
         trace = self.replay(actor, decision_id)
         kind = decision_kind(trace)
@@ -360,6 +361,33 @@ class Brain:
             if case is not None:
                 artifact["case"] = {"id": case["id"], "reviewer": case["reviewer"],
                                     "target": case["target"], "objective": case["objective"]}
+            if quality_input_snapshot_id is not None:
+                if not isinstance(quality_input_snapshot_id, str) or not quality_input_snapshot_id.strip():
+                    raise ValueError("invalid decision quality input snapshot identifier")
+                saved_quality = connection.execute(
+                    "SELECT body FROM intelligence_snapshots WHERE id=?", (quality_input_snapshot_id,)).fetchone()
+                if saved_quality is None:
+                    raise ValueError("unknown decision quality input snapshot")
+                quality_body = json.loads(saved_quality["body"])
+                if (fingerprint(quality_body) != quality_input_snapshot_id
+                        or quality_body.get("kind") != "decision_learning_input/v1"
+                        or quality_body.get("company") != company):
+                    raise ValueError("decision quality input snapshot integrity or company mismatch")
+                quality_inputs, quality_result = quality_body["inputs"], quality_body["result"]
+                if (quality_inputs.get("decision_checksum") != fingerprint(trace)
+                        or quality_inputs.get("outcome_evidence_id") != observed_id
+                        or quality_result.get("decision_id") != decision_id):
+                    raise ValueError("decision quality input does not match the learning outcome")
+                if (workflow is None or workflow["state"] != "OUTCOME_EVALUATED"
+                        or workflow["case_id"] != case_id
+                        or quality_inputs.get("workflow_id") != connection.execute(
+                            "SELECT id FROM decision_workflows WHERE decision_id=?", (decision_id,)).fetchone()["id"]):
+                    raise PermissionError("quality input must belong to this evaluated decision workflow")
+                artifact["quality_assessment"] = {
+                    "snapshot_id": quality_input_snapshot_id,
+                    "snapshot_hash": fingerprint(quality_body),
+                    "body": quality_result
+                }
             contexts = {}
             for check in checks:
                 record = self.evidence(connection, check["evidence_id"], kind)
@@ -378,6 +406,15 @@ class Brain:
                                 trace["policy_version"]))
             self.event(connection, actor, "propose", version, artifact)
         return version
+
+    def proposal_read(self, actor, version):
+        self.require(actor, "operator", "reviewer", "auditor")
+        with self.db.transaction() as connection:
+            row = self.proposal(connection, version)
+            self.check_company(row["company"])
+            return {"version": version, "company": row["company"], "owner": row["owner"],
+                    "state": row["state"], "predecessor": row["predecessor"],
+                    "artifact": json.loads(row["artifact"]), "artifact_hash": row["artifact_hash"]}
 
     def change(self, actor, version, action):
         self.require(actor, "reviewer")
