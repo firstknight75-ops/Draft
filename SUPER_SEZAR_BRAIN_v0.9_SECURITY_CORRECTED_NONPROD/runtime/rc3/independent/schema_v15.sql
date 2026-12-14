@@ -20,7 +20,7 @@ CREATE TRIGGER governance_policies_no_update BEFORE UPDATE ON governance_policie
 BEGIN SELECT RAISE(ABORT,'governance policy versions are immutable'); END;
 CREATE TRIGGER governance_policies_no_delete BEFORE DELETE ON governance_policies
 BEGIN SELECT RAISE(ABORT,'governance policy versions are immutable'); END;
-CREATE TABLE governance_events (
+CREATE TABLE governance_authorization_events (
     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
     company TEXT NOT NULL,
     entity_type TEXT NOT NULL,
@@ -32,10 +32,10 @@ CREATE TABLE governance_events (
     event_hash TEXT NOT NULL UNIQUE,
     created_at TEXT NOT NULL
 );
-CREATE INDEX governance_event_entity ON governance_events(company,entity_type,entity_id,sequence);
-CREATE TRIGGER governance_events_no_update BEFORE UPDATE ON governance_events
+CREATE INDEX governance_event_entity ON governance_authorization_events(company,entity_type,entity_id,sequence);
+CREATE TRIGGER governance_authorization_events_no_update BEFORE UPDATE ON governance_authorization_events
 BEGIN SELECT RAISE(ABORT,'governance events are immutable'); END;
-CREATE TRIGGER governance_events_no_delete BEFORE DELETE ON governance_events
+CREATE TRIGGER governance_authorization_events_no_delete BEFORE DELETE ON governance_authorization_events
 BEGIN SELECT RAISE(ABORT,'governance events are immutable'); END;
 CREATE TABLE governance_grants (
     id TEXT PRIMARY KEY,
