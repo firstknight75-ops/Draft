@@ -155,6 +155,56 @@ class TypedEventContractTests(unittest.TestCase):
             ConflictEngine(self.brain).evaluate("operator", "A", "2026-12", {"r": "2"},
                                                 issue, [relation], "p1", "c1")
 
+    def test_portfolio_separates_attention_readiness_allocation_and_opportunity_cost(self):
+        from rc3.independent.portfolio import Portfolio
+        evidence = self.brain.ingest("operator", "demand_actual", "portfolio-fixture", [{
+            "company": "A", "product": "PORT-P", "day": "2026-12-01", "units": "1"
+        }], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"][0]["id"]
+        decisions = {
+            "A": {"value": "10", "attention": "100", "resources": {"team": "1"},
+                  "requires": [], "evidence_ids": [evidence]},
+            "B": {"value": "9", "attention": "80", "resources": {"team": "1"},
+                  "requires": ["A"], "evidence_ids": [evidence]},
+            "C": {"value": "15", "attention": "70", "resources": {"team": "1"},
+                  "requires": [], "evidence_ids": [evidence]}
+        }
+        result = Portfolio(self.brain).evaluate(
+            "operator", "A", "2026-Q4", "IQD", {"team": "2"}, decisions, [["A", "C"]])
+        body = result["result"]
+        self.assertEqual(body["priority_of_attention"], ["A", "B", "C"])
+        self.assertEqual(body["feasible_portfolio_allocation"]["decisions"], ["A", "B"])
+        self.assertEqual(body["execution_readiness"]["A"]["status"], "READY_FOR_HUMAN_APPROVAL")
+        self.assertEqual(body["execution_readiness"]["C"]["reason"], "MUTUAL_EXCLUSION")
+        self.assertEqual(body["opportunities"]["C"]["without"]["value"], "19")
+        self.assertEqual(body["opportunities"]["C"]["with"]["value"], "15")
+        self.assertEqual(body["opportunities"]["C"]["opportunity_cost"], "4")
+        self.assertTrue(body["allocation_exact"])
+
+    def test_thirty_issue_schedule_respects_shared_capacity_and_exposes_attention(self):
+        from rc3.independent.scheduling import Scheduling
+        evidence = self.brain.ingest("operator", "demand_actual", "schedule-fixture", [{
+            "company": "A", "product": "SCHEDULE-P", "day": "2026-12-01", "units": "1"
+        }], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"][0]["id"]
+        initiatives = {
+            f"ISSUE-{index:02d}": {
+                "value": str(100-index), "priority": 100-index, "earliest": "2026-12",
+                "latest": "2026-12", "duration": 1, "resources": {"team": "1"},
+                "requires": [], "conflicts": [], "evidence_ids": [evidence]
+            } for index in range(30)
+        }
+        result = Scheduling(self.brain).evaluate(
+            "operator", "A", ["2026-12"], {"2026-12": {"team": "5"}},
+            initiatives, node_budget=10000)
+        body = result["result"]
+        self.assertEqual(len(body["priority_of_attention"]), 30)
+        self.assertLessEqual(len(body["schedule"]), 5)
+        self.assertIn(body["status"], {"OPTIMAL", "BOUNDED_FEASIBLE"})
+        self.assertEqual(body["search_method"], "deterministic_branch_and_bound")
+        self.assertEqual(body["execution_readiness"][body["priority_of_attention"][0]]["status"],
+                         "READY_FOR_HUMAN_APPROVAL")
+
     def test_registry_contains_all_thirteen_named_types(self):
         self.assertEqual(len(EVENTS), 13)
         self.assertIn("EvidenceConflictDetected", EVENTS)
