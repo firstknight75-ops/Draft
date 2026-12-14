@@ -244,11 +244,17 @@ class TypedEventContractTests(unittest.TestCase):
            "2026-12-13")["records"][0]["id"]
         decisions = {
             "A": {"value": "10", "attention": "100", "resources": {"team": "1"},
-                  "requires": [], "evidence_ids": [evidence]},
+                  "requires": [], "evidence_ids": [evidence],
+                  "attention_factors": {"impact": "0.7", "expected_loss": "0.2", "risk": "0.2",
+                                        "urgency": "0.3", "dependency_impact": "0.2", "confidence": "0.9"}},
             "B": {"value": "9", "attention": "80", "resources": {"team": "1"},
-                  "requires": ["A"], "evidence_ids": [evidence]},
+                  "requires": ["A"], "evidence_ids": [evidence],
+                  "attention_factors": {"impact": "0.8", "expected_loss": "0.8", "risk": "0.7",
+                                        "urgency": "0.7", "dependency_impact": "0.9", "confidence": "0.7"}},
             "C": {"value": "15", "attention": "70", "resources": {"team": "1"},
-                  "requires": [], "evidence_ids": [evidence]}
+                  "requires": [], "evidence_ids": [evidence],
+                  "attention_factors": {"impact": "0.9", "expected_loss": "0.2", "risk": "0.1",
+                                        "urgency": "0.1", "dependency_impact": "0.1", "confidence": "0.8"}}
         }
         from rc3.independent.conflict import ConflictEngine
         conflict_issues = {
@@ -272,7 +278,7 @@ class TypedEventContractTests(unittest.TestCase):
         portfolio_definition = {"horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
                                  "decisions": decisions, "conflicts": [["A", "C"]],
                                  "conflict_snapshot_id": conflict["version"],
-                                 "attention_policy_version": "declared-attention/v1",
+                                 "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
                                  "context_version": None}
         portfolio_approval = Portfolio(self.brain).approve_policy(
             "reviewer", "A", "portfolio_allocation", portfolio_definition,
@@ -281,7 +287,9 @@ class TypedEventContractTests(unittest.TestCase):
             "operator", "A", "2026-Q4", "IQD", {"team": "2"}, decisions, [],
             conflict_snapshot_id=conflict["version"], policy_version=portfolio_approval["policy_version"])
         body = result["result"]
-        self.assertEqual(body["priority_of_attention"], ["A", "B", "C"])
+        self.assertEqual(body["priority_of_attention"], ["C", "B", "A"])
+        self.assertTrue(body["attention_complete"])
+        self.assertTrue(body["attention_basis"].startswith("lexicographic:"))
         self.assertEqual(body["feasible_portfolio_allocation"]["decisions"], ["A", "B"])
         self.assertEqual(body["execution_readiness"]["A"]["status"], "READY_FOR_HUMAN_APPROVAL")
         self.assertEqual(body["execution_readiness"]["C"]["reason"], "MUTUAL_EXCLUSION")
