@@ -160,7 +160,11 @@ class Intelligence:
                     "therefore no generic recommendation or rank is exposed."
                 ),
                 "approval_required": True, "impact_basis": result["impact_basis"],
-                "strategy_version": inputs["strategy_version"], "priority_order": result["priority_order"],
+                "strategy_version": inputs["strategy_version"],
+                "policy_version": inputs.get("policy_version"),
+                "context_version": inputs.get("context_version"),
+                "constraints": inputs.get("constraints", []),
+                "priority_order": result["priority_order"],
                 "alternatives": [{**item,
                                   "rank": (ranks.get(horizon_order[0], {}).get(item["alternative"])
                                            if single_horizon else None),
