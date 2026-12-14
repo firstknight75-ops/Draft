@@ -176,6 +176,173 @@ class Quality(Intelligence):
                     "signed_evidence_id": receipt, "status": "SIGNED_SOURCE_VERIFIED" if receipt else
                     ("OPERATOR_ATTESTED" if row["execution_ref"] else "NOT_RECORDED")}}
 
+    def review_decision(self, actor, decision_id, ratings, rationale):
+        """Freeze decision-time quality for a general management decision."""
+        self.brain.require(actor, "reviewer")
+        if (not isinstance(ratings, dict) or ratings.keys() != RUBRIC
+                or any(value not in RATINGS for value in ratings.values())
+                or not isinstance(rationale, str) or not rationale.strip()):
+            raise ValueError("review requires six independent ratings and rationale")
+        with self.brain.db.transaction() as conn:
+            row = conn.execute(
+                "SELECT d.checksum,d.trace,r.proposer,i.company,i.stage FROM decisions d "
+                "JOIN general_decision_revisions r ON r.id=d.id "
+                "JOIN management_issues i ON i.id=r.issue_id WHERE d.id=?", (decision_id,)).fetchone()
+            if row is None or row["stage"] not in ("PROPOSED", "APPROVED"):
+                raise ValueError("management decision quality must be frozen before execution")
+            trace = json.loads(row["trace"])
+            if (fingerprint(trace) != row["checksum"] or trace.get("contract") != "DecisionRevision/v1"
+                    or trace.get("decision_id") != decision_id or trace.get("company") != row["company"]):
+                raise ValueError("management decision trace integrity failure")
+            if actor == row["proposer"]:
+                raise PermissionError("independent reviewer required")
+            self._scope(actor, row["company"])
+            if conn.execute("SELECT 1 FROM decision_quality_reviews WHERE decision_id=?",
+                            (decision_id,)).fetchone():
+                raise ValueError("decision-time quality snapshot already recorded")
+            result = snapshot(self.brain, conn, actor, "decision_quality/v1", row["company"],
+                              {"decision_id": decision_id, "decision_checksum": row["checksum"],
+                               "rubric": "decision-quality-six-dimensions/v1",
+                               "reviewer": actor, "workflow": "management"},
+                              {"ratings": ratings, "rationale": rationale})
+            conn.execute("INSERT INTO decision_quality_reviews VALUES (?,?)",
+                         (decision_id, result["version"]))
+            return result
+
+    def measure_decision(self, actor, decision_id, request_id, external_factors, attribution, rationale):
+        """Measure a management outcome without revising its frozen decision-time quality."""
+        self.brain.require(actor, "auditor")
+        if (not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128
+                or not isinstance(rationale, str) or not rationale.strip()
+                or attribution not in ("RESOLVED", "UNRESOLVED", "UNKNOWN")
+                or not isinstance(external_factors, list) or len(external_factors) > 50):
+            raise ValueError("invalid management realized-outcome measurement contract")
+        if attribution == "RESOLVED" and not external_factors:
+            raise ValueError("resolved attribution requires documented external factors")
+        with self.brain.db.transaction() as conn, localcontext() as ctx:
+            ctx.prec = 64
+            row = conn.execute(
+                "SELECT d.checksum,d.trace,r.issue_id,i.company,i.stage FROM decisions d "
+                "JOIN general_decision_revisions r ON r.id=d.id "
+                "JOIN management_issues i ON i.id=r.issue_id WHERE d.id=?", (decision_id,)).fetchone()
+            if row is None or row["stage"] not in (
+                    "MEASURED", "CLOSED", "LEARNING_PROPOSED", "LEARNING_APPROVED", "LEARNING_ACTIVE"):
+                raise ValueError("management outcome must be measured before quality assessment")
+            trace = json.loads(row["trace"])
+            if (fingerprint(trace) != row["checksum"] or trace.get("contract") != "DecisionRevision/v1"
+                    or trace.get("decision_id") != decision_id or trace.get("company") != row["company"]):
+                raise ValueError("management decision trace integrity failure")
+            self._scope(actor, row["company"])
+            from .management import Management
+            manager = Management(self.brain)
+            issue = manager.issue(conn, row["issue_id"])
+            outcome = manager._latest(conn, issue, "OutcomeMeasurement/v1")
+            outcome_body = outcome["body"]
+            if outcome_body.get("measurement") != trace.get("measurement"):
+                raise ValueError("measured outcome does not match the approved decision measurement")
+            evidence_ids = outcome_body.get("evidence_ids") or [outcome_body.get("evidence_id")]
+            evidence_ids = [item for item in evidence_ids if item]
+            if not evidence_ids:
+                raise ValueError("measured outcome lacks source evidence")
+            evidence_kind = outcome_body.get("evidence_kind", "business_actual")
+            self._evidence(conn, evidence_ids, evidence_kind)
+            factors = []
+            for item in external_factors:
+                if (not isinstance(item, dict) or item.keys() != {"factor", "evidence_ids"}
+                        or not isinstance(item["factor"], str) or not item["factor"].strip()
+                        or not isinstance(item["evidence_ids"], list) or not item["evidence_ids"]):
+                    raise ValueError("each external factor requires supporting evidence")
+                records = self._evidence(conn, item["evidence_ids"])
+                if any(record["data"]["company"] != row["company"] for record in records):
+                    raise PermissionError("external factor evidence belongs to another company")
+                factors.append({"factor": item["factor"], "evidence_ids": sorted(item["evidence_ids"])})
+            factors.sort(key=lambda item: (item["factor"], item["evidence_ids"]))
+            execution_row = conn.execute(
+                "SELECT request_id,acknowledgement_id,claim_id,corroboration_id "
+                "FROM management_execution WHERE issue_id=?", (row["issue_id"],)).fetchone()
+            if execution_row is None or not execution_row["corroboration_id"]:
+                raise ValueError("independently corroborated execution is required")
+            corroboration = manager.artifact(conn, execution_row["corroboration_id"])
+            execution_reference = corroboration["body"]["receipt"]["external_reference"]
+            expected = Decimal(outcome_body["measurement"]["expected"])
+            actual = Decimal(outcome_body["observed_value"])
+            delta = actual - expected
+            forecast_accuracy = {"status": "NOT_ASSESSABLE",
+                                 "reason": "NO_LINKED_MULTI_PERIOD_FORECAST"}
+            learning_body = {
+                "decision_id": decision_id, "decision_checksum": row["checksum"],
+                "outcome_artifact_id": outcome["id"], "outcome_evidence_ids": evidence_ids,
+                "expected": str(expected), "actual": str(actual), "target_delta": str(delta),
+                "execution_reference": execution_reference,
+                "execution_corroboration_id": execution_row["corroboration_id"],
+                "forecast_accuracy": forecast_accuracy, "external_factors": factors,
+                "attribution": attribution, "learning_policy_publication": "NOT_AUTHORIZED"
+            }
+            learning_snapshot = snapshot(
+                self.brain, conn, actor, "decision_learning_input/v1", row["company"],
+                {"decision_id": decision_id, "decision_checksum": row["checksum"],
+                 "outcome_artifact_id": outcome["id"]}, learning_body)
+            result = {
+                "decision_id": decision_id, "decision_checksum": row["checksum"],
+                "outcome_artifact_id": outcome["id"], "outcome_evidence_ids": evidence_ids,
+                "expected": str(expected), "actual": str(actual), "target_delta": str(delta),
+                "execution": {"reference": execution_reference,
+                              "corroboration_artifact_id": execution_row["corroboration_id"],
+                              "status": "INDEPENDENTLY_CORROBORATED"},
+                "forecast_accuracy": forecast_accuracy, "external_factors": factors,
+                "attribution": attribution, "rationale": rationale,
+                "learning_input": {"snapshot_id": learning_snapshot["version"],
+                                   "state": "AWAITING_LEARNING_REVIEW",
+                                   "policy_publication": "NOT_AUTHORIZED"}
+            }
+            digest = fingerprint([decision_id, request_id, result])
+            saved = conn.execute(
+                "SELECT details FROM journal WHERE action='decision_quality_outcome' "
+                "AND reference=? ORDER BY sequence", (decision_id,)).fetchall()
+            for entry in saved:
+                previous = json.loads(entry["details"])
+                if previous.get("request_id") == request_id:
+                    if previous.get("digest") != digest:
+                        raise ValueError("quality request identifier reused with different input")
+                    return previous["result"]
+            if saved:
+                raise ValueError("realized decision quality is immutable once recorded")
+            self.brain.event(conn, actor, "learning_proposal_input", decision_id,
+                             {"snapshot_id": learning_snapshot["version"],
+                              "state": "AWAITING_LEARNING_REVIEW",
+                              "policy_publication": "NOT_AUTHORIZED"})
+            self.brain.event(conn, actor, "decision_quality_outcome", decision_id,
+                             {"request_id": request_id, "digest": digest, "result": result})
+            return result
+
+    def report_decision(self, actor, decision_id):
+        self.brain.require(actor, "reviewer", "auditor")
+        with self.brain.db.transaction() as conn:
+            row = conn.execute(
+                "SELECT d.checksum,d.trace,i.company FROM decisions d "
+                "JOIN general_decision_revisions r ON r.id=d.id "
+                "JOIN management_issues i ON i.id=r.issue_id WHERE d.id=?", (decision_id,)).fetchone()
+            if row is None:
+                raise ValueError("unknown management decision")
+            trace = json.loads(row["trace"])
+            if fingerprint(trace) != row["checksum"]:
+                raise ValueError("management decision trace integrity failure")
+            self._scope(actor, row["company"])
+            selected = conn.execute(
+                "SELECT snapshot_id FROM decision_quality_reviews WHERE decision_id=?", (decision_id,)).fetchone()
+            measured = conn.execute(
+                "SELECT details FROM journal WHERE action='decision_quality_outcome' "
+                "AND reference=? ORDER BY sequence DESC LIMIT 1", (decision_id,)).fetchone()
+            outcome = None
+            if measured:
+                receipt = json.loads(measured["details"])
+                if fingerprint([decision_id, receipt["request_id"], receipt["result"]]) != receipt["digest"]:
+                    raise ValueError("realized decision quality integrity failure")
+                outcome = receipt["result"]
+            return {"decision_id": decision_id,
+                    "quality_at_decision": self.read(actor, selected["snapshot_id"]) if selected else None,
+                    "outcome": outcome}
+
     @staticmethod
     def _workflow(conn, key):
         row = conn.execute("SELECT * FROM decision_workflows WHERE id=?", (key,)).fetchone()
