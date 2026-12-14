@@ -43,6 +43,8 @@ class ManagementEffectivenessTests(unittest.TestCase):
         inputs = {"period_start": "2026-11-01", "period_end": "2026-11-30",
                   "as_of": "2026-12-01", "captured": {"cases": cases, "issues": []}}
         result = self.service._compute(inputs)
+        self.assertEqual(result["counts"]["planned"], 10)
+        self.assertEqual(result["counts"]["planned_cases"], 10)
         self.assertEqual(result["counts"]["assigned"], 10)
         self.assertEqual(result["counts"]["measured"], 8)
         self.assertEqual(result["counts"]["achieved"], 5)
@@ -163,6 +165,25 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertEqual(after["result"]["counts"]["measured"], 1)
         self.assertEqual(after["result"]["counts"]["achieved"], 1)
         self.assertEqual(self.service.read("auditor", before["id"])["result"]["counts"]["measured"], 0)
+
+    def test_incomplete_period_is_reported_and_future_case_state_is_not_leaked(self):
+        trace = {"engine": "brain.replenishment/v1",
+                 "evidence": {"data": {"company": "A", "product": "P", "day": "2026-12-01"}}}
+        with self.brain.db.transaction() as conn:
+            conn.execute("INSERT INTO decisions(id,trace,checksum) VALUES(?,?,?)",
+                         ("decision-future-state", stable(trace), fingerprint(trace)))
+            conn.execute("INSERT INTO management_cases VALUES(?,?,?,?,?,?,?,?,?,?)",
+                         ("case-future-state", "decision-future-state", "owner-1", "sales",
+                          "2026-12-20", "100", "MINIMUM", "APPROVED", "reviewer", None))
+            self.brain.event(conn, "reviewer", "case_approve", "case-future-state", {},
+                             recorded_at="2026-12-20T12:00:00Z")
+        report = self.service.evaluate("auditor", "A", "2026-12-01", "2026-12-31",
+                                       "2026-12-14", "D11-INCOMPLETE-PERIOD")
+        self.assertEqual(report["result"]["period"]["status"], "INCOMPLETE")
+        self.assertEqual(report["result"]["counts"]["planned"], 1)
+        self.assertEqual(report["result"]["counts"]["assigned"], 0)
+        self.assertEqual(report["result"]["counts"]["unknown_historical_state"], 1)
+        self.assertEqual(report["result"]["observations"][0]["state"], "UNKNOWN_HISTORY")
 
     def test_me06_snapshot_is_immutable_idempotent_and_replayable(self):
         first = self.service.evaluate("auditor", "A", "2026-11-01", "2026-11-30",
