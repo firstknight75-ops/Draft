@@ -156,5 +156,6 @@ class ConflictEngine(Intelligence):
             inputs = {"horizon": horizon, "company": company, "capacity": capacity,
                       "issues": issues, "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
                       "policy_version": policy_version, "context_version": context_version}
-            return snapshot(self.brain, self.brain.db.connection, actor, "conflict_diagnostics/v1",
-                            company, inputs, result)
+            with self.brain.db.transaction() as conn:
+                return snapshot(self.brain, conn, actor, "conflict_diagnostics/v1",
+                                company, inputs, result)
