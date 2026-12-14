@@ -170,12 +170,21 @@ class Intelligence:
                                   "evidence_ids": inputs["alternatives"][item["alternative"]]["evidence_ids"]}
                                  for item in result["alternatives"]]}
 
-    def evaluate(self, actor, company, strategy, alternatives):
+    def evaluate(self, actor, company, strategy, alternatives, constraints=None,
+                 policy_version=None, context_version=None):
         self._scope(actor, company)
         if not isinstance(strategy, dict) or not strategy:
             raise ValueError("strategy objectives required")
         if not isinstance(alternatives, dict) or not 2 <= len(alternatives) <= 100:
             raise ValueError("at least two named alternatives required")
+        if constraints is None:
+            constraints = []
+        if not isinstance(constraints, list) or len(constraints) > 500:
+            raise ValueError("constraints must be a bounded list")
+        if policy_version is not None and (not isinstance(policy_version, str) or not policy_version.strip()):
+            raise ValueError("policy version must be nonblank")
+        if context_version is not None and (not isinstance(context_version, str) or not context_version.strip()):
+            raise ValueError("context version must be nonblank")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
             objectives = {}
@@ -202,6 +211,32 @@ class Intelligence:
                 weights[(horizon, row["priority"])] += weight
             if any(total != 1 for total in weights.values()):
                 raise ValueError("weights in each horizon and priority group must sum to one")
+            normalized_constraints = []
+            constraint_ids = set()
+            for constraint in constraints:
+                if (not isinstance(constraint, dict) or constraint.keys() != {
+                        "constraint_id", "objective_id", "operator", "bound", "unit", "horizon",
+                        "source", "mandatory"}):
+                    raise ValueError("invalid strategic constraint contract")
+                cid, objective_id = constraint["constraint_id"], constraint["objective_id"]
+                if (not isinstance(cid, str) or not cid.strip() or cid in constraint_ids
+                        or objective_id not in objectives
+                        or constraint["operator"] not in ("<=", ">=", "==")
+                        or not isinstance(constraint["unit"], str) or not constraint["unit"].strip()
+                        or not isinstance(constraint["horizon"], str) or not constraint["horizon"].strip()
+                        or not isinstance(constraint["source"], str) or not constraint["source"].strip()
+                        or type(constraint["mandatory"]) is not bool):
+                    raise ValueError("invalid strategic constraint identity or policy")
+                objective = strategy[objective_id]
+                if constraint["unit"] != objective["unit"] or constraint["horizon"] != objective["horizon"]:
+                    raise ValueError("constraint unit and horizon must match its objective")
+                bound = number(constraint["bound"], signed=True)
+                normalized_constraints.append({**constraint, "bound": str(bound)})
+                constraint_ids.add(cid)
+            normalized_constraints.sort(key=lambda item: item["constraint_id"])
+            active_policy_version = policy_version or fingerprint({
+                "strategy": strategy, "constraints": normalized_constraints,
+                "contract": "strategic-priority-groups/v2"})
             horizon_order = sorted(horizons)
             priorities_by_horizon = {
                 horizon: sorted(priority for (group_horizon, priority) in weights if group_horizon == horizon)
@@ -224,6 +259,24 @@ class Intelligence:
                 missing_by_horizon = {h: [] for h in horizon_order}
                 violations_by_horizon = {h: [] for h in horizon_order}
                 contributions = {}
+                constraint_checks = []
+                constraint_missing = {h: [] for h in horizon_order}
+                constraint_violations = {h: [] for h in horizon_order}
+                for constraint in normalized_constraints:
+                    value = row["effects"].get(constraint["objective_id"])
+                    if value is None:
+                        check = {**constraint, "actual": None, "status": "UNKNOWN"}
+                        constraint_missing[constraint["horizon"]].append(constraint["constraint_id"])
+                    else:
+                        actual = number(value, signed=True)
+                        bound = Decimal(constraint["bound"])
+                        passed = (actual <= bound if constraint["operator"] == "<=" else
+                                  actual >= bound if constraint["operator"] == ">=" else actual == bound)
+                        check = {**constraint, "actual": str(actual),
+                                 "status": "PASS" if passed else "VIOLATED"}
+                        if not passed and constraint["mandatory"]:
+                            constraint_violations[constraint["horizon"]].append(constraint["constraint_id"])
+                    constraint_checks.append(check)
                 for key, (reference, scale, weight, minimum, maximum, horizon) in objectives.items():
                     value = row["effects"].get(key)
                     if value is None:
@@ -245,18 +298,22 @@ class Intelligence:
                                           "direction": objective["direction"]}
                 horizon_results = {}
                 for horizon in horizon_order:
-                    missing = missing_by_horizon[horizon]
-                    violations = violations_by_horizon[horizon]
+                    missing = sorted([*missing_by_horizon[horizon], *constraint_missing[horizon]])
+                    violations = sorted([*violations_by_horizon[horizon], *constraint_violations[horizon]])
                     horizon_results[horizon] = {
                         "scores": [str(scores[horizon][p]) for p in priorities_by_horizon[horizon]],
                         "priority_order": priorities_by_horizon[horizon],
                         "missing": missing, "violations": violations,
+                        "constraint_checks": [item for item in constraint_checks if item["horizon"] == horizon],
                         "status": "INFEASIBLE" if violations else ("INSUFFICIENT" if missing else "FEASIBLE")
                     }
-                missing_all = sorted(key for values in missing_by_horizon.values() for key in values)
-                violations_all = sorted(key for values in violations_by_horizon.values() for key in values)
+                missing_all = sorted([*(key for values in missing_by_horizon.values() for key in values),
+                                       *(key for values in constraint_missing.values() for key in values)])
+                violations_all = sorted([*(key for values in violations_by_horizon.values() for key in values),
+                                         *(key for values in constraint_violations.values() for key in values)])
                 legacy_scores = (horizon_results[horizon_order[0]]["scores"] if len(horizon_order) == 1 else None)
                 evaluated.append({"alternative": name, "missing": missing_all, "violations": violations_all,
+                                  "constraint_checks": constraint_checks,
                                   "contributions": contributions, "scores": legacy_scores,
                                   "scores_by_horizon": {h: horizon_results[h]["scores"] for h in horizon_order},
                                   "horizons": horizon_results,
@@ -285,7 +342,8 @@ class Intelligence:
             priority_order = priorities_by_horizon[horizon_order[0]] if single_horizon else priorities_by_horizon
             return snapshot(self.brain, conn, actor, "strategic_scenario/v1", company,
                             {"strategy": strategy, "strategy_version": fingerprint(strategy),
-                             "alternatives": alternatives},
+                             "policy_version": active_policy_version, "context_version": context_version,
+                             "constraints": normalized_constraints, "alternatives": alternatives},
                             {"alternatives": evaluated, "priority_order": priority_order,
                              "horizon_order": horizon_order, "ranking": ranking,
                              "ranking_by_horizon": ranking_by_horizon,
