@@ -38,6 +38,74 @@ class TypedEventContractTests(unittest.TestCase):
         event.update(changes)
         return event
 
+    def _strategic_fixture(self):
+        evidence = self.brain.ingest("operator", "demand_actual", "strategy-fixture", [{
+            "company": "A", "product": "STRATEGY-P", "day": "2026-12-01", "units": "1"
+        }], {"company": "company", "product": "product", "day": "day", "units": "units"},
+           "2026-12-13")["records"][0]["id"]
+        strategy = {
+            "sales": {"unit": "IQD", "horizon": "short", "direction": "maximize",
+                      "reference": "100", "scale": "100", "weight": "0.4",
+                      "priority": 1, "minimum": None, "maximum": None},
+            "margin": {"unit": "percent", "horizon": "short", "direction": "maximize",
+                       "reference": "10", "scale": "2", "weight": "0.3",
+                       "priority": 1, "minimum": None, "maximum": None},
+            "cash": {"unit": "IQD", "horizon": "short", "direction": "maximize",
+                     "reference": "20", "scale": "20", "weight": "0.3",
+                     "priority": 1, "minimum": None, "maximum": None}
+        }
+        constraints = [
+            {"constraint_id": "MIN-MARGIN", "objective_id": "margin", "operator": ">=",
+             "bound": "10", "unit": "percent", "horizon": "short",
+             "source": "approved-finance-policy/v1", "mandatory": True},
+            {"constraint_id": "MIN-CASH", "objective_id": "cash", "operator": ">=",
+             "bound": "20", "unit": "IQD", "horizon": "short",
+             "source": "approved-liquidity-policy/v1", "mandatory": True}
+        ]
+        alternatives = {
+            "high-sales-noncompliant": {"effects": {"sales": "180", "margin": "8", "cash": "10"},
+                                        "evidence_ids": [evidence], "assumptions": ["forecast case"]},
+            "compliant": {"effects": {"sales": "120", "margin": "12", "cash": "25"},
+                          "evidence_ids": [evidence], "assumptions": ["forecast case"]}
+        }
+        return evidence, strategy, constraints, alternatives
+
+    def test_strategic_alignment_applies_hard_margin_and_liquidity_constraints(self):
+        from rc3.independent.intelligence import Intelligence
+        _, strategy, constraints, alternatives = self._strategic_fixture()
+        result = Intelligence(self.brain).evaluate(
+            "operator", "A", strategy, alternatives, constraints,
+            policy_version="approved-strategy/v7", context_version="context/42")
+        self.assertEqual(result["result"]["ranking"], ["compliant"])
+        rejected = next(x for x in result["result"]["alternatives"]
+                        if x["alternative"] == "high-sales-noncompliant")
+        self.assertEqual(rejected["status"], "INFEASIBLE")
+        self.assertEqual(set(rejected["violations"]), {"MIN-MARGIN", "MIN-CASH"})
+        self.assertEqual(result["inputs"]["policy_version"], "approved-strategy/v7")
+        explanation = Intelligence(self.brain).explain("reviewer", result["version"])
+        self.assertEqual(explanation["policy_version"], "approved-strategy/v7")
+        self.assertEqual(explanation["context_version"], "context/42")
+
+    def test_strategic_alignment_is_order_invariant_and_missing_hard_input_blocks_rank(self):
+        from rc3.independent.intelligence import Intelligence
+        _, strategy, constraints, alternatives = self._strategic_fixture()
+        engine = Intelligence(self.brain)
+        first = engine.evaluate("operator", "A", strategy, alternatives, constraints)
+        reversed_alternatives = dict(reversed(list(alternatives.items())))
+        second = engine.evaluate("operator", "A", dict(reversed(list(strategy.items()))),
+                                 reversed_alternatives, list(reversed(constraints)))
+        self.assertEqual(first["version"], second["version"])
+        incomplete = {"missing-liquidity": {
+            "effects": {"sales": "200", "margin": "15"},
+            "evidence_ids": alternatives["compliant"]["evidence_ids"],
+            "assumptions": ["cash evidence not supplied"]
+        }, "complete": alternatives["compliant"]}
+        result = engine.evaluate("operator", "A", strategy, incomplete, constraints)
+        self.assertEqual(result["result"]["ranking"], ["complete"])
+        missing = next(x for x in result["result"]["alternatives"] if x["alternative"] == "missing-liquidity")
+        self.assertEqual(missing["status"], "INSUFFICIENT")
+        self.assertIn("MIN-CASH", missing["missing"])
+
     def test_registry_contains_all_thirteen_named_types(self):
         self.assertEqual(len(EVENTS), 13)
         self.assertIn("EvidenceConflictDetected", EVENTS)
