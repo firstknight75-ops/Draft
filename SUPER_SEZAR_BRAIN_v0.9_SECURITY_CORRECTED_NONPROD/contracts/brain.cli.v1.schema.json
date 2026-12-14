@@ -55,6 +55,7 @@
             "conflict_explain",
             "intelligence_snapshot",
             "quality_review",
+            "quality_measure",
             "quality_report",
             "workflow_enqueue",
             "workflow_step",
