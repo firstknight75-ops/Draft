@@ -11,6 +11,7 @@ from rc3.util import now_iso
 from .data import fingerprint, stable
 from .management import Management
 from .measurement import validate_evidence
+from .engine import DECISIONS, decision_kind
 from .operations import Cases
 
 
@@ -55,12 +56,16 @@ class ManagementEffectiveness:
                 continue
             if owner and item["owner"] != owner:
                 continue
-            outcome, outcome_error = None, None
+            outcome, outcome_error, outcome_lineage = None, None, {}
             if item["outcome_id"]:
                 try:
                     outcome = case_service._outcome(conn, item, item["outcome_id"], verify_authority=True)
                     if outcome["day"] > as_of:
                         outcome = None
+                    else:
+                        evidence_kind = DECISIONS[decision_kind(trace)][3]
+                        source_record = self.brain.evidence(conn, item["outcome_id"], evidence_kind, historical=True)
+                        outcome_lineage[item["outcome_id"]] = source_record.get("lineage")
                 except (ValueError, PermissionError, KeyError, TypeError) as exc:
                     outcome_error = type(exc).__name__
             workflow = conn.execute(
@@ -90,7 +95,7 @@ class ManagementEffectiveness:
                 "department": item["department"], "due_day": item["due_day"], "target": item["target"],
                 "objective": item["objective"], "state": item["state"], "state_at_cutoff": state_at_cutoff,
                 "state_history_complete": history_complete, "outcome_id": item["outcome_id"],
-                "outcome": outcome, "outcome_error": outcome_error,
+                "outcome": outcome, "outcome_error": outcome_error, "outcome_lineage": outcome_lineage,
                 "workflow_state": workflow["state"] if workflow else None,
                 "assigned_at": assigned_at, "completed_at": completed_at,
                 "unit": outcome.get("unit") if outcome else None,
@@ -126,7 +131,7 @@ class ManagementEffectiveness:
                     if fingerprint(decision) != decision_row["checksum"]:
                         raise ValueError("management decision integrity failure")
             outcome = by_kind.get("OutcomeMeasurement/v1", {}).get("body")
-            outcome_error = None
+            outcome_error, outcome_lineage = None, {}
             if outcome:
                 measured_on = outcome.get("observed_on")
                 if measured_on and measured_on > as_of:
@@ -134,6 +139,11 @@ class ManagementEffectiveness:
                 else:
                     try:
                         validate_evidence(self.brain, conn, outcome)
+                        evidence_kind = outcome.get("evidence_kind", "business_actual")
+                        evidence_ids = outcome.get("evidence_ids") or [outcome["evidence_id"]]
+                        for evidence_id in evidence_ids:
+                            source_record = self.brain.evidence(conn, evidence_id, evidence_kind, historical=True)
+                            outcome_lineage[evidence_id] = source_record.get("lineage")
                     except (ValueError, PermissionError, KeyError, TypeError) as exc:
                         outcome = None
                         outcome_error = type(exc).__name__
@@ -144,7 +154,8 @@ class ManagementEffectiveness:
                 "state": row["stage"], "assigned": bool(assignment),
                 "approved": "Approval/v1" in by_kind, "executed": "ExecutionReceipt/v1" in by_kind,
                 "outcome": outcome, "outcome_id": by_kind.get("OutcomeMeasurement/v1", {}).get("id"),
-                "outcome_error": outcome_error, "objective": (decision or {}).get("measurement", {}).get("objective"),
+                "outcome_error": outcome_error, "outcome_lineage": outcome_lineage,
+                "objective": (decision or {}).get("measurement", {}).get("objective"),
                 "target": (decision or {}).get("measurement", {}).get("target"),
                 "unit": (decision or {}).get("measurement", {}).get("unit"),
                 "metric": (decision or {}).get("measurement", {}).get("metric"),
@@ -189,6 +200,7 @@ class ManagementEffectiveness:
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
                 "objective": item["objective"], "metric": item["metric"],
                 "evidence_ids": [item["outcome_id"]] if measured else [],
+                "evidence_lineage": item.get("outcome_lineage", {}),
                 "reason": item["outcome_error"] or ("OUTCOME_NOT_RECORDED" if not measured else None),
                 "decision_id": item["decision_id"], "causality": "not established",
                 "assigned_at": item["assigned_at"], "completed_at": item["completed_at"],
@@ -223,7 +235,7 @@ class ManagementEffectiveness:
                                 and item["state"] not in TERMINAL and not measured),
                 "due_day": item["due_day"], "target": item["target"], "unit": item["unit"],
                 "objective": item["objective"], "metric": item["metric"],
-                "evidence_ids": item["evidence_ids"],
+                "evidence_ids": item["evidence_ids"], "evidence_lineage": item.get("outcome_lineage", {}),
                 "reason": reason or (None if measured else "OUTCOME_NOT_RECORDED"),
                 "decision_id": item["decision_id"], "causality": item["causality"],
                 "assigned_at": None, "completed_at": None,
