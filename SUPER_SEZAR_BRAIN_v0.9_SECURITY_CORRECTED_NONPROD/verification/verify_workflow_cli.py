@@ -240,8 +240,12 @@ def verify():
         assert quality_report["outcome"]["attribution"] == "UNKNOWN"
         learning = {"decision_id": recommendation["decision_id"], "observed_id": outcome,
                     "case_id": case, "policy": {"service_level_z": "0", "review_period_days": "1"},
-                    "checks": [{"evidence_id": evidence, "candidate": "REPLENISH"}]}
-        assert call("operator", "propose", learning)["version"]
+                    "checks": [{"evidence_id": evidence, "candidate": "REPLENISH"}],
+                    "quality_input_snapshot_id": quality_outcome["learning_input"]["snapshot_id"]}
+        proposal_version = call("operator", "propose", learning)["version"]
+        proposal = call("auditor", "learning_proposal_read", {"version": proposal_version})
+        assert proposal["artifact"]["quality_assessment"]["snapshot_id"] == quality_outcome["learning_input"]["snapshot_id"]
+        assert proposal["artifact"]["quality_assessment"]["body"]["attribution"] == "UNKNOWN"
         periods = ["2026-12"]
         capacities = {"2026-12": {"team": "5"}}
         initiatives = {
