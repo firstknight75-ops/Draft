@@ -283,6 +283,18 @@ class ManagementEffectivenessTests(unittest.TestCase):
         self.assertTrue(state["approved"])
         self.assertIsNone(state["measurement_event"])
         self.assertEqual(state["state"], "APPROVED")
+        item = self.case("R1-FULL-LIFECYCLE", actual=None, state="APPROVED")
+        item.update({"state_at_cutoff": state["state"], "assigned": state["assigned"],
+                     "approved": state["approved"], "executed_at": "2026-12-03T11:00:00Z",
+                     "assigned_at": state["assigned_at"], "completed_at": None})
+        result = self.service._compute({"period_start": "2026-12-01", "period_end": "2026-12-31",
+            "as_of": "2026-12-03", "captured": {"cases": [item], "issues": []}})
+        observation = result["observations"][0]
+        self.assertTrue(observation["assigned"])
+        self.assertTrue(observation["approved"])
+        self.assertTrue(observation["executed"])
+        self.assertFalse(observation["measured"])
+        self.assertIsNone(observation["achieved"])
 
     def test_r1_12_snapshot_replay_remains_stable_after_future_journal_event(self):
         trace = {"engine": "brain.replenishment/v1",
