@@ -270,7 +270,8 @@ class Intelligence:
                     value = row["effects"].get(constraint["objective_id"])
                     if value is None:
                         check = {**constraint, "actual": None, "status": "UNKNOWN"}
-                        constraint_missing[constraint["horizon"]].append(constraint["constraint_id"])
+                        if constraint["mandatory"]:
+                            constraint_missing[constraint["horizon"]].append(constraint["constraint_id"])
                     else:
                         actual = number(value, signed=True)
                         bound = Decimal(constraint["bound"])
