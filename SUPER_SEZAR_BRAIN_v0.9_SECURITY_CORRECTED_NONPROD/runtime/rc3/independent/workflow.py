@@ -58,7 +58,7 @@ class DecisionWorkflow:
         item = connection.execute("SELECT * FROM decision_workflows WHERE id=?", (workflow_id,)).fetchone()
         if (item["revision"] if item is not None else 0) != expected_revision:
             raise ValueError("stale workflow revision")
-        if self.brain.require_interest_declaration and action in ("approve", "reject", "supersede"):
+        if self.brain.require_interest_declaration and action in ("approve", "reject", "supersede", "evaluate_outcome"):
             if item is None or not item["decision_id"]:
                 raise ValueError("decision required for interest screening")
             decision = connection.execute("SELECT checksum,trace FROM decisions WHERE id=?",
