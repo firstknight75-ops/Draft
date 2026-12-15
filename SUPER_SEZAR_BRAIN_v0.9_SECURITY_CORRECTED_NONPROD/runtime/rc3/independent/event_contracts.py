@@ -14,6 +14,7 @@ EVENTS = {
     "DecisionRejected": ("reviewer", {"workflow_id", "expected_revision"}, {"reason"}),
     "DecisionExecuted": ("operator", {"workflow_id", "expected_revision", "execution_ref"}, {"execution_evidence_id"}),
     "DecisionOutcomeMeasured": ("reviewer", {"workflow_id", "expected_revision", "case_id"}, set()),
+    "DecisionSuperseded": ("reviewer", {"workflow_id", "expected_revision", "replacement_id"}, set()),
     "EvidenceConflictDetected": ("reviewer", {"conflict_id"}, {"reason"}),
 }
 COMMON = {"event_id", "event_type", "schema_version", "company_id", "actor_id",
