@@ -3,7 +3,8 @@ from decimal import Decimal, localcontext
 from graphlib import CycleError, TopologicalSorter
 
 from .data import fingerprint
-from .intelligence import Intelligence, number, require_current_snapshot, snapshot
+from .intelligence import (Intelligence, number, require_context_assessment,
+                           require_current_snapshot, snapshot)
 
 
 class Portfolio(Intelligence):
@@ -30,37 +31,9 @@ class Portfolio(Intelligence):
             raise ValueError("approved deployment policy requires a current enterprise context assessment")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
-            context_assessment = None
-            if context_assessment_version is not None:
-                saved = conn.execute(
-                    "SELECT company,kind,body FROM intelligence_snapshots WHERE id=?",
-                    (context_assessment_version,)
-                ).fetchone()
-                if saved is None or saved["company"] != company or saved["kind"] != "enterprise_context_completeness/v1":
-                    raise ValueError("unknown or out-of-scope enterprise context assessment")
-                assessment_body = json.loads(saved["body"])
-                if fingerprint(assessment_body) != context_assessment_version:
-                    raise ValueError("enterprise context assessment integrity failure")
-                assessment = assessment_body["result"]
-                if assessment.get("decision_eligibility") != "ELIGIBLE_FOR_CONTEXT_USE":
-                    raise ValueError("portfolio blocked by incomplete critical enterprise context")
-                revisions = assessment.get("context_revisions")
-                if not isinstance(revisions, list) or not revisions:
-                    raise ValueError("enterprise context assessment has no version-bound context")
-                for revision in revisions:
-                    active = conn.execute(
-                        "SELECT revision,snapshot_id FROM active_enterprise_context "
-                        "WHERE company=? AND dimension=? AND entity_type=? AND entity_id=?",
-                        (company, revision["dimension"], revision["entity_type"], revision["entity_id"])
-                    ).fetchone()
-                    if active is None or active["revision"] != revision["revision"] or active["snapshot_id"] != revision["snapshot_id"]:
-                        raise ValueError("enterprise context changed after completeness assessment")
-                context_assessment = {
-                    "version": context_assessment_version,
-                    "context_revisions": revisions,
-                    "coverage_percent": assessment["coverage_percent"],
-                    "critical_coverage_percent": assessment["critical_coverage_percent"],
-                }
+            context_assessment = require_context_assessment(
+                self.brain, conn, company, context_assessment_version, "portfolio"
+            )
             graph, values, attention, demand, attention_factors = {}, {}, {}, {}, {}
             limits = {key: number(value) for key, value in capacity.items()}
             base_fields = {"value", "attention", "resources", "requires", "evidence_ids"}
