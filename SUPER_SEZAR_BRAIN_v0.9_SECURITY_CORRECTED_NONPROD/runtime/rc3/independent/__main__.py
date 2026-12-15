@@ -25,6 +25,7 @@ from .workflow import DecisionWorkflow
 from .intelligence import Intelligence
 from .portfolio import Portfolio
 from .quality import Quality
+from .interests import DecisionInterests
 from .orchestration import WorkflowInbox
 from .model_governance import ForecastGovernance
 from .governance_queue import GovernanceQueue
@@ -115,6 +116,8 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
         "quality_review_decision": Quality(brain).review_decision,
         "quality_measure_decision": Quality(brain).measure_decision,
         "quality_report_decision": Quality(brain).report_decision,
+        "interest_declare": DecisionInterests(brain).declare,
+        "interest_read": DecisionInterests(brain).read,
         "workflow_enqueue": WorkflowInbox(brain).enqueue,
         "workflow_step": WorkflowInbox(brain).step,
         "event_submit": lambda actor, **data: (WorkflowInbox(brain).enqueue_typed(actor, data["envelope"]) if "envelope" in data else WorkflowInbox(brain).enqueue(actor, **data)),
