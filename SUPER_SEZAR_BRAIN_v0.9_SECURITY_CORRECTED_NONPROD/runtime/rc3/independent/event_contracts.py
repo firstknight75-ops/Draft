@@ -1,4 +1,5 @@
 """Versioned typed event envelope contracts for the durable Brain inbox."""
+from datetime import datetime
 from .data import fingerprint
 
 EVENTS = {
@@ -53,4 +54,52 @@ def validate_envelope(envelope, company, actor, role):
         raise ValueError("invalid event priority")
     if "entity_revision" in envelope and (type(envelope["entity_revision"]) is not int or envelope["entity_revision"] < 0):
         raise ValueError("invalid entity revision")
+    for field in ("correlation_id", "causation_id"):
+        value = envelope.get(field)
+        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 128):
+            raise ValueError("invalid event correlation or causation identifier")
+    if envelope.get("causation_id") == envelope["event_id"]:
+        raise ValueError("an event cannot cause itself")
+    if ("entity_type" in envelope) != ("entity_id" in envelope):
+        raise ValueError("event entity type and identifier must be supplied together")
+    for field in ("entity_type", "entity_id"):
+        value = envelope.get(field)
+        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 128):
+            raise ValueError("invalid event entity identity")
+    timestamps = {}
+    for field in ("occurred_at", "received_at"):
+        if field not in envelope:
+            continue
+        value = envelope[field]
+        if not isinstance(value, str) or not value.strip() or len(value) > 64:
+            raise ValueError("invalid event timestamp")
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("invalid event timestamp") from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("event timestamps must include a timezone")
+        timestamps[field] = parsed
+    if ("occurred_at" in timestamps and "received_at" in timestamps
+            and timestamps["received_at"] < timestamps["occurred_at"]):
+        raise ValueError("event received_at precedes occurred_at")
+    payload = envelope["payload"]
+    for field in ("workflow_id", "evidence_id", "kind", "owner", "department",
+                  "requirement_id", "entity_type", "entity_id", "evidence_kind",
+                  "decision_id", "case_id", "outcome_id", "replacement_id",
+                  "execution_ref", "conflict_id", "dimension", "reason"):
+        value = payload.get(field)
+        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 512):
+            raise ValueError("invalid typed event payload identifier")
+    for field in ("expected_revision", "revision", "window", "horizon", "due_day"):
+        value = payload.get(field)
+        if value is not None and (type(value) is not int or value < 0):
+            raise ValueError("invalid typed event payload integer")
+    if envelope["event_type"] == "ForecastRequested":
+        ids = payload["evidence_ids"]
+        if (not isinstance(ids, list) or not ids
+                or any(not isinstance(item, str) or not item.strip() or len(item) > 128 for item in ids)
+                or type(payload["window"]) is not int or payload["window"] < 1
+                or type(payload["horizon"]) is not int or payload["horizon"] < 1):
+            raise ValueError("invalid forecast request payload")
     return fingerprint(envelope)
