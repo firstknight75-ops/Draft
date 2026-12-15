@@ -101,6 +101,7 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
         "schedule_evaluate": Scheduling(brain).evaluate,
         "schedule_explain": Scheduling(brain).explain,
         "intelligence_snapshot": intelligence.read,
+        "context_completeness_assess": lambda actor, **data: __import__("rc3.independent.context", fromlist=["EnterpriseContext"]).EnterpriseContext(brain).assess_completeness(actor, **data),
         "quality_review": Quality(brain).review,
         "quality_measure": Quality(brain).measure,
         "quality_report": Quality(brain).report,
