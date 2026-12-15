@@ -949,6 +949,37 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(execution["state"], "COMPLETED")
         self.assertEqual(execution["receipt"]["workflow"]["state"], "EXECUTED")
 
+    def test_typed_events_cover_draft_evaluate_recommend_and_approval(self):
+        evidence = self.brain.ingest("operator", "inventory", "typed-lifecycle-fixture", [{
+            "company": "A", "product": "P-TYPED-LIFECYCLE", "day": "2026-12-01",
+            "on_hand": "12", "average_daily_demand": "5",
+            "demand_sd_daily": "1", "lead_time_days": "3"
+        }], {"company": "company", "product": "product", "day": "day",
+             "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+             "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
+           "2026-12-13")["records"][0]["id"]
+        events = [
+            ("DecisionDrafted", "typed-draft", "operator", 0,
+             {"workflow_id": "WF-TYPED-LIFECYCLE", "expected_revision": 0,
+              "evidence_id": evidence, "kind": "inventory"}),
+            ("DecisionEvaluated", "typed-evaluate", "operator", 1,
+             {"workflow_id": "WF-TYPED-LIFECYCLE", "expected_revision": 1}),
+            ("DecisionRecommended", "typed-recommend", "operator", 2,
+             {"workflow_id": "WF-TYPED-LIFECYCLE", "expected_revision": 2}),
+            ("DecisionApproved", "typed-approve", "reviewer", 3,
+             {"workflow_id": "WF-TYPED-LIFECYCLE", "expected_revision": 3}),
+        ]
+        expected = ["DRAFT", "EVALUATED", "RECOMMENDED", "APPROVED"]
+        for index, (kind, event_id, actor, revision, payload) in enumerate(events):
+            event = self.envelope(event_id=event_id, event_type=kind,
+                                  idempotency_key=event_id + "-key", actor_id=actor,
+                                  payload=payload)
+            self.inbox.enqueue_typed(actor, event)
+            result = self.inbox.step("auditor")
+            self.assertEqual(result["state"], "COMPLETED")
+            self.assertEqual(result["receipt"]["workflow"]["state"], expected[index])
+            self.assertEqual(result["receipt"]["workflow"]["revision"], revision + 1)
+
     def test_outcome_recorded_and_measured_events_use_case_and_decision_engines(self):
         evidence = self.brain.ingest("operator", "inventory", "fixture", [{
             "company": "A", "product": "P-OUT", "day": "2026-12-01",
