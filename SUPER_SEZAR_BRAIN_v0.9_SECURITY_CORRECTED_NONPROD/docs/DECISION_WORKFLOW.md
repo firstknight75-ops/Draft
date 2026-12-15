@@ -129,3 +129,10 @@ that a deployment has completed conflict-of-interest governance. A no-conflict
 declaration is an accountable attestation, not proof that no undisclosed
 interest exists; organizations remain responsible for defining disclosure
 coverage, sanctions, and independent investigation.
+
+
+A later-discovered interest is recorded as a new immutable declaration revision;
+it does not overwrite the original no-conflict attestation. Once any
+`INTEREST_DISCLOSED` declaration exists for a principal and decision revision,
+that principal remains recused for that decision. A subsequent self-issued
+no-conflict declaration cannot reverse the recusal.
