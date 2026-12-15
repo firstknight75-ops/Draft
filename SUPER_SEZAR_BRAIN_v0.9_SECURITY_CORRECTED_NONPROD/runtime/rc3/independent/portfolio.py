@@ -45,7 +45,9 @@ class Portfolio(Intelligence):
                 if strategy_bundle["kind"] != "strategic_scenario/v1" or strategy_bundle["company"] != company:
                     raise ValueError("portfolio strategy source must be a strategic scenario for this company")
                 strategy_result = strategy_bundle["result"]
-                horizon_eligible = strategy_result.get("recommendation_eligible_by_horizon", {}).get(horizon)
+                horizon_eligibility = strategy_result.get("recommendation_eligible_by_horizon")
+                horizon_eligible = (horizon_eligibility.get(horizon)
+                                    if isinstance(horizon_eligibility, dict) else None)
                 if horizon_eligible is not True:
                     raise PermissionError("portfolio requires an approved strategic scenario for the same horizon")
                 if strategy_result.get("policy_approval_status") != "APPROVED":
@@ -101,6 +103,9 @@ class Portfolio(Intelligence):
                     objective_rows = [strategy_definition[item] for item in objective_ids]
                     if any(item.get("horizon") != horizon for item in objective_rows):
                         raise ValueError("decision objectives must match the portfolio horizon")
+                    if row.get("department") is not None and (
+                            not isinstance(row["department"], str) or not row["department"].strip()):
+                        raise ValueError("decision department must be a nonblank identifier")
                     department_objectives = {
                         item.get("department") for item in objective_rows
                         if item.get("scope", "ENTERPRISE") == "DEPARTMENT"
@@ -109,9 +114,6 @@ class Portfolio(Intelligence):
                             len(department_objectives) != 1
                             or row.get("department") not in department_objectives):
                         raise ValueError("decision department must match its linked department objectives")
-                    if row.get("department") is not None and (
-                            not isinstance(row["department"], str) or not row["department"].strip()):
-                        raise ValueError("decision department must be a nonblank identifier")
                     total_weight = sum((number(item["weight"]) for item in objective_rows), Decimal(0))
                     if total_weight <= 0:
                         raise ValueError("linked strategic objectives must have positive combined weight")
