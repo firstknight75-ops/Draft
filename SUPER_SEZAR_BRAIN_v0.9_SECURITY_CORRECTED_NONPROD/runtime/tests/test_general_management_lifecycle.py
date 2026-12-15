@@ -204,6 +204,7 @@ class ManagementAcceptance(unittest.TestCase):
         portfolio_policy = {
             "horizon": "day", "unit": "IQD", "capacity": capacities, "decisions": decisions,
             "conflicts": [], "conflict_snapshot_id": conflict["version"],
+            "strategy_snapshot_id": strategy["version"],
             "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
             "context_version": context_version,
         }
