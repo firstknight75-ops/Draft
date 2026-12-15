@@ -94,7 +94,7 @@ class Confidence:
                 authority = "DECLARED_ONLY"
                 if record.get("signed_export"):
                     try:
-                        require_authority(self.brain, connection, record, kind)
+                        require_authority(self.brain, connection, record, kind, mandatory=True)
                         authority = "AUTHENTICATED"
                     except PermissionError:
                         authority = "UNAUTHORIZED"

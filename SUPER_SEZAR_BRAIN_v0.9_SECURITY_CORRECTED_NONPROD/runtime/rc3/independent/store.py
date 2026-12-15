@@ -275,7 +275,10 @@ class Brain:
 
     def _current_trace(self, connection, evidence_id, kind):
         evidence = self.evidence(connection, evidence_id, kind)
-        require_authority(self, connection, evidence, kind)
+        # A signed receipt must still be authorized at decision time, even when
+        # the deployment permits unsigned evidence for other sources.
+        require_authority(self, connection, evidence, kind,
+                          mandatory=bool(evidence.get("signed_export")))
         version = self.active(connection, evidence["data"]["company"], kind)
         reconciliation.require_objects_current(connection, version)
         return self._evaluate(connection, kind, evidence, version)
