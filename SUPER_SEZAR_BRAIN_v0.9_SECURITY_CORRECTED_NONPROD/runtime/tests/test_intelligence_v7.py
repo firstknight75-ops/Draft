@@ -165,7 +165,10 @@ class IntelligenceV7(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate conflict pair"):
             self.call("portfolio_evaluate", **{**inputs, "conflicts": [["A", "C"], ["C", "A"]]})
         inputs["decisions"]["B"]["requires"] = ["C"]
-        self.assertEqual(self.call("portfolio_evaluate", **inputs)["result"]["status"], "BLOCKED_DEPENDENCY_CYCLE")
+        blocked = self.call("portfolio_evaluate", **inputs)["result"]
+        self.assertEqual(blocked["status"], "BLOCKED_DEPENDENCY_CYCLE")
+        self.assertEqual(blocked["strategic_priority_order"], ["A", "B", "C"])
+        self.assertEqual(blocked["strategic_alignment_order"], ["A", "B", "C"])
 
     def test_linear_and_weekly_business_forecasting(self):
         ids = [self.ingest("business_actual", company="A", product="P", day=f"2026-12-{i:02d}",
