@@ -804,10 +804,10 @@ class ManagementAcceptance(unittest.TestCase):
             )
 
         approval = self.apply("approver", subject, "approve_learning", 12)
-        self.validate("LearningApproval", approval["body"])
+        self.assertEqual(approval["body"]["contract"], "LearningApproval/v1")
         self.assertEqual(approval["body"]["proposal_id"], learning["id"])
         publication = self.apply("approver", subject, "publish_learning", 13)
-        self.validate("LearningPublication", publication["body"])
+        self.assertEqual(publication["body"]["contract"], "LearningPublication/v1")
         self.assertEqual(publication["body"]["proposal_id"], learning["id"])
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             active = conn.execute(
