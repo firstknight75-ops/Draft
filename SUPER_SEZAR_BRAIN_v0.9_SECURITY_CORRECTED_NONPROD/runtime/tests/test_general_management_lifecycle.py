@@ -777,6 +777,61 @@ class ManagementAcceptance(unittest.TestCase):
                     aggregate_responsibility_status(statuses)
 
 
+
+    def test_learning_basis_projects_legacy_outcomes_without_fabricated_lineage(self):
+        from rc3.independent.management import build_learning_basis
+        legacy = {
+            "outcome_diagnosis": {
+                "classification": "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE",
+                "estimation_error": {"status": "CANDIDATE_ONLY"}
+            },
+            "execution_assessment": {
+                "execution_failure_assessment": "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"
+            }
+        }
+        basis = build_learning_basis(legacy, "a" * 64, "b" * 64)
+        self.assertEqual(basis["outcome_id"], "a" * 64)
+        self.assertEqual(basis["review_id"], "b" * 64)
+        self.assertEqual(basis["diagnosis_classification"],
+                         "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE")
+        self.assertEqual(basis["execution_failure_assessment"],
+                         "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS")
+        self.assertEqual(basis["estimation_error_status"], "CANDIDATE_ONLY")
+        self.assertNotIn("execution_result_id", basis)
+        self.assertNotIn("execution_result_verification_id", basis)
+        self.assertEqual(basis["causal_attribution_status"], "NOT_ESTABLISHED")
+        self.validate("LearningProposal", {
+            "contract": "LearningProposal/v1", "proposer": "owner",
+            "track": "issue_advisory/v1", "classification": "deviation",
+            "outcome_id": "a" * 64, "review_id": "b" * 64, "lesson": "Legacy lesson",
+            "priority": "medium", "replaces": None, "learning_basis": basis
+        })
+
+    def test_learning_basis_preserves_verified_execution_lineage(self):
+        from rc3.independent.management import build_learning_basis
+        current = {
+            "outcome_diagnosis": {
+                "classification": "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_FAILED",
+                "estimation_error": {"status": "NOT_ISOLATED_CONFIRMED_EXECUTION"}
+            },
+            "execution_assessment": {
+                "execution_failure_assessment": "INDEPENDENTLY_CONFIRMED_FAILED",
+                "execution_result_id": "c" * 64,
+                "execution_result_verification_id": "d" * 64
+            }
+        }
+        basis = build_learning_basis(current, "a" * 64, "b" * 64)
+        self.assertEqual(basis["execution_result_id"], "c" * 64)
+        self.assertEqual(basis["execution_result_verification_id"], "d" * 64)
+        self.assertEqual(basis["diagnosis_classification"],
+                         "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_FAILED")
+        self.validate("LearningProposal", {
+            "contract": "LearningProposal/v1", "proposer": "owner",
+            "track": "issue_advisory/v1", "classification": "deviation",
+            "outcome_id": "a" * 64, "review_id": "b" * 64, "lesson": "Verified lesson",
+            "priority": "medium", "replaces": None, "learning_basis": basis
+        })
+
     def test_execution_status_matrix_reaches_learning_with_signed_lineage(self):
         cases = {
             "COMPLETED": ("INDEPENDENTLY_CONFIRMED_COMPLETED",
