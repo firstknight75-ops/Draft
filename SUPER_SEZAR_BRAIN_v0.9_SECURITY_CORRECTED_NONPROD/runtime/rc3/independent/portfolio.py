@@ -11,7 +11,7 @@ class Portfolio(Intelligence):
     def evaluate(self, actor, company, horizon, unit, capacity, decisions, conflicts,
                  conflict_snapshot_id=None, policy_version=None,
                  attention_policy_version="declared-attention/v1", context_version=None,
-                 context_assessment_version=None):
+                 context_assessment_version=None, strategy_snapshot_id=None):
         self._scope(actor, company)
         if any(not isinstance(value, str) or not value.strip() for value in (horizon, unit)):
             raise ValueError("horizon and common value unit are required")
@@ -27,6 +27,9 @@ class Portfolio(Intelligence):
             raise ValueError("portfolio context version must be nonblank")
         if context_assessment_version is not None and (not isinstance(context_assessment_version, str) or not context_assessment_version.strip()):
             raise ValueError("portfolio context assessment version must be nonblank")
+        if strategy_snapshot_id is not None and (
+                not isinstance(strategy_snapshot_id, str) or not strategy_snapshot_id.strip()):
+            raise ValueError("strategic scenario snapshot identifier must be nonblank")
         if self.brain.require_enterprise_context and context_assessment_version is None:
             raise ValueError("approved deployment policy requires a current enterprise context assessment")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
@@ -34,14 +37,37 @@ class Portfolio(Intelligence):
             context_assessment = require_context_assessment(
                 self.brain, conn, company, context_assessment_version, "portfolio"
             )
+            strategy_bundle = None
+            strategy_objectives = {}
+            if strategy_snapshot_id is not None:
+                require_current_snapshot(conn, strategy_snapshot_id)
+                strategy_bundle = self.read(actor, strategy_snapshot_id)
+                if strategy_bundle["kind"] != "strategic_scenario/v1" or strategy_bundle["company"] != company:
+                    raise ValueError("portfolio strategy source must be a strategic scenario for this company")
+                strategy_result = strategy_bundle["result"]
+                horizon_eligible = strategy_result.get("recommendation_eligible_by_horizon", {}).get(horizon)
+                if horizon_eligible is not True:
+                    raise PermissionError("portfolio requires an approved strategic scenario for the same horizon")
+                if strategy_result.get("policy_approval_status") != "APPROVED":
+                    raise PermissionError("portfolio cannot consume an unapproved strategic scenario")
+                strategy_definition = strategy_bundle["inputs"].get("strategy")
+                relationships = strategy_result.get("objective_relationships")
+                if not isinstance(strategy_definition, dict) or not isinstance(relationships, list):
+                    raise ValueError("strategic scenario lacks objective provenance")
+                strategy_objectives = {item.get("objective_id"): item for item in relationships
+                                        if isinstance(item, dict) and isinstance(item.get("objective_id"), str)}
+                if len(strategy_objectives) != len(relationships) or set(strategy_objectives) != set(strategy_definition):
+                    raise ValueError("strategic scenario objective provenance is inconsistent")
             graph, values, attention, demand, attention_factors = {}, {}, {}, {}, {}
             strategic_priorities, strategic_alignment = {}, {}
+            strategic_objective_traceability = {}
             limits = {key: number(value) for key, value in capacity.items()}
             if (any(not isinstance(key, str) or not key.strip() or len(key) > 128 for key in limits)
                     or any(value < 0 for value in limits.values())):
                 raise ValueError("resource identifiers must be bounded and capacities nonnegative")
             base_fields = {"value", "attention", "resources", "requires", "evidence_ids"}
-            optional_fields = {"attention_factors", "strategic_priority", "strategic_alignment"}
+            optional_fields = {"attention_factors", "strategic_priority", "strategic_alignment",
+                               "objective_ids", "department"}
             factor_fields = {"impact", "expected_loss", "risk", "urgency", "dependency_impact", "confidence"}
             if any(not isinstance(key, str) or not key.strip() or len(key) > 128 for key in decisions):
                 raise ValueError("decision identifiers must be bounded, nonblank strings")
@@ -63,14 +89,60 @@ class Portfolio(Intelligence):
                 demand[key] = {r: number(row["resources"].get(r, 0)) for r in limits}
                 if any(value < 0 for value in demand[key].values()):
                     raise ValueError("resource demand cannot be negative")
-                if "strategic_priority" in row:
-                    strategic_priorities[key] = number(row["strategic_priority"])
-                    if strategic_priorities[key] < 0 or strategic_priorities[key] > 100:
-                        raise ValueError("strategic priority must be between zero and one hundred")
-                if "strategic_alignment" in row:
-                    strategic_alignment[key] = number(row["strategic_alignment"])
-                    if strategic_alignment[key] < 0 or strategic_alignment[key] > 1:
-                        raise ValueError("strategic alignment must be normalized from zero to one")
+                if strategy_bundle is not None:
+                    if "strategic_priority" in row or "strategic_alignment" in row:
+                        raise ValueError("strategy-linked portfolio scores must come from the approved scenario")
+                    objective_ids = row.get("objective_ids")
+                    if (not isinstance(objective_ids, list) or not objective_ids
+                            or any(not isinstance(item, str) or item not in strategy_definition
+                                   for item in objective_ids)
+                            or len(objective_ids) != len(set(objective_ids))):
+                        raise ValueError("each strategy-linked decision requires unique known objective identifiers")
+                    objective_rows = [strategy_definition[item] for item in objective_ids]
+                    if any(item.get("horizon") != horizon for item in objective_rows):
+                        raise ValueError("decision objectives must match the portfolio horizon")
+                    department_objectives = {
+                        item.get("department") for item in objective_rows
+                        if item.get("scope", "ENTERPRISE") == "DEPARTMENT"
+                    }
+                    if department_objectives and (
+                            len(department_objectives) != 1
+                            or row.get("department") not in department_objectives):
+                        raise ValueError("decision department must match its linked department objectives")
+                    if row.get("department") is not None and (
+                            not isinstance(row["department"], str) or not row["department"].strip()):
+                        raise ValueError("decision department must be a nonblank identifier")
+                    total_weight = sum((number(item["weight"]) for item in objective_rows), Decimal(0))
+                    if total_weight <= 0:
+                        raise ValueError("linked strategic objectives must have positive combined weight")
+                    strategic_priorities[key] = sum(
+                        (Decimal(item["priority"]) * number(item["weight"]) for item in objective_rows),
+                        Decimal(0)) / total_weight
+                    strategic_alignment[key] = sum(
+                        (number(item["weight"]) for item in objective_rows
+                         if item.get("alignment", "ALIGNS") == "ALIGNS"), Decimal(0)) / total_weight
+                    strategic_objective_traceability[key] = {
+                        "objective_ids": sorted(objective_ids),
+                        "department": row.get("department"),
+                        "objectives": [{
+                            "objective_id": item, "priority": strategy_definition[item]["priority"],
+                            "weight": strategy_definition[item]["weight"],
+                            "alignment": strategy_objectives[item].get("alignment", "ALIGNS"),
+                            "scope": strategy_objectives[item].get("scope", "ENTERPRISE"),
+                            "parent_objective": strategy_objectives[item].get("parent_objective")
+                        } for item in sorted(objective_ids)]
+                    }
+                else:
+                    if "objective_ids" in row or "department" in row:
+                        raise ValueError("objective links require an approved strategic scenario snapshot")
+                    if "strategic_priority" in row:
+                        strategic_priorities[key] = number(row["strategic_priority"])
+                        if strategic_priorities[key] < 0 or strategic_priorities[key] > 100:
+                            raise ValueError("strategic priority must be between zero and one hundred")
+                    if "strategic_alignment" in row:
+                        strategic_alignment[key] = number(row["strategic_alignment"])
+                        if strategic_alignment[key] < 0 or strategic_alignment[key] > 1:
+                            raise ValueError("strategic alignment must be normalized from zero to one")
                 factors = row.get("attention_factors")
                 if factors is not None:
                     if not isinstance(factors, dict) or factors.keys() != factor_fields:
@@ -164,6 +236,7 @@ class Portfolio(Intelligence):
             policy_definition = {"horizon": horizon, "unit": unit, "capacity": capacity,
                                  "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                                  "conflict_snapshot_id": conflict_snapshot_id,
+                                 "strategy_snapshot_id": strategy_snapshot_id,
                                  "attention_policy_version": attention_policy_version,
                                  "context_version": context_version}
             policy_approval_status = self._policy_approval(
@@ -173,6 +246,8 @@ class Portfolio(Intelligence):
             inputs = {"horizon": horizon, "unit": unit, "capacity": capacity,
                       "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                       "conflict_snapshot_id": conflict_snapshot_id,
+                      "strategy_snapshot_id": strategy_snapshot_id,
+                      "strategic_objective_traceability": strategic_objective_traceability,
                       "hard_blocked": hard_blocked,
                       "policy": active_policy_version, "attention_policy_version": attention_policy_version,
                       "policy_approval_status": policy_approval_status,
@@ -277,6 +352,8 @@ class Portfolio(Intelligence):
                              "strategic_alignment_order": strategic_alignment_order,
                              "strategic_alignment_complete": bool(strategic_alignment),
                              "strategic_alignment_scores": {key: str(value) for key, value in strategic_alignment.items()},
+                             "strategy_snapshot_id": strategy_snapshot_id,
+                             "strategic_objective_traceability": strategic_objective_traceability,
                              "execution_readiness": readiness,
                              "allocation": self._bundle(best),
                              "feasible_portfolio_allocation": self._bundle(best),
@@ -316,6 +393,8 @@ class Portfolio(Intelligence):
                 "strategic_alignment_order": result.get("strategic_alignment_order", []),
                 "strategic_alignment_complete": result.get("strategic_alignment_complete", False),
                 "strategic_alignment_scores": result.get("strategic_alignment_scores", {}),
+                "strategy_snapshot_id": result.get("strategy_snapshot_id"),
+                "strategic_objective_traceability": result.get("strategic_objective_traceability", {}),
                 "execution_readiness": result.get("execution_readiness", {}),
                 "feasible_portfolio_allocation": result.get("feasible_portfolio_allocation"),
                 "opportunities": result.get("opportunities", {}),
