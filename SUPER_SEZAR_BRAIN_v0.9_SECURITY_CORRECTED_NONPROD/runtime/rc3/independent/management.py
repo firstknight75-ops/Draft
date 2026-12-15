@@ -240,6 +240,7 @@ class Management:
             raise ValueError("decision requires approved conflict analysis without unresolved dependency blockers on the same strategy and context")
         allocation = portfolio["result"].get("feasible_portfolio_allocation")
         if (portfolio["kind"] != "portfolio/v1" or portfolio["company"] != company
+                or portfolio["inputs"].get("strategy_snapshot_id") != strategy_version
                 or portfolio["inputs"].get("conflict_snapshot_id") != conflict_version
                 or portfolio["inputs"].get("context_version") != context_version
                 or portfolio["result"].get("policy_approval_status") != "APPROVED"
