@@ -139,11 +139,17 @@ class Portfolio(Intelligence):
                                     hard_blocked.setdefault(present, []).append({
                                         "type": "UNRESOLVED_POLICY_CONFLICT",
                                         "relationship_id": relation["relationship_id"]})
+            supplied_conflicts = set()
             for pair in conflicts:
-                if (not isinstance(pair, list) or len(pair) != 2 or pair[0] == pair[1]
-                        or any(not isinstance(key, str) or key not in decisions for key in pair)):
+                if (not isinstance(pair, list) or len(pair) != 2
+                        or any(not isinstance(key, str) or key not in decisions for key in pair)
+                        or pair[0] == pair[1]):
                     raise ValueError("invalid conflict pair")
-                exclusions.add(tuple(sorted(pair)))
+                normalized_pair = tuple(sorted(pair))
+                if normalized_pair in supplied_conflicts:
+                    raise ValueError("duplicate conflict pair")
+                supplied_conflicts.add(normalized_pair)
+                exclusions.add(normalized_pair)
             if attention_factors:
                 attention_order = sorted(graph, key=lambda key: (
                     *(-attention_factors[key][name] for name in factor_order), key))
@@ -211,10 +217,15 @@ class Portfolio(Intelligence):
             opportunities = {}
             for key in keys:
                 yes, no = with_decision[key], without_decision[key]
-                opportunities[key] = {"with": self._bundle(yes), "without": self._bundle(no),
-                                      "opportunity_cost": str(max(Decimal(0), no[0] - yes[0])) if yes else None,
-                                      "net_value_of_inclusion": str(yes[0] - no[0]) if yes else None,
-                                      "reason": None if yes else "NO_FEASIBLE_ALLOCATION_WITH_DECISION"}
+                yes_set = set(yes[1]) if yes else set()
+                no_set = set(no[1]) if no else set()
+                opportunities[key] = {
+                    "with": self._bundle(yes), "without": self._bundle(no),
+                    "opportunity_cost": str(max(Decimal(0), no[0] - yes[0])) if yes and no else None,
+                    "net_value_of_inclusion": str(yes[0] - no[0]) if yes and no else None,
+                    "displaced_decisions": sorted(no_set - yes_set),
+                    "additional_decisions": sorted(yes_set - no_set),
+                    "reason": None if yes else "NO_FEASIBLE_ALLOCATION_WITH_DECISION"}
             selected = set(best[1])
             conflict_resolution = []
             remaining_unresolved = []
@@ -255,6 +266,11 @@ class Portfolio(Intelligence):
                              "attention_order": attention_order,
                              "attention_basis": attention_basis,
                              "attention_complete": bool(attention_factors),
+                             "strategic_priority_order": strategic_priority_order,
+                             "strategic_priority_complete": bool(strategic_priorities),
+                             "strategic_alignment_order": strategic_alignment_order,
+                             "strategic_alignment_complete": bool(strategic_alignment),
+                             "strategic_alignment_scores": {key: str(value) for key, value in strategic_alignment.items()},
                              "execution_readiness": readiness,
                              "allocation": self._bundle(best),
                              "feasible_portfolio_allocation": self._bundle(best),
@@ -289,6 +305,11 @@ class Portfolio(Intelligence):
                 "priority_of_attention": result.get("priority_of_attention", result.get("attention_order", [])),
                 "attention_basis": result.get("attention_basis", "declared_scalar_attention"),
                 "attention_complete": result.get("attention_complete", False),
+                "strategic_priority_order": result.get("strategic_priority_order", []),
+                "strategic_priority_complete": result.get("strategic_priority_complete", False),
+                "strategic_alignment_order": result.get("strategic_alignment_order", []),
+                "strategic_alignment_complete": result.get("strategic_alignment_complete", False),
+                "strategic_alignment_scores": result.get("strategic_alignment_scores", {}),
                 "execution_readiness": result.get("execution_readiness", {}),
                 "feasible_portfolio_allocation": result.get("feasible_portfolio_allocation"),
                 "opportunities": result.get("opportunities", {}),
