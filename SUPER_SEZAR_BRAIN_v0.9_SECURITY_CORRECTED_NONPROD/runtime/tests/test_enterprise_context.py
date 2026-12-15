@@ -70,6 +70,16 @@ class EnterpriseContextTests(unittest.TestCase):
   with self.assertRaises(ValueError):
    self.ctx.assess_completeness("op","ACME",[requirement,requirement])
 
+
+ def test_completeness_is_exposed_through_public_brain_command(self):
+  from rc3.independent.__main__ import invoke
+  result=invoke(self.brain,"op","context_completeness_assess",{
+   "company":"ACME","requirements":[
+    {"dimension":"company","required_fields":["name"],"critical":True}
+   ]})
+  self.assertEqual(result["kind"],"enterprise_context_completeness/v1")
+  self.assertEqual(result["result"]["status"],"INSUFFICIENT")
+
  def test_mapping_versions_and_ambiguity(self):
   with self.assertRaises(ValueError): self.ctx.create_mapping("op","ACME","ERP","items",{"sku":"product","code":"product"},reason="ambiguous")
   a=self.ctx.create_mapping("op","ACME","ERP","items",{"sku":"product","uom":"unit"},reason="v1")
