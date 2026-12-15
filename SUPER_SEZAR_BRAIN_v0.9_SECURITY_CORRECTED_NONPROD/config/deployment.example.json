@@ -1,5 +1,7 @@
 {
   "company": "example-company",
   "require_mfa": false,
-  "require_signed_evidence": false
+  "require_signed_evidence": false,
+  "require_enterprise_context": false,
+  "require_interest_declaration": false
 }
