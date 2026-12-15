@@ -208,6 +208,7 @@ class Management:
         require_objects_current(conn, active)
         lesson = self.artifact(conn, active) if active else None
         body = {"contract": "ManagementIssue/v1", "company": bundle["company"], **data,
+                "execution_result_policy": "REQUIRED_INDEPENDENT_V1",
                 "subject": label(data["subject"]), "evidence_ids": sorted(set(ids)), "finding": finding,
                 "lineage": {r["id"]: r["lineage"] for r in records},
                 "confidence_limitations": "analytical association or declared scenario; causation unverified",
@@ -548,6 +549,11 @@ class Management:
                 verification_body=self.artifact(conn,verification_row["id"])["body"]
                 if verification_body["result_id"]!=result_row["id"] or verification_body["report_fingerprint"]!=fingerprint([result_row["id"],result_body]): raise ValueError("execution result verification is not bound to exact report")
                 result_assessment.update({"verification_status":verification_body["status"],"verification_id":verification_row["id"],"execution_failure_assessment":("INDEPENDENTLY_CONFIRMED_"+result_body["status"] if verification_body["status"]=="CONFIRMED" else "INDEPENDENTLY_REJECTED_RESULT")})
+        if json.loads(issue["body"]).get("execution_result_policy") == "REQUIRED_INDEPENDENT_V1":
+            if result_assessment["result_id"] is None:
+                raise ValueError("new decision lifecycle requires a signed responsibility-level execution result before measurement")
+            if result_assessment["verification_id"] is None:
+                raise ValueError("new decision lifecycle requires independent verification of the exact execution result before measurement")
         execution_assessment = {
             "dispatch_status": "OUTBOX_PUBLISHED",
             "acknowledgement_status": acknowledgement["status"],
