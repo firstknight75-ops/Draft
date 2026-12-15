@@ -69,7 +69,7 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
                 "PRAGMA table_info(decision_interest_declarations)"
             )}
             self.assertTrue({"decision_id", "decision_checksum", "principal", "declaration",
-                             "interest_type", "evidence_ids"} <= interest)
+                             "interest_type", "evidence_ids", "revision"} <= interest)
             triggers = {row["name"] for row in brain.db.all(
                 "SELECT name FROM sqlite_master WHERE type='trigger' "
                 "AND tbl_name='decision_interest_declarations'"
