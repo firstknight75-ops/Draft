@@ -1038,6 +1038,35 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(result["receipt"]["rejection_reason"],
                          "insufficient commercial justification")
 
+    def test_decision_superseded_event_requires_approved_same_entity_replacement(self):
+        evidence = self.brain.ingest("operator", "inventory", "supersession-fixture", [{
+            "company": "A", "product": "P-SUPERSEDE", "day": "2026-12-01",
+            "on_hand": "12", "average_daily_demand": "5",
+            "demand_sd_daily": "1", "lead_time_days": "3"
+        }], {"company": "company", "product": "product", "day": "day",
+             "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+             "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
+           "2026-12-13")["records"][0]["id"]
+        from rc3.independent.workflow import DecisionWorkflow
+        workflow = DecisionWorkflow(self.brain)
+        for workflow_id, prefix in (("WF-OLD", "old"), ("WF-NEW", "new")):
+            workflow.apply("operator", prefix + "-draft", workflow_id, 0, "draft",
+                           {"evidence_id": evidence, "kind": "inventory"})
+            workflow.apply("operator", prefix + "-evaluate", workflow_id, 1, "evaluate")
+            workflow.apply("operator", prefix + "-recommend", workflow_id, 2, "recommend")
+        workflow.apply("reviewer", "new-approve", "WF-NEW", 3, "approve")
+        event = self.envelope(
+            event_id="wf-superseded-typed", event_type="DecisionSuperseded",
+            idempotency_key="wf-superseded-key", actor_id="reviewer",
+            payload={"workflow_id": "WF-OLD", "expected_revision": 3,
+                     "replacement_id": "WF-NEW"}
+        )
+        self.inbox.enqueue_typed("reviewer", event)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(result["receipt"]["workflow"]["state"], "SUPERSEDED")
+        self.assertEqual(result["receipt"]["workflow"]["replacement_id"], "WF-NEW")
+
     def test_policy_and_evidence_conflict_events_read_existing_governed_conflict(self):
         mapping = {"company": "company", "product": "product", "day": "day",
                    "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
