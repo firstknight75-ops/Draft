@@ -275,6 +275,8 @@ class Intelligence:
             raise ValueError("context version must be nonblank")
         if context_assessment_version is not None and (not isinstance(context_assessment_version, str) or not context_assessment_version.strip()):
             raise ValueError("context assessment version must be nonblank")
+        if self.brain.require_enterprise_context and context_assessment_version is None:
+            raise ValueError("approved deployment policy requires a current enterprise context assessment")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
             context_assessment = None
