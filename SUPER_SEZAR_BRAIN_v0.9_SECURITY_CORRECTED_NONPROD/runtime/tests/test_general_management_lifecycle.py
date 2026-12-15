@@ -313,9 +313,19 @@ class ManagementAcceptance(unittest.TestCase):
         self.validate("OutcomeMeasurement", outcome["body"])
         self.assertEqual(outcome["body"]["deltas"], {"baseline": "23", "target": "3", "expected": "-2"})
         self.assertIsNone(outcome["body"]["attributed_impact"])
+        portfolio_context = outcome["body"]["portfolio_context"]
+        self.assertEqual(portfolio_context["strategy_snapshot_id"], decision["body"]["strategy_snapshot_id"])
+        self.assertEqual(portfolio_context["conflict_snapshot_id"], decision["body"]["conflict_snapshot_id"])
+        self.assertEqual(portfolio_context["portfolio_snapshot_id"], decision["body"]["portfolio_snapshot_id"])
+        self.assertEqual(portfolio_context["recommendation"], decision["body"]["recommendation"])
+        self.assertIn("opportunity_cost_basis", portfolio_context)
+        self.assertEqual(portfolio_context["objective_measurement_status"], "NOT_DIRECTLY_MEASURED")
+        self.assertEqual(portfolio_context["causal_attribution_status"], "NOT_ESTABLISHED")
         self.apply("approver", subject, "close", 10)
         learn = self.apply("owner", subject, "learn", 11, {"lesson": "Review action cost", "priority": "medium"})
         self.validate("LearningProposal", learn["body"])
+        self.assertEqual(learn["body"]["portfolio_context"], portfolio_context)
+        self.assertEqual(learn["body"]["learning_basis"]["outcome_id"], outcome["id"])
         if entity_type:
             accuracy = learn["body"]["quality_assessment"]["body"]["forecast_accuracy"]
             self.assertEqual(accuracy["status"], "ASSESSABLE")
