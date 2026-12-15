@@ -76,7 +76,7 @@ class ConfidenceAssessmentTests(unittest.TestCase):
     def test_cli_assessment_enforces_scope_and_role(self):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        brain=Brain(Path(temp.name), {"op":"operator","rev":"reviewer","aud":"auditor","wrong":"ai_operator"},
+        brain=Brain(Path(temp.name), {"op":"operator","rev":"reviewer","aud":"auditor","wrong":"viewer"},
                     initialize=True, company="ACME")
         self.addCleanup(brain.db.close)
         row={"company":"ACME","product":"SKU","day":"2026-12-14","on_hand":"10",
