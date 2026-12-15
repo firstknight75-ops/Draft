@@ -771,6 +771,17 @@ class ManagementAcceptance(unittest.TestCase):
             return signed.stdout.strip()
 
         report_signature = sign(report, self.signer_dir / "external-executor.pem")
+        inconsistent = {**report, "responsibility_results": [{
+            "responsibility": "reconcile local fixture", "status": "COMPLETED",
+            "evidence_ids": [actual["id"]],
+        }]}
+        inconsistent_signature = sign(inconsistent, self.signer_dir / "external-executor.pem")
+        self.call("owner", "execution_result_report", {
+            "issue_id": subject, "report": inconsistent, "signature": inconsistent_signature,
+        }, error="ValueError")
+        self.call("owner", "execution_result_report", {
+            "issue_id": subject, "report": report, "signature": "AAAA",
+        }, error="PermissionError")
         result = self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": report, "signature": report_signature,
         })
@@ -797,11 +808,23 @@ class ManagementAcceptance(unittest.TestCase):
         verification_signature = sign(
             verification, self.signer_dir / "independent-observer.pem"
         )
+        self.call("approver", "execution_result_verify", {
+            "issue_id": subject, "result_id": result["id"],
+            "verification": verification, "signature": verification_signature,
+        }, error="PermissionError")
+        self.call("auditor", "execution_result_verify", {
+            "issue_id": subject, "result_id": result["id"],
+            "verification": verification, "signature": "AAAA",
+        }, error="PermissionError")
         accepted = self.call("auditor", "execution_result_verify", {
             "issue_id": subject, "result_id": result["id"],
             "verification": verification, "signature": verification_signature,
         })
         self.validate("ExecutionResultVerification", accepted["body"])
+        self.call("auditor", "execution_result_verify", {
+            "issue_id": subject, "result_id": result["id"],
+            "verification": verification, "signature": verification_signature,
+        }, error="ValueError")
         outcome = self.apply("owner", subject, "measure", 9, {
             "evidence_id": actual["id"], "external_factors": [],
             "uncertainty": "No counterfactual",
