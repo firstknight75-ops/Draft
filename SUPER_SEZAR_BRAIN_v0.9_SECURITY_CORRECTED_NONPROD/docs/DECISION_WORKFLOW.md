@@ -214,6 +214,19 @@ missing verification, or rejected verification cannot be treated as a completed
 execution result. The policy is stamped at issue creation, not inferred from the
 current software version or a mutable global setting.
 
+Responsibility status aggregation is deterministic: all responsibilities completed yields
+`COMPLETED`; all not executed yields `NOT_EXECUTED`; homogeneous failed or delayed
+results retain `FAILED` or `DELAYED`; any mixed responsibility statuses yield
+`PARTIALLY_COMPLETED`. A confirmed report of any of the five aggregate statuses is
+preserved in the outcome diagnosis and learning basis. Deviations are explicitly
+classified against that confirmed execution status; a completed execution is not
+mislabelled as an execution failure, and causal attribution remains unestablished.
+
+A verification with status `REJECTED` does not satisfy the mandatory gate and cannot
+advance a newly governed issue to outcome measurement. The result and verification
+artifacts are immutable and their signatures and artifact fingerprints are checked
+when historical artifacts are read.
+
 Issues created before this policy marker retain the legacy measurement path. Their
 historical receipts and outcomes remain readable; they are not retroactively marked
 as independently verified. A legacy issue cannot be upgraded by editing its body:
