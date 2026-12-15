@@ -522,10 +522,35 @@ class Management:
                 "objective_measurement_status": "NOT_DIRECTLY_MEASURED",
                 "causal_attribution_status": "NOT_ESTABLISHED"
             }
-        execution = conn.execute("SELECT corroboration_id FROM management_execution WHERE issue_id=?",
-                                 (issue["id"],)).fetchone()
-        corroboration = self.artifact(conn, execution["corroboration_id"])["body"]
+        execution = conn.execute(
+            "SELECT request_id,acknowledgement_id,claim_id,corroboration_id,sent_at "
+            "FROM management_execution WHERE issue_id=?", (issue["id"],)).fetchone()
+        if execution is None or not all(execution[key] for key in
+                                        ("request_id", "acknowledgement_id", "claim_id",
+                                         "corroboration_id", "sent_at")):
+            raise ValueError("complete execution receipt chain is required before outcome diagnosis")
+        request = self.artifact(conn, execution["request_id"])["body"]
+        acknowledgement = self.artifact(conn, execution["acknowledgement_id"])["body"]
+        executor_claim = self.artifact(conn, execution["claim_id"])["body"]
+        corroboration_artifact = self.artifact(conn, execution["corroboration_id"])
+        corroboration = corroboration_artifact["body"]
         after = corroboration["receipt"]["occurred_at"]
+        execution_assessment = {
+            "dispatch_status": "OUTBOX_PUBLISHED",
+            "acknowledgement_status": acknowledgement["status"],
+            "executor_claim_status": executor_claim["status"],
+            "independent_corroboration_status": corroboration["status"],
+            "dispatch_at": execution["sent_at"],
+            "acknowledged_at": acknowledgement["receipt"]["occurred_at"],
+            "executor_claim_at": executor_claim["receipt"]["occurred_at"],
+            "independently_corroborated_at": corroboration["receipt"]["occurred_at"],
+            "deadline": request["body"]["deadline"],
+            "acknowledgement_and_claim_within_deadline": (
+                utc(acknowledgement["receipt"]["occurred_at"]) <= utc(request["body"]["deadline"])
+                and utc(executor_claim["receipt"]["occurred_at"]) <= utc(request["body"]["deadline"])),
+            "execution_completion_semantics": "NOT_VERIFIED_BY_RECEIPT_CONTRACT",
+            "execution_failure_assessment": "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"
+        }
         is_general = "entity_type" in measurement
         if is_general:
             value, observations = collect(self.brain,conn,measurement,data.get("evidence_ids"),issue["company"],after)
@@ -547,16 +572,53 @@ class Management:
             measured = {"observed_value":actual["units"],"observed_on":actual["day"],"evidence_id":record["id"]}
         if not isinstance(data["external_factors"], list) or len(data["external_factors"]) > 20:
             raise ValueError("external factors must be an explicit list")
+        external_factor_evidence = []
         for factor in data["external_factors"]:
             check_fields(factor, "description evidence_ids")
             label(factor["description"])
-            Intelligence(self.brain)._evidence(conn, factor["evidence_ids"])
+            if not isinstance(factor["evidence_ids"], list) or not factor["evidence_ids"]:
+                raise ValueError("each declared external factor requires linked evidence")
+            records = Intelligence(self.brain)._evidence(conn, factor["evidence_ids"])
+            external_factor_evidence.append({
+                "description": factor["description"],
+                "evidence_ids": list(factor["evidence_ids"]),
+                "evidence_count": len(records),
+                "evidence_linked": True,
+                "impact_attribution": "NOT_ESTABLISHED"
+            })
         with localcontext() as context:
             context.prec = 64
             deltas = {field: str(value - number(measurement[field],signed=is_general)) for field in ("baseline", "target", "expected")}
+        expected_delta = value - number(measurement["expected"], signed=is_general)
+        if expected_delta == 0:
+            deviation_classification = "NO_EXPECTED_VALUE_DEVIATION"
+        elif external_factor_evidence:
+            deviation_classification = "DEVIATION_WITH_EXTERNAL_FACTOR_EVIDENCE"
+        else:
+            deviation_classification = "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE"
+        diagnosis = {
+            "classification": deviation_classification,
+            "observed_minus_expected": str(expected_delta),
+            "execution": execution_assessment,
+            "external_factor_evidence": external_factor_evidence,
+            "estimation_error": {
+                "status": "CANDIDATE_ONLY" if expected_delta != 0 else "NO_DEVIATION_OBSERVED",
+                "interpretation": "A deviation from the estimate is observed; estimation error is not isolated from execution or external effects."
+                    if expected_delta != 0 else "Observed value matches the expected value.",
+                "causal_attribution": "NOT_ESTABLISHED"
+            },
+            "evidence_limitations": [
+                "Signed execution receipts prove receipt-chain assertions, not semantic completion of assigned responsibilities.",
+                "External-factor evidence establishes a documented factor, not its quantified causal contribution.",
+                "A forecast deviation alone does not establish model error."
+            ]
+        }
         return self._save(conn, issue, "OutcomeMeasurement/v1",
                           {"measurement": measurement, **measured, "corroboration_id": execution["corroboration_id"],
                            "deltas": deltas, "external_factors": data["external_factors"],
+                           "external_factor_evidence": external_factor_evidence,
+                           "execution_assessment": execution_assessment,
+                           "outcome_diagnosis": diagnosis,
                            "uncertainty": label(data["uncertainty"]), "attributed_impact": None,
                            "portfolio_context": portfolio_context})
 
