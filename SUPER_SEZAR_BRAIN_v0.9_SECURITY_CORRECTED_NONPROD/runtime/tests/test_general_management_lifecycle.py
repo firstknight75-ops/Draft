@@ -752,6 +752,17 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(
             outcome["body"]["execution_assessment"]["result_verification_status"], "NOT_VERIFIED"
         )
+        self.apply("approver", subject, "close", 10)
+        learning = self.apply("owner", subject, "learn", 11, {
+            "lesson": "Preserve legacy outcome without synthetic execution lineage",
+            "priority": "medium",
+        })
+        self.validate("LearningProposal", learning["body"])
+        basis = learning["body"]["learning_basis"]
+        self.assertEqual(basis["outcome_id"], outcome["id"])
+        self.assertEqual(basis["review_id"], learning["body"]["review_id"])
+        self.assertNotIn("execution_result_id", basis)
+        self.assertNotIn("execution_result_verification_id", basis)
 
     def test_responsibility_status_aggregation_matrix(self):
         sys.path.insert(0, str(RUNTIME))
