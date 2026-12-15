@@ -690,12 +690,18 @@ class Management:
         body = proposal["body"]
         outcome = self.artifact(conn, body["outcome_id"])
         review = self.artifact(conn, body["review_id"])
+        basis = body.get("learning_basis")
         if (outcome["kind"] != "OutcomeMeasurement/v1"
                 or review["kind"] != "OutcomeReview/v1"
                 or outcome["issue_id"] != issue["id"]
                 or review["issue_id"] != issue["id"]
-                or review["decision_id"] != outcome["decision_id"]
-                or review["body"].get("measurement_id") != outcome["id"]):
+                or outcome["decision_id"] != issue["decision_id"]
+                or review["decision_id"] != issue["decision_id"]
+                or review["body"].get("measurement_id") != outcome["id"]
+                or (basis is not None and (
+                    not isinstance(basis, dict)
+                    or basis.get("outcome_id") != outcome["id"]
+                    or basis.get("review_id") != review["id"]))):
             raise ValueError("learning proposal must reference the exact reviewed outcome for this issue")
         latest_outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
         if latest_outcome["id"] != outcome["id"]:
@@ -775,6 +781,10 @@ class Management:
                 or approval["issue_id"] != issue["id"]
                 or approval["decision_id"] != proposal["decision_id"]
                 or approval["body"].get("proposal_id") != proposal["id"]
+                or not isinstance(approval["body"].get("reviewer"), str)
+                or not approval["body"]["reviewer"]
+                or approval["body"]["reviewer"] == lesson["proposer"]
+                or approval["body"].get("validation") != "closed-outcome-evidence/v1"
                 or self._active(conn, issue["company"], lesson["classification"]) != lesson["replaces"]):
             raise ValueError("learning approval, proposal or active lesson baseline is inconsistent")
         validate_evidence(self.brain,conn,outcome["body"])
