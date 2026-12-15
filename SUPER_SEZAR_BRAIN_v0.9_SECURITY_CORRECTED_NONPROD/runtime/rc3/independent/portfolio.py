@@ -425,8 +425,8 @@ class Portfolio(Intelligence):
                         or context.get("recommendation") not in selected
                         or context.get("selected_decisions") != selected):
                     raise ValueError("outcome artifact does not match the exact portfolio allocation lineage")
-                if row["decision_id"] != context["recommendation"]:
-                    raise ValueError("outcome decision identity differs from its portfolio recommendation")
+                if not isinstance(row["decision_id"], str) or not row["decision_id"]:
+                    raise ValueError("outcome artifact lacks a linked management decision revision")
                 if context["recommendation"] in latest:
                     raise ValueError("multiple outcome artifacts exist for one portfolio decision")
                 measurement = body.get("measurement")
