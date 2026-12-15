@@ -59,6 +59,17 @@ class IntelligenceV7(unittest.TestCase):
             self.call("strategic_evaluate", company="A", strategy={"margin": objective},
                       alternatives=alternatives, context_assessment_version=assessment["version"])
 
+        decisions = {
+            "A": {"value": "60", "attention": "1", "resources": {"crew": "1"},
+                  "requires": [], "evidence_ids": [evidence]},
+            "B": {"value": "90", "attention": "1", "resources": {"crew": "1"},
+                  "requires": [], "evidence_ids": [evidence]},
+        }
+        with self.assertRaisesRegex(ValueError, "portfolio blocked by incomplete critical enterprise context"):
+            self.call("portfolio_evaluate", company="A", horizon="2027", unit="IQD",
+                      capacity={"crew": "1"}, decisions=decisions, conflicts=[],
+                      context_assessment_version=assessment["version"])
+
     def test_performance_reconciles_and_separates_currencies(self):
         ids = [self.ingest("performance", company="A", product="P", day="2026-12-01", site="HQ",
                            channel="retail", currency=currency, units="10", planned_units="12",
