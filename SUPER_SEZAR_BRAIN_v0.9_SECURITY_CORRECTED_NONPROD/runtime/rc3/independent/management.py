@@ -706,6 +706,8 @@ class Management:
                                    "execution_failure_assessment"],
                                "estimation_error_status": outcome["body"]["outcome_diagnosis"][
                                    "estimation_error"]["status"],
+                               "execution_result_id": outcome["body"]["execution_assessment"]["execution_result_id"],
+                               "execution_result_verification_id": outcome["body"]["execution_assessment"]["execution_result_verification_id"],
                                "causal_attribution_status": "NOT_ESTABLISHED"
                            },
                            "quality_assessment": quality_assessment})
