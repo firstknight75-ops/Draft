@@ -753,6 +753,29 @@ class ManagementAcceptance(unittest.TestCase):
             outcome["body"]["execution_assessment"]["result_verification_status"], "NOT_VERIFIED"
         )
 
+    def test_responsibility_status_aggregation_matrix(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.execution_results import aggregate_responsibility_status
+
+        cases = (
+            (["COMPLETED"], "COMPLETED"),
+            (["PARTIALLY_COMPLETED"], "PARTIALLY_COMPLETED"),
+            (["FAILED"], "FAILED"),
+            (["DELAYED"], "DELAYED"),
+            (["NOT_EXECUTED"], "NOT_EXECUTED"),
+            (["COMPLETED", "FAILED"], "PARTIALLY_COMPLETED"),
+            (["COMPLETED", "NOT_EXECUTED"], "PARTIALLY_COMPLETED"),
+            (["DELAYED", "FAILED"], "PARTIALLY_COMPLETED"),
+            (["NOT_EXECUTED", "NOT_EXECUTED"], "NOT_EXECUTED"),
+        )
+        for statuses, expected in cases:
+            with self.subTest(statuses=statuses):
+                self.assertEqual(aggregate_responsibility_status(statuses), expected)
+        for statuses in ([], ["UNKNOWN"]):
+            with self.subTest(invalid_statuses=statuses):
+                with self.assertRaises(ValueError):
+                    aggregate_responsibility_status(statuses)
+
     def test_signed_execution_result_requires_independent_verification(self):
         subject = "signed-execution-result"
         path = self._guard02a_execution_stage(subject, 9)
