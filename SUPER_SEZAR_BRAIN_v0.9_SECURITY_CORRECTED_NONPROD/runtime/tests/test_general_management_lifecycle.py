@@ -786,6 +786,16 @@ class ManagementAcceptance(unittest.TestCase):
             "issue_id": subject, "report": report, "signature": report_signature,
         })
         self.validate("ExecutionResultReport", result["body"])
+        issue_body = self.call("auditor", "management_read", {"issue_id": subject})["issue"]["body"]
+        self.assertEqual(issue_body["execution_result_policy"], "REQUIRED_INDEPENDENT_V1")
+        blocked = self.enqueue("owner", subject, "measure", 9, {
+            "evidence_id": actual["id"], "external_factors": [],
+            "uncertainty": "Must await independent result verification",
+        })
+        blocked_result = self.step()
+        self.assertEqual((blocked_result["event_id"], blocked_result["state"]),
+                         (blocked["event_id"], "EXECUTION_FAILED"), blocked_result)
+        self.assertIn("independent verification", blocked_result["error"].lower())
         verifier_evidence = self.ingest("business_actual", {
             "company": "ACME", "product": subject, "metric": "contribution",
             "unit": "IQD", "day": self.today, "units": "63",
