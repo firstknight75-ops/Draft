@@ -109,17 +109,24 @@ class TypedEventHandlers:
         if kind == "ContextVersionChanged":
             entity_type = payload.get("entity_type") or ""
             entity_id = payload.get("entity_id") or ""
+            published = conn.execute(
+                "SELECT revision,snapshot_id FROM active_enterprise_context "
+                "WHERE company=? AND dimension=? AND entity_type=? AND entity_id=?",
+                (row["company"], payload["dimension"], entity_type, entity_id)).fetchone()
             previous = conn.execute(
                 "SELECT MAX(revision) FROM context_revisions WHERE company=? AND dimension=? "
                 "AND entity_type=? AND entity_id=?",
                 (row["company"], payload["dimension"], entity_type, entity_id)).fetchone()[0] or 0
-            if payload["revision"] != previous + 1:
-                raise ValueError("context revision must be the next contiguous revision")
-            conn.execute(
-                "INSERT INTO context_revisions(company,dimension,entity_type,entity_id,revision,event_id,reason,created_at) "
-                "VALUES(?,?,?,?,?,?,?,?)",
-                (row["company"], payload["dimension"], entity_type, entity_id,
-                 payload["revision"], row["event_id"], payload.get("reason"), now_iso()))
+            if published is not None and published["revision"] == payload["revision"]:
+                pass  # EnterpriseContext.publish committed this revision atomically.
+            else:
+                if payload["revision"] != previous + 1:
+                    raise ValueError("context revision must be the next contiguous revision")
+                conn.execute(
+                    "INSERT INTO context_revisions(company,dimension,entity_type,entity_id,revision,event_id,reason,created_at) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                    (row["company"], payload["dimension"], entity_type, entity_id,
+                     payload["revision"], row["event_id"], payload.get("reason"), now_iso()))
             # Invalidate only queued work explicitly bound to this exact context entity.
             rows = conn.execute(
                 "SELECT event_id,request FROM workflow_inbox WHERE company=? AND event_id!=? "
