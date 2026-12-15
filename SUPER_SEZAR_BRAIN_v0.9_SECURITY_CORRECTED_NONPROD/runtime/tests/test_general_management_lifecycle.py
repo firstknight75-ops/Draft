@@ -330,6 +330,9 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(portfolio_review["kind"], "portfolio_outcome/v1")
         self.assertIn(portfolio_review["result"]["status"], ("COMPLETE", "PARTIAL"))
         self.assertEqual(portfolio_review["result"]["coverage"]["measured_decisions"], 1)
+        self.assertEqual(portfolio_review["result"]["coverage"]["measurement_records"], 1)
+        self.assertEqual(portfolio_review["result"]["outcomes"][0]["measurement_count"], 1)
+        self.assertEqual(portfolio_review["result"]["outcomes"][0]["additional_measurements"], [])
         measured_rows = [item for item in portfolio_review["result"]["outcomes"]
                          if item.get("outcome_id") == outcome["id"]]
         self.assertEqual(len(measured_rows), 1)
