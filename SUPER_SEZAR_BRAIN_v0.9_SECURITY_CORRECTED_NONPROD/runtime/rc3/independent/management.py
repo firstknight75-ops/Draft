@@ -102,6 +102,9 @@ class Management:
             raise ValueError("management artifact integrity check failed")
         if row["kind"] == "ExecutionReceipt/v1":
             verify_historical_receipt(body)
+        if row["kind"] in ("ExecutionResultReport/v1", "ExecutionResultVerification/v1"):
+            from .execution_results import verify_stored_execution_result
+            verify_stored_execution_result(body)
         return {**dict(row), "body": body}
 
     def _save(self, conn, issue, kind, body):
@@ -549,8 +552,22 @@ class Management:
                 utc(acknowledgement["receipt"]["occurred_at"]) <= utc(request["body"]["deadline"])
                 and utc(executor_claim["receipt"]["occurred_at"]) <= utc(request["body"]["deadline"])),
             "execution_completion_semantics": "NOT_VERIFIED_BY_RECEIPT_CONTRACT",
-            "execution_failure_assessment": "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"
+            "execution_failure_assessment": result_assessment["execution_failure_assessment"],
+            "result_report_status": result_assessment["report_status"],
+            "result_verification_status": result_assessment["verification_status"],
+            "execution_result_id": result_assessment["result_id"],
+            "execution_result_verification_id": result_assessment["verification_id"]
         }
+        result_row = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultReport/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
+        result_assessment={"report_status":"NOT_REPORTED","verification_status":"NOT_VERIFIED","result_id":None,"verification_id":None,"execution_failure_assessment":"NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"}
+        if result_row is not None:
+            result_body=self.artifact(conn,result_row["id"])["body"]
+            verification_row=conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultVerification/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
+            result_assessment.update({"report_status":result_body["status"],"result_id":result_row["id"]})
+            if verification_row is not None:
+                verification_body=self.artifact(conn,verification_row["id"])["body"]
+                if verification_body["result_id"]!=result_row["id"] or verification_body["report_fingerprint"]!=fingerprint([result_row["id"],result_body]): raise ValueError("execution result verification is not bound to exact report")
+                result_assessment.update({"verification_status":verification_body["status"],"verification_id":verification_row["id"],"execution_failure_assessment":("INDEPENDENTLY_CONFIRMED_"+result_body["status"] if verification_body["status"]=="CONFIRMED" else "INDEPENDENTLY_REJECTED_RESULT")})
         is_general = "entity_type" in measurement
         if is_general:
             value, observations = collect(self.brain,conn,measurement,data.get("evidence_ids"),issue["company"],after)
@@ -590,7 +607,9 @@ class Management:
             context.prec = 64
             deltas = {field: str(value - number(measurement[field],signed=is_general)) for field in ("baseline", "target", "expected")}
         expected_delta = value - number(measurement["expected"], signed=is_general)
-        if expected_delta == 0:
+        if result_assessment["verification_status"] == "CONFIRMED" and result_assessment["report_status"] in ("FAILED", "NOT_EXECUTED", "DELAYED", "PARTIALLY_COMPLETED"):
+            deviation_classification = "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_" + result_assessment["report_status"]
+        elif expected_delta == 0:
             deviation_classification = "NO_EXPECTED_VALUE_DEVIATION"
         elif external_factor_evidence:
             deviation_classification = "DEVIATION_WITH_EXTERNAL_FACTOR_EVIDENCE"
