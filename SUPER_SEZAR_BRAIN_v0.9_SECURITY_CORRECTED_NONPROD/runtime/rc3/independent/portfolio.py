@@ -482,22 +482,27 @@ class Portfolio(Intelligence):
             total = len(selected)
             status = "NO_OUTCOMES" if measured == 0 else "COMPLETE" if measured == total else "PARTIAL"
             groups = {}
-            for item in outcomes:
-                if item.get("status") == "NOT_MEASURED":
+            measurement_count = 0
+            for decision in outcomes:
+                if decision.get("status") == "NOT_MEASURED":
                     continue
-                key = (item["metric"], item["unit"])
-                groups.setdefault(key, []).append({
-                    "decision_id": item["decision_id"], "subject": item["subject"],
-                    "baseline": item["baseline"], "target": item["target"],
-                    "expected": item["expected"], "observed": item["observed"],
-                    "observed_minus_expected": item["observed_minus_expected"],
-                    "observed_minus_target": item["observed_minus_target"],
-                    "observed_change_from_baseline": item["observed_change_from_baseline"]
-                })
+                for item in [decision, *decision.get("additional_measurements", [])]:
+                    measurement_count += 1
+                    key = (item["metric"], item["unit"])
+                    groups.setdefault(key, []).append({
+                        "decision_id": item["decision_id"], "issue_id": item["issue_id"],
+                        "outcome_id": item["outcome_id"], "subject": item["subject"],
+                        "baseline": item["baseline"], "target": item["target"],
+                        "expected": item["expected"], "observed": item["observed"],
+                        "observed_minus_expected": item["observed_minus_expected"],
+                        "observed_minus_target": item["observed_minus_target"],
+                        "observed_change_from_baseline": item["observed_change_from_baseline"]
+                    })
             result = {
                 "status": status,
                 "coverage": {"selected_decisions": total, "measured_decisions": measured,
                              "unmeasured_decisions": total - measured,
+                             "measurement_records": measurement_count,
                              "ratio": str(number(measured) / number(total))},
                 "outcomes": outcomes,
                 "metric_cohorts": [
