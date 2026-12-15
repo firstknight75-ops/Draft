@@ -57,6 +57,20 @@ between those two portfolios. This is a counterfactual portfolio comparison,
 not a claim that the decision's standalone value equals its opportunity cost.
 A portfolio result remains review-required; selection is not approval or execution.
 
+When `strategy_snapshot_id` is supplied, strategic alignment is no longer accepted
+as a manually entered score. The portfolio must consume a current, company-scoped
+`strategic_scenario/v1` snapshot whose policy is approved and whose eligibility
+covers the exact portfolio horizon. Each decision must link one or more objective
+identifiers from that scenario. The engine derives the decision's strategic priority
+from the linked objective priorities and declared weights, and derives alignment
+from the weighted share of objectives classified `ALIGNS` rather than `COMPETES`.
+Department-scoped objectives require the decision's department to match. The output
+retains objective IDs, priority, weight, alignment classification, scope and parent
+objective as decision-level provenance. Caller-supplied priority/alignment scores
+are rejected in this mode. The legacy manually declared score mode remains
+available for compatibility when no strategy snapshot is supplied; it is not
+equivalent to verified strategy linkage.
+
 The managed lifecycle remains separate: draft -> evaluate -> recommend -> approve
 or reject -> record execution -> evaluate outcome. Execution evidence is bound to
 the approved decision checksum and company. A measured, closed management case is
