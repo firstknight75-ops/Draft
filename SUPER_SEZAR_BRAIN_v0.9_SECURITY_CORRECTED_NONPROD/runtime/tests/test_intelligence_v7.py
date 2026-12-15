@@ -292,10 +292,19 @@ class IntelligenceV7(unittest.TestCase):
         recommendation = self.call("workflow_event", event_id="W2-RECOMMEND", workflow_id="W2",
                                    action="recommend", expected_revision=2)["decision_id"]
         checksum = self.brain.db.one("SELECT checksum FROM decisions WHERE id=?", (recommendation,))[0]
-        self.call("interest_declare", "rev", decision_id=recommendation, decision_checksum=checksum,
-                  declaration="INTEREST_DISCLOSED", interest_type="SUPPLIER_RELATIONSHIP",
-                  description="Reviewer has a declared relationship with the supplier",
-                  evidence_ids=[evidence])
+        declaration = self.call("interest_declare", "rev", decision_id=recommendation,
+                                  decision_checksum=checksum, declaration="INTEREST_DISCLOSED",
+                                  interest_type="SUPPLIER_RELATIONSHIP",
+                                  description="Reviewer has a declared relationship with the supplier",
+                                  evidence_ids=[evidence])
+        replayed = self.call("interest_declare", "rev", decision_id=recommendation,
+                             decision_checksum=checksum, declaration="INTEREST_DISCLOSED",
+                             interest_type="SUPPLIER_RELATIONSHIP",
+                             description="Reviewer has a declared relationship with the supplier",
+                             evidence_ids=[evidence])
+        self.assertEqual(replayed["id"], declaration["id"])
+        self.assertEqual(self.call("interest_read", "audit", decision_id=recommendation)
+                         ["declarations"][0]["declaration"], "INTEREST_DISCLOSED")
         with self.assertRaisesRegex(PermissionError, "recused"):
             self.call("workflow_event", "rev", event_id="W2-APPROVE", workflow_id="W2",
                       action="approve", expected_revision=3)
