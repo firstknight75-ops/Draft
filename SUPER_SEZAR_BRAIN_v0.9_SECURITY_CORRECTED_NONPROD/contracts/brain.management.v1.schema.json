@@ -671,6 +671,33 @@
       },
       "additionalProperties": false
     },
+    "PortfolioOutcomeContext": {
+      "type": "object",
+      "required": [
+        "strategy_snapshot_id", "conflict_snapshot_id", "portfolio_snapshot_id",
+        "recommendation", "selected_decisions", "objective_traceability",
+        "modeled_opportunity_cost", "net_value_of_inclusion", "displaced_decisions",
+        "additional_decisions", "opportunity_cost_basis", "objective_measurement_status",
+        "causal_attribution_status"
+      ],
+      "properties": {
+        "strategy_snapshot_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "conflict_snapshot_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "portfolio_snapshot_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "recommendation": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"},
+        "selected_decisions": {"type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"}},
+        "objective_traceability": {"type": "object"},
+        "modeled_opportunity_cost": {"type": ["string", "null"]},
+        "net_value_of_inclusion": {"type": ["string", "null"]},
+        "displaced_decisions": {"type": "array", "items": {"type": "string"}},
+        "additional_decisions": {"type": "array", "items": {"type": "string"}},
+        "opportunity_cost_basis": {"const": "EX_ANTE_FEASIBLE_ALLOCATION_COUNTERFACTUAL"},
+        "objective_measurement_status": {"const": "NOT_DIRECTLY_MEASURED"},
+        "causal_attribution_status": {"const": "NOT_ESTABLISHED"}
+      },
+      "additionalProperties": false
+    },
     "OutcomeMeasurement": {
       "type": "object",
       "required": [
@@ -770,6 +797,12 @@
         },
         "attributed_impact": {
           "type": "null"
+        },
+        "portfolio_context": {
+          "anyOf": [
+            {"$ref": "#/$defs/PortfolioOutcomeContext"},
+            {"type": "null"}
+          ]
         },
         "evidence_ids": {
           "type": "array",
@@ -876,6 +909,23 @@
               "type": "null"
             }
           ]
+        },
+        "portfolio_context": {
+          "anyOf": [
+            {"$ref": "#/$defs/PortfolioOutcomeContext"},
+            {"type": "null"}
+          ]
+        },
+        "learning_basis": {
+          "type": "object",
+          "required": ["outcome_id", "review_id", "quality_snapshot_id", "causal_attribution_status"],
+          "properties": {
+            "outcome_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "review_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+            "quality_snapshot_id": {"type": ["string", "null"]},
+            "causal_attribution_status": {"type": "string", "enum": ["NOT_ESTABLISHED"]}
+          },
+          "additionalProperties": false
         },
         "quality_assessment": {
           "type": [
