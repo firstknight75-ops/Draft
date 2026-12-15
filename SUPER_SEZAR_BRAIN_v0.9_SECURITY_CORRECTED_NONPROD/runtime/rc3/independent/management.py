@@ -686,6 +686,22 @@ class Management:
                            (company, classification)).fetchone()
         return row["lesson_id"] if row else None
 
+    def _learning_chain(self, conn, issue, proposal):
+        body = proposal["body"]
+        outcome = self.artifact(conn, body["outcome_id"])
+        review = self.artifact(conn, body["review_id"])
+        if (outcome["kind"] != "OutcomeMeasurement/v1"
+                or review["kind"] != "OutcomeReview/v1"
+                or outcome["issue_id"] != issue["id"]
+                or review["issue_id"] != issue["id"]
+                or review["decision_id"] != outcome["decision_id"]
+                or review["body"].get("measurement_id") != outcome["id"]):
+            raise ValueError("learning proposal must reference the exact reviewed outcome for this issue")
+        latest_outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
+        if latest_outcome["id"] != outcome["id"]:
+            raise ValueError("learning proposal outcome is no longer the current measured outcome")
+        return outcome, review
+
     def learn(self, conn, actor, issue, decision, data):
         self._assigned(conn, issue, actor)
         if data["priority"] not in ("low", "medium", "high"):
@@ -693,6 +709,10 @@ class Management:
         outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
         require_objects_current(conn, outcome["id"])
         review = self._latest(conn, issue, "OutcomeReview/v1")
+        if (review["issue_id"] != issue["id"]
+                or review["decision_id"] != outcome["decision_id"]
+                or review["body"].get("measurement_id") != outcome["id"]):
+            raise ValueError("learning requires an outcome review bound to the exact measured outcome")
         classification = json.loads(issue["body"])["classification"]
         quality_assessment = None
         quality_snapshot_id = data.get("quality_input_snapshot_id")
@@ -726,9 +746,9 @@ class Management:
 
     def approve_learning(self, conn, actor, issue, decision, data):
         proposal = self._latest(conn, issue, "LearningProposal/v1")
-        outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
-        if actor == proposal["body"]["proposer"] or outcome["id"] != proposal["body"]["outcome_id"]:
-            raise PermissionError("separate learning reviewer and matched outcome required")
+        if actor == proposal["body"]["proposer"]:
+            raise PermissionError("separate learning reviewer required")
+        outcome, review = self._learning_chain(conn, issue, proposal)
         if self.brain.require_interest_declaration:
             DecisionInterests(self.brain).require_unconflicted(
                 conn, actor, decision["trace"]["decision_id"], decision["hash"], issue["company"])
@@ -750,11 +770,14 @@ class Management:
         proposal = self._latest(conn, issue, "LearningProposal/v1")
         approval = self._latest(conn, issue, "LearningApproval/v1")
         lesson = proposal["body"]
-        if approval["body"]["proposal_id"] != proposal["id"] or (
-                self._active(conn, issue["company"], lesson["classification"]) != lesson["replaces"]):
-            raise ValueError("advisory lesson baseline has changed")
-        outcome = self.artifact(conn, lesson["outcome_id"])["body"]
-        validate_evidence(self.brain,conn,outcome)
+        outcome, review = self._learning_chain(conn, issue, proposal)
+        if (approval["kind"] != "LearningApproval/v1"
+                or approval["issue_id"] != issue["id"]
+                or approval["decision_id"] != proposal["decision_id"]
+                or approval["body"].get("proposal_id") != proposal["id"]
+                or self._active(conn, issue["company"], lesson["classification"]) != lesson["replaces"]):
+            raise ValueError("learning approval, proposal or active lesson baseline is inconsistent")
+        validate_evidence(self.brain,conn,outcome["body"])
         conn.execute("INSERT INTO active_issue_lessons VALUES (?,?,?) ON CONFLICT(company,classification)"
                      " DO UPDATE SET lesson_id=excluded.lesson_id",
                      (issue["company"], lesson["classification"], proposal["id"]))
