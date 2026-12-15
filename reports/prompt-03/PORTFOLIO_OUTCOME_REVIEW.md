@@ -26,11 +26,12 @@ identifier. The portfolio-context `recommendation` is a portfolio candidate
 key (for example, an action label), not that revision identifier. These are
 different namespaces and must not be compared to each other.
 
-Correction: the outcome query now also reads `management_issues.decision_id`
-and verifies that the artifact's `decision_id` matches the issue's current
-decision revision. The portfolio recommendation remains separately checked
-against the selected portfolio candidates. This preserves both identities
-without conflating them.
+Correction: the outcome query joins the immutable `decisions` revision record
+using the artifact's stored `decision_id`. It verifies the decision trace
+checksum, revision ID, issue ID, recommendation, and the exact portfolio,
+strategy, and conflict snapshot IDs. It deliberately does not compare against
+the issue's current decision pointer, because later revisions must not
+invalidate a historical outcome linked to an earlier immutable revision.
 
 ### 3. Conflict diagnostics were not bound to the exact portfolio inputs
 
@@ -111,6 +112,7 @@ criteria.
 - Existing: `test_operational_portfolio_from_allocation_to_governed_learning`.
 - Existing: `test_uia03_03_opportunity_cost_60_vs_90`.
 - Added: `test_portfolio_rejects_conflict_snapshot_with_different_decision_or_resource_inputs`.
+- Added: `test_portfolio_outcomes_reject_tampered_historical_decision_revision`.
 
 No tests were run in this work session, as execution was not authorized.
 
