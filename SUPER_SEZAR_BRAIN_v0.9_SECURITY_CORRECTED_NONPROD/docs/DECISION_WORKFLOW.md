@@ -43,12 +43,13 @@ decision inputs. Prerequisite cycles block the portfolio; a selected decision mu
 include every prerequisite. Hard policy conflicts and explicit mutual exclusions
 cannot be jointly selected. Duplicate or self-conflict pairs are invalid.
 
-Decision-level `strategic_priority` is an optional declared rank from 0 to 100;
-`strategic_alignment` is an optional normalized score from 0 to 1. Each field,
-when used, must be supplied for every decision in the same portfolio. The engine
-returns separate deterministic priority and alignment orderings. These are
-explanatory dimensions, not hidden multipliers in the value objective and do not
-silently override policy, dependency, conflict, or capacity constraints.
+Without a linked strategic scenario, the legacy compatibility mode accepts
+optional decision-level `strategic_priority` (0–100) and `strategic_alignment`
+(0–1) declarations, consistently supplied across the portfolio. These produce
+separate explanatory orderings and do not alter the value objective. This mode is
+not verified strategic alignment. When `strategy_snapshot_id` is supplied, manual
+scores are rejected and the engine derives both measures from approved objective
+provenance as described below.
 
 For each decision, the result compares the best feasible portfolio with that
 decision included against the best feasible portfolio without it. It reports
@@ -92,6 +93,17 @@ learning proposal. A dispatch receipt is not proof of execution; execution is
 distinguished from independently corroborated execution. Outcome measurement is
 accepted only after corroboration and is bound to the approved measurement
 definition, subject, period, unit, and source evidence.
+
+For an integrated decision, the outcome artifact also carries the exact
+strategy, conflict, and portfolio snapshot identifiers, the selected portfolio,
+objective-level decision traceability, and the portfolio's ex-ante opportunity-cost
+comparison (including displaced and additional decisions). This is a decision-time
+counterfactual, not a realized loss or a causal estimate. The measured outcome is
+not silently treated as a direct measurement of every linked strategic objective:
+objective measurement remains `NOT_DIRECTLY_MEASURED` unless separately evidenced,
+and causal attribution remains `NOT_ESTABLISHED` unless supported by a governed
+assessment. Learning proposals carry this portfolio context and identify their
+exact outcome, review, and quality evidence as the learning basis.
 
 Decision-time quality is frozen before execution using the six-dimension rubric:
 evidence, assumptions, alternatives, risk, policy, and traceability. The
