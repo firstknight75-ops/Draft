@@ -49,7 +49,8 @@ class EnterpriseContextTests(unittest.TestCase):
   self.assertEqual(missing["reasons"],["CONTEXT_NOT_PUBLISHED","REQUIRED_FIELDS_MISSING"])
   saved=self.ctx.brain.db.one("SELECT body FROM intelligence_snapshots WHERE id=?",(result["version"],))
   self.assertIsNotNone(saved)
-  self.assertEqual(self.ctx.read("audit",result["version"])["result"],result["result"])
+  from rc3.independent.intelligence import Intelligence
+  self.assertEqual(Intelligence(self.brain).read("audit",result["version"])["result"],result["result"])
  def test_completeness_detects_missing_fields_and_expired_context(self):
   x=self.ctx.create("op","ACME","company",{"name":"ACME"},valid_from="2026-01-01T00:00:00Z",
                     valid_to="2026-06-01T00:00:00Z",reason="seed")
