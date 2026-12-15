@@ -202,3 +202,25 @@ it does not overwrite the original no-conflict attestation. Once any
 `INTEREST_DISCLOSED` declaration exists for a principal and decision revision,
 that principal remains recused for that decision. A subsequent self-issued
 no-conflict declaration cannot reverse the recusal.
+
+
+## Signed execution-result reporting and independent verification
+
+Two NONPROD CLI operations are added: `execution_result_report` and
+`execution_result_verify`. The assigned owner reports one result for every
+approved responsibility. Each responsibility and the aggregate report must
+carry linked evidence; aggregate status is checked against responsibility-level
+statuses. The report is signed by the executor authority whose Ed25519 key is
+already bound to the signed executor claim.
+
+A reviewer or auditor other than the assigned owner and assigner independently
+confirms or rejects the exact immutable report fingerprint. Verification uses a
+separately authorized observer key, distinct from the executor key, and a
+different observation reference. Report and verification signatures are
+rechecked when artifacts are read. An unverified or rejected report cannot
+establish execution success or failure.
+
+Outcome diagnosis consumes only a fingerprint-matched, independently confirmed
+result. Missing or rejected verification leaves the execution failure
+assessment indeterminate. These operations do not close the issue or publish
+learning; corrections require new governed evidence rather than mutation.
