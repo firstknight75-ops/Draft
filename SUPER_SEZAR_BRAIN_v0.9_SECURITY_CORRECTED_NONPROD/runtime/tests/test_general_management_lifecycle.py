@@ -764,6 +764,46 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertNotIn("execution_result_id", basis)
         self.assertNotIn("execution_result_verification_id", basis)
 
+        # Exercise the persisted historical artifact chain, not only the proposal payload.
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            conn.row_factory = sqlite3.Row
+            outcome_row = conn.execute(
+                "SELECT id,issue_id,decision_id,kind,body FROM general_artifacts WHERE id=?",
+                (outcome["id"],),
+            ).fetchone()
+            review_row = conn.execute(
+                "SELECT id,issue_id,decision_id,kind,body FROM general_artifacts WHERE id=?",
+                (learning["body"]["review_id"],),
+            ).fetchone()
+            proposal_row = conn.execute(
+                "SELECT id,issue_id,decision_id,kind,body FROM general_artifacts WHERE id=?",
+                (learning["id"],),
+            ).fetchone()
+            self.assertEqual(outcome_row["kind"], "OutcomeMeasurement/v1")
+            self.assertEqual(review_row["kind"], "OutcomeReview/v1")
+            self.assertEqual(json.loads(review_row["body"])["measurement_id"], outcome_row["id"])
+            self.assertEqual(proposal_row["kind"], "LearningProposal/v1")
+            self.assertEqual(json.loads(proposal_row["body"])["outcome_id"], outcome_row["id"])
+            self.assertEqual(json.loads(proposal_row["body"])["review_id"], review_row["id"])
+
+        approval = self.apply("approver", subject, "approve_learning", 12)
+        self.validate("LearningApproval", approval["body"])
+        self.assertEqual(approval["body"]["proposal_id"], learning["id"])
+        publication = self.apply("approver", subject, "publish_learning", 13)
+        self.validate("LearningPublication", publication["body"])
+        self.assertEqual(publication["body"]["proposal_id"], learning["id"])
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            active = conn.execute(
+                "SELECT lesson_id FROM active_issue_lessons WHERE company=? AND classification=?",
+                ("ACME", "deviation"),
+            ).fetchone()
+            self.assertEqual(active[0], learning["id"])
+            stored_ids = {row[0] for row in conn.execute(
+                "SELECT id FROM general_artifacts WHERE issue_id=?", (subject,)
+            )}
+            self.assertTrue({outcome["id"], learning["body"]["review_id"],
+                             learning["id"], approval["id"], publication["id"]} <= stored_ids)
+
     def test_responsibility_status_aggregation_matrix(self):
         sys.path.insert(0, str(RUNTIME))
         from rc3.independent.execution_results import aggregate_responsibility_status
