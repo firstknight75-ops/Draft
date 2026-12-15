@@ -408,7 +408,7 @@ class Portfolio(Intelligence):
                 raise ValueError("portfolio outcome review requires strategy and conflict lineage")
             require_objects_current(conn, strategy_id, conflict_id)
             rows = conn.execute(
-                "SELECT a.id,a.issue_id,a.decision_id,a.body,i.company,i.stage "
+                "SELECT a.id,a.issue_id,a.decision_id,a.body,i.company,i.stage,i.decision_id AS issue_decision_id "
                 "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
                 "WHERE a.kind='OutcomeMeasurement/v1' AND i.company=? ORDER BY a.rowid",
                 (portfolio["company"],)).fetchall()
@@ -428,8 +428,8 @@ class Portfolio(Intelligence):
                     raise ValueError("outcome artifact does not match the exact portfolio allocation lineage")
                 if not isinstance(row["decision_id"], str) or not row["decision_id"]:
                     raise ValueError("outcome artifact lacks a linked management decision revision")
-                if row["decision_id"] != context["recommendation"]:
-                    raise ValueError("outcome artifact decision does not match its portfolio recommendation")
+                if row["decision_id"] != row["issue_decision_id"]:
+                    raise ValueError("outcome artifact decision revision does not match its management issue")
                 measurement = body.get("measurement")
                 required = ("subject", "metric", "unit", "baseline", "target", "expected")
                 if not isinstance(measurement, dict) or any(key not in measurement for key in required):
