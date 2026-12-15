@@ -31,6 +31,44 @@ class EnterpriseContextTests(unittest.TestCase):
   with self.assertRaises(PermissionError): self.ctx.create("op","OTHER","company",{"name":"X"},reason="wrong tenant")
   self._publish()
   with self.assertRaises(ValueError): self.ctx.create("op","ACME","product",{"sku":"P1"},entity_type="product",entity_id="P1",expected_revision=0,reason="stale")
+
+ def test_completeness_reports_missing_critical_context_and_persists_snapshot(self):
+  self._publish()
+  requirements=[
+   {"dimension":"product","entity_type":"product","entity_id":"P1","required_fields":["sku","unit"],"critical":True},
+   {"dimension":"company","required_fields":["name","currency"],"critical":True},
+   {"dimension":"warehouse","entity_type":"warehouse","entity_id":"W1","required_fields":["capacity"],"critical":False},
+  ]
+  result=self.ctx.assess_completeness("op","ACME",requirements,as_of="2026-12-15T00:00:00Z")
+  self.assertEqual(result["kind"],"enterprise_context_completeness/v1")
+  self.assertEqual(result["result"]["status"],"PARTIAL")
+  self.assertEqual(result["result"]["coverage_percent"],"33.33")
+  self.assertEqual(result["result"]["critical_coverage_percent"],"50.00")
+  self.assertEqual(result["result"]["decision_eligibility"],"BLOCKED_BY_INCOMPLETE_CRITICAL_CONTEXT")
+  missing=[x for x in result["result"]["requirements"] if x["dimension"]=="company"][0]
+  self.assertEqual(missing["reasons"],["CONTEXT_NOT_PUBLISHED","REQUIRED_FIELDS_MISSING"])
+  saved=self.ctx.brain.db.one("SELECT body FROM intelligence_snapshots WHERE id=?",(result["version"],))
+  self.assertIsNotNone(saved)
+  self.assertEqual(self.ctx.read("audit",result["version"])["result"],result["result"])
+ def test_completeness_detects_missing_fields_and_expired_context(self):
+  x=self.ctx.create("op","ACME","company",{"name":"ACME"},valid_from="2026-01-01T00:00:00Z",
+                    valid_to="2026-06-01T00:00:00Z",reason="seed")
+  self.ctx.approve("review","ACME",x["snapshot_id"],reason="review")
+  self.ctx.publish("audit","ACME",x["snapshot_id"],expected_active_revision=0,reason="publish")
+  result=self.ctx.assess_completeness("op","ACME",[
+   {"dimension":"company","required_fields":["name","currency"],"critical":True}
+  ],as_of="2026-12-15T00:00:00Z")
+  item=result["result"]["requirements"][0]
+  self.assertEqual(item["status"],"INCOMPLETE")
+  self.assertIn("CONTEXT_OUTSIDE_VALIDITY",item["reasons"])
+  self.assertIn("REQUIRED_FIELDS_MISSING",item["reasons"])
+ def test_completeness_requires_explicit_unique_requirements(self):
+  with self.assertRaises(ValueError):
+   self.ctx.assess_completeness("op","ACME",[])
+  requirement={"dimension":"company","required_fields":["name"]}
+  with self.assertRaises(ValueError):
+   self.ctx.assess_completeness("op","ACME",[requirement,requirement])
+
  def test_mapping_versions_and_ambiguity(self):
   with self.assertRaises(ValueError): self.ctx.create_mapping("op","ACME","ERP","items",{"sku":"product","code":"product"},reason="ambiguous")
   a=self.ctx.create_mapping("op","ACME","ERP","items",{"sku":"product","uom":"unit"},reason="v1")
