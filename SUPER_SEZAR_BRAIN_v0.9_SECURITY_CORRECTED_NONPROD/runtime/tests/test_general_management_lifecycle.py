@@ -210,6 +210,7 @@ class ManagementAcceptance(unittest.TestCase):
         }
         allocation = self.call("owner", "portfolio_evaluate", {
             **portfolio_policy, "company": "ACME", "policy_version": approve("portfolio_allocation", portfolio_policy)})
+        self.assertEqual(allocation["inputs"]["strategy_snapshot_id"], strategy["version"])
         measurement = {"subject": subject, "metric": "contribution", "unit": "IQD",
                        "baseline": 40, "target": 60, "expected": 65, "start": self.today, "end": self.today}
         forecast_link = {}
