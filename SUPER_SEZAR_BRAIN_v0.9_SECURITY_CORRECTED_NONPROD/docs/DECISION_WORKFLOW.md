@@ -260,3 +260,15 @@ COMPLETED, PARTIALLY_COMPLETED, FAILED, DELAYED, and NOT_EXECUTED through signed
 reporting, independent verification, outcome measurement, closure, and learning
 proposal persistence; each proposal must point to the same immutable report and
 verification artifacts consumed by its OutcomeMeasurement.
+
+
+## Historical outcome and learning compatibility
+
+LearningProposal/v1 keeps the original required learning-basis fields stable. New
+execution-lineage fields are optional at the schema boundary so historical proposals
+remain valid. When a new proposal is generated, the learning-basis projection copies
+only fields actually present in its source OutcomeMeasurement; it does not invent
+execution report or independent-verification identifiers for legacy outcomes. New
+measurements preserve both identifiers exactly. Missing historical lineage therefore
+remains explicitly absent rather than being represented as a confirmed or synthetic
+reference.
