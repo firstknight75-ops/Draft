@@ -302,7 +302,9 @@ class Portfolio(Intelligence):
                 "allocation_exact": result.get("allocation_exact"),
                 "policy_version": result.get("policy_version"),
                 "policy_approval_status": result.get("policy_approval_status", "UNAPPROVED"),
-                "allocation_eligible": result.get("allocation_eligible", False)}
+                "allocation_eligible": result.get("allocation_eligible", False),
+                "context_assessment_version": result.get("context_assessment_version"),
+                "context_eligibility": result.get("context_eligibility", "NOT_SUPPLIED")}
 
     @staticmethod
     def _better(option, previous):
