@@ -91,7 +91,7 @@ def validate_envelope(envelope, company, actor, role):
         value = payload.get(field)
         if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 512):
             raise ValueError("invalid typed event payload identifier")
-    for field in ("expected_revision", "revision", "window", "horizon", "due_day"):
+    for field in ("expected_revision", "revision", "window", "horizon"):
         value = payload.get(field)
         if value is not None and (type(value) is not int or value < 0):
             raise ValueError("invalid typed event payload integer")
