@@ -779,6 +779,7 @@ class ManagementAcceptance(unittest.TestCase):
 
 
     def test_learning_basis_projects_legacy_outcomes_without_fabricated_lineage(self):
+        sys.path.insert(0, str(RUNTIME))
         from rc3.independent.management import build_learning_basis
         legacy = {
             "outcome_diagnosis": {
@@ -806,8 +807,14 @@ class ManagementAcceptance(unittest.TestCase):
             "outcome_id": "a" * 64, "review_id": "b" * 64, "lesson": "Legacy lesson",
             "priority": "medium", "replaces": None, "learning_basis": basis
         })
+        minimal_legacy = build_learning_basis({}, "e" * 64, "f" * 64)
+        self.assertEqual(minimal_legacy, {
+            "outcome_id": "e" * 64, "review_id": "f" * 64,
+            "quality_snapshot_id": None, "causal_attribution_status": "NOT_ESTABLISHED"
+        })
 
     def test_learning_basis_preserves_verified_execution_lineage(self):
+        sys.path.insert(0, str(RUNTIME))
         from rc3.independent.management import build_learning_basis
         current = {
             "outcome_diagnosis": {
