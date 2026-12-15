@@ -83,7 +83,7 @@ class DecisionInterests(Intelligence):
                              {"declaration_id": identifier, "declaration": declaration,
                               "principal": actor, "decision_checksum": decision_checksum})
             return {"id": identifier, "company": company, "decision_id": decision_id,
-                    "decision_checksum": decision_checksum, "principal": actor,
+                    "decision_checksum": decision_checksum, "principal": actor, "revision": revision,
                     "declaration": declaration, "interest_type": interest_type,
                     "description": description, "evidence_ids": sorted(evidence_ids)}
 
