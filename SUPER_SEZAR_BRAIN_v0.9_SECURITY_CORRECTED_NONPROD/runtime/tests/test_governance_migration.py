@@ -113,7 +113,7 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
         create_schema_14(self.directory)
         brain = Brain(self.directory, PRINCIPALS, initialize=True, company="ACME")
         try:
-            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 15)
+            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 16)
             row = brain.db.one(
                 "SELECT id,company,issue_id,action,state FROM governance_events "
                 "WHERE id='legacy-workflow-event'"
@@ -188,7 +188,7 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
                 "WHERE entity_type='AUTHORIZATION' AND state='DENIED'"
             )[0], 1)
             self.assertTrue(governance.verify_audit()["verified"])
-            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 15)
+            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 16)
         finally:
             brain.db.close()
 
