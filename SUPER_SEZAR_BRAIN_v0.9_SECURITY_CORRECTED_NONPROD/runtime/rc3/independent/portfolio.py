@@ -52,9 +52,9 @@ class Portfolio(Intelligence):
                         or row["resources"].keys() - limits.keys()):
                     raise ValueError("invalid portfolio decision")
                 if (not isinstance(row["requires"], list)
-                        or len(row["requires"]) != len(set(row["requires"]))
                         or any(not isinstance(dep, str) or dep not in decisions or dep == key
-                               for dep in row["requires"])):
+                               for dep in row["requires"])
+                        or len(row["requires"]) != len(set(row["requires"]))):
                     raise ValueError("prerequisites must be unique, existing decisions and cannot be self-references")
                 self._evidence(conn, row["evidence_ids"])
                 graph[key] = set(row["requires"])
