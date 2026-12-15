@@ -245,6 +245,8 @@ class Intelligence:
                 "policy_approval_status": result.get("policy_approval_status", "UNAPPROVED"),
                 "recommendation_eligible": result.get("recommendation_eligible", False),
                 "context_version": inputs.get("context_version"),
+                "context_assessment_version": result.get("context_assessment_version"),
+                "context_eligibility": result.get("context_eligibility", "NOT_SUPPLIED"),
                 "constraints": inputs.get("constraints", []),
                 "priority_order": result["priority_order"],
                 "alternatives": [{**item,
