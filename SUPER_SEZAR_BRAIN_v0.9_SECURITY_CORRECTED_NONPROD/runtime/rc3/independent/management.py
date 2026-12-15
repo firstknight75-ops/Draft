@@ -10,6 +10,7 @@ from .entitlement import utc
 from .execution_adapter import FileOutbox, check_receipt, new_timestamp, verify_historical_receipt
 from .intelligence import Intelligence, number
 from .measurement import PLAN_FIELDS, collect, validate_plan, validate_evidence
+from .interests import DecisionInterests
 
 STEPS = {
     "open": (None, "OPEN", "operator"),
@@ -353,6 +354,9 @@ class Management:
         if actor == decision["proposer"] or data["decision_hash"] != decision["hash"]:
             raise PermissionError("reviewer or decision checksum invalid")
         trace = decision["trace"]
+        if self.brain.require_interest_declaration:
+            DecisionInterests(self.brain).require_unconflicted(
+                conn, actor, trace["decision_id"], decision["hash"], issue["company"])
         if trace.get("integration_status") != "COMPLETE":
             raise PermissionError("human approval requires linked strategic, conflict and portfolio snapshots")
         require_objects_current(conn, issue["id"], trace["strategy_snapshot_id"],
@@ -370,6 +374,9 @@ class Management:
     def reject(self, conn, actor, issue, decision, data):
         if actor == decision["proposer"] or data["decision_hash"] != decision["hash"]:
             raise PermissionError("reviewer or decision checksum invalid")
+        if self.brain.require_interest_declaration:
+            DecisionInterests(self.brain).require_unconflicted(
+                conn, actor, decision["trace"]["decision_id"], decision["hash"], issue["company"])
         result = self._save(conn, issue, "DecisionRejection/v1",
                             {"reviewer": actor, "reason": label(data["reason"]), "decision_hash": decision["hash"]})
         conn.execute("UPDATE management_issues SET decision_id=NULL WHERE id=?", (issue["id"],))
@@ -555,6 +562,9 @@ class Management:
         outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
         if actor == proposal["body"]["proposer"] or outcome["id"] != proposal["body"]["outcome_id"]:
             raise PermissionError("separate learning reviewer and matched outcome required")
+        if self.brain.require_interest_declaration:
+            DecisionInterests(self.brain).require_unconflicted(
+                conn, actor, decision["trace"]["decision_id"], decision["hash"], issue["company"])
         quality = proposal["body"].get("quality_assessment")
         if quality is not None:
             saved = conn.execute("SELECT body FROM intelligence_snapshots WHERE id=?",
@@ -567,6 +577,9 @@ class Management:
                           {"proposal_id": proposal["id"], "reviewer": actor, "validation": "closed-outcome-evidence/v1"})
 
     def publish_learning(self, conn, actor, issue, decision, data):
+        if self.brain.require_interest_declaration:
+            DecisionInterests(self.brain).require_unconflicted(
+                conn, actor, decision["trace"]["decision_id"], decision["hash"], issue["company"])
         proposal = self._latest(conn, issue, "LearningProposal/v1")
         approval = self._latest(conn, issue, "LearningApproval/v1")
         lesson = proposal["body"]
@@ -581,6 +594,9 @@ class Management:
         return self._save(conn, issue, "LearningPublication/v1", {"proposal_id": proposal["id"], "publisher": actor})
 
     def rollback_learning(self, conn, actor, issue, decision, data):
+        if self.brain.require_interest_declaration:
+            DecisionInterests(self.brain).require_unconflicted(
+                conn, actor, decision["trace"]["decision_id"], decision["hash"], issue["company"])
         proposal = self._latest(conn, issue, "LearningProposal/v1")
         lesson = proposal["body"]
         if self._active(conn, issue["company"], lesson["classification"]) != proposal["id"]:
