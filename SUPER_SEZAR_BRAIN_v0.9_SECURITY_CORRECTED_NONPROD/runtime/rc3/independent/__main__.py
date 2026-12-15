@@ -35,6 +35,7 @@ from .detection import Detection, operations_status
 from .scheduling import Scheduling
 
 from .reconciliation import Reconciliation
+from .context import EnterpriseContext
 from .conflict import ConflictEngine
 from .governance import Governance
 from .trust_boundary import read_private, verify_local
@@ -101,7 +102,7 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
         "schedule_evaluate": Scheduling(brain).evaluate,
         "schedule_explain": Scheduling(brain).explain,
         "intelligence_snapshot": intelligence.read,
-        "context_completeness_assess": lambda actor, **data: __import__("rc3.independent.context", fromlist=["EnterpriseContext"]).EnterpriseContext(brain).assess_completeness(actor, **data),
+        "context_completeness_assess": EnterpriseContext(brain).assess_completeness,
         "quality_review": Quality(brain).review,
         "quality_measure": Quality(brain).measure,
         "quality_report": Quality(brain).report,
