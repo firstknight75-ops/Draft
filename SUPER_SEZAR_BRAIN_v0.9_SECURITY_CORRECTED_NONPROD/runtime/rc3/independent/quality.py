@@ -73,6 +73,9 @@ class Quality(Intelligence):
                 raise ValueError("decision integrity check failed")
             company = trace["evidence"]["data"]["company"]
             self._scope(actor, company)
+            if self.brain.require_interest_declaration:
+                DecisionInterests(self.brain).require_unconflicted(
+                    conn, actor, row["decision_id"], decision["checksum"], company)
             case = conn.execute("SELECT * FROM management_cases WHERE id=?", (row["case_id"],)).fetchone()
             outcome = Cases(self.brain)._outcome(conn, case, case["outcome_id"], verify_authority=True)
             factors = []
@@ -250,6 +253,9 @@ class Quality(Intelligence):
                     or trace.get("decision_id") != decision_id or trace.get("company") != row["company"]):
                 raise ValueError("management decision trace integrity failure")
             self._scope(actor, row["company"])
+            if self.brain.require_interest_declaration:
+                DecisionInterests(self.brain).require_unconflicted(
+                    conn, actor, decision_id, row["checksum"], row["company"])
             if conn.execute("SELECT 1 FROM decision_quality_reviews WHERE decision_id=?",
                             (decision_id,)).fetchone() is None:
                 raise ValueError("decision-time quality must be frozen before outcome measurement")
