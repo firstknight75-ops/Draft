@@ -26,7 +26,8 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 
 class Brain:
     def __init__(self, directory, principals, *, initialize=False, require_closed_case=False, company=None, skill_key_sha256=None,
-                 require_signed_evidence=False, require_enterprise_context=False):
+                 require_signed_evidence=False, require_enterprise_context=False,
+                 require_interest_declaration=False):
         os.umask(0o077)
         directory = Path(directory)
         if initialize:
@@ -55,6 +56,9 @@ class Brain:
         if type(require_enterprise_context) is not bool:
             raise ValueError("enterprise context enforcement must be an explicit boolean")
         self.require_enterprise_context = require_enterprise_context
+        if type(require_interest_declaration) is not bool:
+            raise ValueError("interest declaration enforcement must be an explicit boolean")
+        self.require_interest_declaration = require_interest_declaration
         self.db = Rc3Database(path)
         try:
             if initialize:
