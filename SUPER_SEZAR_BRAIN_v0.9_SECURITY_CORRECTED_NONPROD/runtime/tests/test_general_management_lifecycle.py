@@ -824,6 +824,9 @@ class ManagementAcceptance(unittest.TestCase):
         self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": wrong_request, "signature": wrong_request_signature,
         }, error="ValueError")
+        self.call("other", "execution_result_report", {
+            "issue_id": subject, "report": report, "signature": report_signature,
+        }, error="PermissionError")
         result = self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": report, "signature": report_signature,
         })
