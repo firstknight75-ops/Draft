@@ -721,3 +721,102 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(portfolio["opportunities"]["B"]["with"]["value"], "90")
         self.assertEqual(portfolio["opportunities"]["B"]["without"]["value"], "60")
         self.assertEqual(portfolio["opportunities"]["B"]["opportunity_cost"], "0")
+
+
+    def test_signed_execution_result_requires_independent_verification(self):
+        subject = "signed-execution-result"
+        path = self._guard02a_execution_stage(subject, 9)
+        request = json.loads(path.read_text())
+        actual = self.ingest("business_actual", {
+            "company": "ACME", "product": subject, "metric": "contribution",
+            "unit": "IQD", "day": self.today, "units": "63",
+        })
+        assignment = next(item for item in self.call(
+            "auditor", "management_read", {"issue_id": subject}
+        )["artifacts"] if item["kind"] == "ResponsibilityAssignment/v1")
+        report = {
+            "contract": "ExecutionResultReport/v1",
+            "issuer": "external-executor",
+            "request_id": request["id"],
+            "decision_hash": request["body"]["decision_hash"],
+            "assignment_id": assignment["id"],
+            "status": "FAILED",
+            "responsibility_results": [{
+                "responsibility": "reconcile local fixture",
+                "status": "FAILED",
+                "evidence_ids": [actual["id"]],
+            }],
+            "evidence_ids": [actual["id"]],
+            "occurred_at": stamp(),
+            "external_reference": "TEST-ERP-4821",
+            "observation_reference": "execution-result-observation",
+            "reason": "The assigned reconciliation task could not be completed.",
+        }
+
+        def sign(body, key_path):
+            script = (
+                "import base64,json,sys; "
+                "from pathlib import Path; "
+                "from cryptography.hazmat.primitives.serialization import load_pem_private_key; "
+                "b=json.load(sys.stdin); "
+                "k=load_pem_private_key(Path(sys.argv[1]).read_bytes(),password=None); "
+                "s=json.dumps(b,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode(); "
+                "print(base64.b64encode(k.sign(s)).decode())"
+            )
+            signed = subprocess.run(
+                [sys.executable, "-c", script, str(key_path)],
+                input=json.dumps(body, ensure_ascii=False), check=True,
+                text=True, capture_output=True, timeout=10,
+            )
+            return signed.stdout.strip()
+
+        report_signature = sign(report, self.signer_dir / "external-executor.pem")
+        result = self.call("owner", "execution_result_report", {
+            "issue_id": subject, "report": report, "signature": report_signature,
+        })
+        self.validate("ExecutionResultReport", result["body"])
+        verifier_evidence = self.ingest("business_actual", {
+            "company": "ACME", "product": subject, "metric": "contribution",
+            "unit": "IQD", "day": self.today, "units": "63",
+        })
+        report_fingerprint = sha256(json.dumps(
+            [result["id"], result["body"]], ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"),
+        ).encode()).hexdigest()
+        verification = {
+            "contract": "ExecutionResultVerification/v1",
+            "issuer": "independent-observer",
+            "result_id": result["id"],
+            "request_id": request["id"],
+            "report_fingerprint": report_fingerprint,
+            "status": "CONFIRMED",
+            "verified_at": stamp(),
+            "evidence_ids": [verifier_evidence["id"]],
+            "observation_reference": "independent-result-observation",
+        }
+        verification_signature = sign(
+            verification, self.signer_dir / "independent-observer.pem"
+        )
+        accepted = self.call("auditor", "execution_result_verify", {
+            "issue_id": subject, "result_id": result["id"],
+            "verification": verification, "signature": verification_signature,
+        })
+        self.validate("ExecutionResultVerification", accepted["body"])
+        outcome = self.apply("owner", subject, "measure", 9, {
+            "evidence_id": actual["id"], "external_factors": [],
+            "uncertainty": "No counterfactual",
+        })
+        self.validate("OutcomeMeasurement", outcome["body"])
+        self.assertEqual(
+            outcome["body"]["execution_assessment"]["execution_failure_assessment"],
+            "INDEPENDENTLY_CONFIRMED_FAILED",
+        )
+        self.assertEqual(
+            outcome["body"]["outcome_diagnosis"]["classification"],
+            "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_FAILED",
+        )
+        self.assertEqual(
+            outcome["body"]["outcome_diagnosis"]["estimation_error"]["status"],
+            "NOT_ISOLATED_CONFIRMED_EXECUTION",
+        )
+
