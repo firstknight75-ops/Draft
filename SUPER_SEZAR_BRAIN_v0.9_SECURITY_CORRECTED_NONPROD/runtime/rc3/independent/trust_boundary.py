@@ -102,6 +102,45 @@ def verify_database(connection):
                 if row["previous_hash"] != previous or row["event_hash"] != digest:
                     raise TrustBoundaryError("governance audit integrity check failed")
                 previous = digest
+    if version >= 17:
+        rows = connection.execute(
+            "SELECT i.*,d.checksum AS current_checksum,d.trace AS current_trace "
+            "FROM decision_interest_declarations i LEFT JOIN decisions d ON d.id=i.decision_id "
+            "ORDER BY i.decision_id,i.principal,i.revision"
+        ).fetchall()
+        revisions = {}
+        for row in rows:
+            try:
+                if row["current_checksum"] is None:
+                    raise ValueError("orphan interest declaration")
+                trace = json.loads(row["current_trace"])
+                evidence_ids = json.loads(row["evidence_ids"])
+                company = trace.get("company") or trace.get("evidence", {}).get("data", {}).get("company")
+                if (fingerprint(trace) != row["current_checksum"]
+                        or row["decision_checksum"] != row["current_checksum"]
+                        or row["company"] != company
+                        or not isinstance(evidence_ids, list)
+                        or len(evidence_ids) != len(set(evidence_ids))
+                        or row["declaration"] not in ("NO_CONFLICT", "INTEREST_DISCLOSED")):
+                    raise ValueError("interest declaration scope or contract mismatch")
+                expected = fingerprint([
+                    "DecisionInterestDeclaration/v1", row["company"], row["decision_id"],
+                    row["decision_checksum"], row["principal"], row["revision"],
+                    row["declaration"], row["interest_type"], row["description"], sorted(evidence_ids)])
+                if expected != row["id"]:
+                    raise ValueError("interest declaration fingerprint mismatch")
+                key = (row["decision_id"], row["principal"])
+                prior_revision, prior_disclosure = revisions.get(key, (0, False))
+                if row["revision"] != prior_revision + 1 or prior_disclosure:
+                    raise ValueError("interest declaration revision history is invalid")
+                if row["declaration"] == "NO_CONFLICT":
+                    if row["interest_type"] is not None or evidence_ids:
+                        raise ValueError("no-conflict declaration contains interest evidence")
+                elif (not row["interest_type"] or not evidence_ids):
+                    raise ValueError("disclosed interest lacks type or evidence")
+                revisions[key] = (row["revision"], row["declaration"] == "INTEREST_DISCLOSED")
+            except (KeyError, TypeError, ValueError):
+                raise TrustBoundaryError("decision interest declaration integrity check failed") from None
     return {"verified": True, "schema_version": version}
 
 
