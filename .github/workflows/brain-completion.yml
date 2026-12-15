@@ -68,6 +68,7 @@ jobs:
           print(f"All {len(expected)} tracked Brain files match SHA256SUMS")
           PY
       - name: Validate JSON schemas
+        if: always()
         run: |
           python - <<'PY'
           import json
@@ -79,6 +80,7 @@ jobs:
               print(f"VALID {path}")
           PY
       - name: Run directly affected regression tests
+        if: always()
         id: affected_regressions
         continue-on-error: true
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
@@ -97,6 +99,7 @@ jobs:
             tests.test_v09_extensions -v
 
       - name: Run focused SQLite migration regression tests
+        if: always()
         id: sqlite_migration
         continue-on-error: true
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
@@ -105,6 +108,7 @@ jobs:
           PYTHONPATH: runtime
         run: python -m unittest tests.test_governance_migration -v
       - name: Run D13 governance tests
+        if: always()
         id: d13_governance
         continue-on-error: true
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
@@ -113,6 +117,7 @@ jobs:
           PYTHONPATH: runtime
         run: python -m unittest tests.test_governance -v
       - name: Run D14 trust and security tests
+        if: always()
         id: d14_trust
         continue-on-error: true
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
