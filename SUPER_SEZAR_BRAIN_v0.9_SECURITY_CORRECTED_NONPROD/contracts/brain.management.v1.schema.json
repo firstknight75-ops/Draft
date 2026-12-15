@@ -708,6 +708,9 @@
         "corroboration_id",
         "deltas",
         "external_factors",
+        "external_factor_evidence",
+        "execution_assessment",
+        "outcome_diagnosis",
         "uncertainty",
         "attributed_impact"
       ],
@@ -789,6 +792,9 @@
             "additionalProperties": false
           }
         },
+        "external_factor_evidence": {"type": "array", "items": {"type": "object"}},
+        "execution_assessment": {"type": "object"},
+        "outcome_diagnosis": {"type": "object"},
         "uncertainty": {
           "type": "string",
           "minLength": 1,
@@ -923,6 +929,12 @@
             "outcome_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
             "review_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
             "quality_snapshot_id": {"type": ["string", "null"]},
+            "diagnosis_classification": {"type": "string", "enum": [
+              "NO_EXPECTED_VALUE_DEVIATION",
+              "DEVIATION_WITH_EXTERNAL_FACTOR_EVIDENCE",
+              "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE"]},
+            "execution_failure_assessment": {"type": "string", "enum": ["NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"]},
+            "estimation_error_status": {"type": "string", "enum": ["CANDIDATE_ONLY", "NO_DEVIATION_OBSERVED"]},
             "causal_attribution_status": {"type": "string", "enum": ["NOT_ESTABLISHED"]}
           },
           "additionalProperties": false
