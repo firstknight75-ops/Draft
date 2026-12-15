@@ -250,3 +250,13 @@ Outcome diagnosis consumes only a fingerprint-matched, independently confirmed
 result. Missing or rejected verification leaves the execution failure
 assessment indeterminate. These operations do not close the issue or publish
 learning; corrections require new governed evidence rather than mutation.
+
+
+Learning proposals now preserve the exact execution-result report and independent
+verification artifact identifiers from the measured outcome. Their learning-basis
+classification, execution assessment, and estimation-error status retain all five
+confirmed responsibility-status outcomes. The lifecycle acceptance matrix exercises
+COMPLETED, PARTIALLY_COMPLETED, FAILED, DELAYED, and NOT_EXECUTED through signed
+reporting, independent verification, outcome measurement, closure, and learning
+proposal persistence; each proposal must point to the same immutable report and
+verification artifacts consumed by its OutcomeMeasurement.
