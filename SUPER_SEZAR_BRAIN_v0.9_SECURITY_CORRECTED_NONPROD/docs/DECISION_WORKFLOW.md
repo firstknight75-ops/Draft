@@ -105,6 +105,19 @@ and causal attribution remains `NOT_ESTABLISHED` unless supported by a governed
 assessment. Learning proposals carry this portfolio context and identify their
 exact outcome, review, and quality evidence as the learning basis.
 
+A portfolio-level outcome review is available through `portfolio_outcomes`,
+using the approved portfolio snapshot identifier. It reconciles measured
+management outcomes against the exact selected decision set and the linked
+strategy/conflict snapshots. Each selected decision is reported as measured or
+not measured; measured observations retain their subject, metric, unit, baseline,
+target, expected value, observed value, external factors, and variance from the
+expected and target values. Results are grouped by metric and unit but are not
+summed across different subjects or treated as a common financial total.
+The review reports coverage and preserves the decision-time opportunity-cost
+comparison per decision. It does not infer that an outcome is favourable without
+a metric-specific direction policy, and it does not claim causal attribution or
+direct strategic-objective measurement.
+
 Decision-time quality is frozen before execution using the six-dimension rubric:
 evidence, assumptions, alternatives, risk, policy, and traceability. The
 post-execution quality measurement is a separate immutable record. It records
