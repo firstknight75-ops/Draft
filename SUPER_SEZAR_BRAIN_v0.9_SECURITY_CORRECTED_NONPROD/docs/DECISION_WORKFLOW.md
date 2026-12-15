@@ -114,7 +114,13 @@ target, expected value, observed value, external factors, and variance from the
 expected and target values. Results are grouped by metric and unit but are not
 summed across different subjects or treated as a common financial total.
 The review reports coverage and preserves the decision-time opportunity-cost
-comparison per decision. It does not infer that an outcome is favourable without
+comparison per decision. Multiple independently measured management cases may refer to the same
+portfolio decision. They remain separate records, each retaining its own issue,
+measurement date, metric, unit, evidence and external factors. Coverage counts
+distinct measured portfolio decisions, while `measurement_records` counts the
+underlying observations. The first observation is retained in the compatibility
+fields for each decision and the remaining observations are exposed separately;
+metric cohorts include every observation and never sum across subjects. It does not infer that an outcome is favourable without
 a metric-specific direction policy, and it does not claim causal attribution or
 direct strategic-objective measurement.
 
