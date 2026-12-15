@@ -38,6 +38,22 @@ class TypedEventContractTests(unittest.TestCase):
         event.update(changes)
         return event
 
+    def test_typed_envelope_rejects_invalid_time_identity_and_forecast_bounds(self):
+        valid = self.envelope()
+        self.assertEqual(validate_envelope(valid, "A", "operator", "operator"),
+                         __import__("rc3.independent.data", fromlist=["fingerprint"]).fingerprint(valid))
+        invalid_cases = [
+            ({**valid, "received_at": "2026-12-13T09:59:59Z"}, "precedes"),
+            ({**valid, "occurred_at": "2026-12-13T10:00:00"}, "timezone"),
+            ({**valid, "causation_id": valid["event_id"]}, "cause itself"),
+            ({**valid, "entity_id": None}, "entity type and identifier"),
+            ({**valid, "payload": {**valid["payload"], "horizon": 0}}, "forecast request payload"),
+        ]
+        for event, message in invalid_cases:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_envelope(event, "A", "operator", "operator")
+
     def _strategic_fixture(self):
         evidence = self.brain.ingest("operator", "demand_actual", "strategy-fixture", [{
             "company": "A", "product": "STRATEGY-P", "day": "2026-12-01", "units": "1"
