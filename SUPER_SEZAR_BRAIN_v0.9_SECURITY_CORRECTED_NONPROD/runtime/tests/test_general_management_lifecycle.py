@@ -845,6 +845,15 @@ class ManagementAcceptance(unittest.TestCase):
                 verified = self.call("auditor", "execution_result_verify", {
                     "issue_id": subject, "result_id": result["id"], "verification": verification,
                     "signature": sign(verification, self.signer_dir / "independent-observer.pem")})
+                from rc3.independent.execution_results import verify_stored_execution_result
+                altered_signature = dict(verified["body"])
+                altered_signature["signature"] = "AAAA"
+                with self.assertRaises(ValueError):
+                    verify_stored_execution_result(altered_signature)
+                altered_archived_key = dict(verified["body"])
+                altered_archived_key["archived_public_key"] = "AAAA"
+                with self.assertRaises(ValueError):
+                    verify_stored_execution_result(altered_archived_key)
                 outcome = self.apply("owner", subject, "measure", 9, {
                     "evidence_id": actual["id"], "external_factors": [],
                     "uncertainty": "Status matrix; causal attribution not established"})
