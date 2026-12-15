@@ -723,6 +723,36 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(portfolio["opportunities"]["B"]["opportunity_cost"], "0")
 
 
+    def test_legacy_issue_without_policy_marker_keeps_legacy_measurement_path(self):
+        subject = "legacy-execution-result-compatibility"
+        self._guard02a_execution_stage(subject, 9)
+        actual = self.ingest("business_actual", {
+            "company": "ACME", "product": subject, "metric": "contribution",
+            "unit": "IQD", "day": self.today, "units": "63",
+        })
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            row = conn.execute(
+                "SELECT body FROM management_issues WHERE id=?", (subject,)
+            ).fetchone()
+            body = json.loads(row[0])
+            body.pop("execution_result_policy", None)
+            canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            conn.execute(
+                "UPDATE management_issues SET body=?,body_hash=? WHERE id=?",
+                (canonical, sha256(canonical.encode()).hexdigest(), subject),
+            )
+        outcome = self.apply("owner", subject, "measure", 9, {
+            "evidence_id": actual["id"], "external_factors": [],
+            "uncertainty": "Legacy record predates mandatory result contract",
+        })
+        self.validate("OutcomeMeasurement", outcome["body"])
+        self.assertEqual(
+            outcome["body"]["execution_assessment"]["result_report_status"], "NOT_REPORTED"
+        )
+        self.assertEqual(
+            outcome["body"]["execution_assessment"]["result_verification_status"], "NOT_VERIFIED"
+        )
+
     def test_signed_execution_result_requires_independent_verification(self):
         subject = "signed-execution-result"
         path = self._guard02a_execution_stage(subject, 9)
