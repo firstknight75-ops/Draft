@@ -677,11 +677,12 @@ class ManagementAcceptance(unittest.TestCase):
             "company": "ACME", "horizon": "same-day", "unit": "IQD",
             "capacity": {"crew": 1}, "decisions": decisions, "conflicts": [],
         })
-        self.assertEqual(result["allocation"]["value"], "90")
-        self.assertEqual(result["opportunities"]["A"]["with"]["value"], "60")
-        self.assertEqual(result["opportunities"]["A"]["without"]["value"], "90")
-        self.assertEqual(result["opportunities"]["A"]["opportunity_cost"], "30")
-        self.assertEqual(result["opportunities"]["A"]["net_value_of_inclusion"], "-30")
-        self.assertEqual(result["opportunities"]["B"]["with"]["value"], "90")
-        self.assertEqual(result["opportunities"]["B"]["without"]["value"], "60")
-        self.assertEqual(result["opportunities"]["B"]["opportunity_cost"], "0")
+        portfolio = result["result"]
+        self.assertEqual(portfolio["allocation"]["value"], "90")
+        self.assertEqual(portfolio["opportunities"]["A"]["with"]["value"], "60")
+        self.assertEqual(portfolio["opportunities"]["A"]["without"]["value"], "90")
+        self.assertEqual(portfolio["opportunities"]["A"]["opportunity_cost"], "30")
+        self.assertEqual(portfolio["opportunities"]["A"]["net_value_of_inclusion"], "-30")
+        self.assertEqual(portfolio["opportunities"]["B"]["with"]["value"], "90")
+        self.assertEqual(portfolio["opportunities"]["B"]["without"]["value"], "60")
+        self.assertEqual(portfolio["opportunities"]["B"]["opportunity_cost"], "0")
