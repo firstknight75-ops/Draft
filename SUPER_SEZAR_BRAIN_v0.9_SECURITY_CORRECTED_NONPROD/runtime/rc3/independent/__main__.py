@@ -99,6 +99,7 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
         "strategic_explain": intelligence.explain,
         "portfolio_evaluate": Portfolio(brain).evaluate,
         "portfolio_explain": Portfolio(brain).explain,
+        "portfolio_outcomes": Portfolio(brain).outcomes,
         "conflict_explain": ConflictEngine(brain).explain,
         "schedule_evaluate": Scheduling(brain).evaluate,
         "schedule_explain": Scheduling(brain).explain,
