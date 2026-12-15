@@ -60,12 +60,11 @@ def validate_envelope(envelope, company, actor, role):
             raise ValueError("invalid event correlation or causation identifier")
     if envelope.get("causation_id") == envelope["event_id"]:
         raise ValueError("an event cannot cause itself")
-    if ("entity_type" in envelope) != ("entity_id" in envelope):
-        raise ValueError("event entity type and identifier must be supplied together")
-    for field in ("entity_type", "entity_id"):
-        value = envelope.get(field)
-        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 128):
-            raise ValueError("invalid event entity identity")
+    if "entity_type" in envelope or "entity_id" in envelope:
+        for field in ("entity_type", "entity_id"):
+            value = envelope.get(field)
+            if not isinstance(value, str) or not value.strip() or len(value) > 128:
+                raise ValueError("event entity type and identifier must be supplied together")
     timestamps = {}
     for field in ("occurred_at", "received_at"):
         if field not in envelope:
