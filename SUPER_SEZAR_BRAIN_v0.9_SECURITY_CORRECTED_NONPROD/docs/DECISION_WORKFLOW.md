@@ -147,6 +147,23 @@ Interpretation must keep three questions separate:
 3. Did the measured outcome meet its target, and what evidence supports or limits
    attribution to the decision rather than external factors?
 
+The management outcome artifact also carries an evidence-bounded diagnosis.
+It records the dispatch, acknowledgement, executor claim, and independent
+corroboration chain, including whether the acknowledgement and claim were within
+the authorized deadline. The receipt contract proves signed receipt assertions;
+it does not prove that every assigned responsibility was semantically completed.
+Accordingly, positive receipts cannot establish execution success or rule out
+execution failure by themselves.
+
+A deviation from the expected value is classified as either a deviation with
+linked external-factor evidence or one without such evidence. The latter is an
+estimation-error candidate only; it is not proof of model error. Linked evidence
+documents the existence of a declared external factor, not its causal magnitude.
+The diagnosis preserves causal attribution as `NOT_ESTABLISHED` and lists these
+limitations explicitly. It does not autonomously change a forecast model, policy,
+priority, or active lesson. Any resulting lesson continues through proposal,
+independent approval, publication, and rollback controls.
+
 An unavailable forecast, incomplete actual horizon, missing external-factor
 evidence, or unresolved attribution remains explicitly not assessable or
 unresolved. It must not be converted into a positive or negative causal claim.
