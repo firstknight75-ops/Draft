@@ -88,6 +88,7 @@ jobs:
             tests.test_market_intelligence \
             tests.test_general_management_lifecycle \
             tests.test_governed_evidence \
+            tests.test_d08_confidence \
             tests.test_phase1_independent_brain \
             tests.test_phase1_independent_brain_v2 \
             tests.test_v09_extensions -v
