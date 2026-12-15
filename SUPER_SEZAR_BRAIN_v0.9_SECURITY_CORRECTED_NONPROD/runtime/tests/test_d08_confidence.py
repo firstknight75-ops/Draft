@@ -44,12 +44,34 @@ class ConfidenceAssessmentTests(unittest.TestCase):
         self.assertEqual(assess_record(self.record(signed=True), "inventory",
                          authority_status="UNAUTHORIZED")["level"], "INSUFFICIENT")
 
-    def test_unknown_freshness_is_not_promoted_to_supported(self):
-        record=self.record()
+    def test_unknown_freshness_and_unvalidated_status_are_insufficient(self):
+        record=self.record(signed=True)
         record.pop("as_of")
         result=assess_record(record, "inventory")
         self.assertEqual(result["freshness"], "UNKNOWN")
-        self.assertNotEqual(result["level"], "SUPPORTED")
+        self.assertEqual(result["level"], "INSUFFICIENT")
+        unvalidated=assess_record(self.record(signed=True, status="INSUFFICIENT"), "inventory")
+        self.assertEqual(unvalidated["level"], "INSUFFICIENT")
+
+    def test_pre_d08_decision_replay_preserves_original_checksum(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        brain=Brain(Path(temp.name), {"op":"operator","aud":"auditor"},
+                    initialize=True, company="ACME")
+        self.addCleanup(brain.db.close)
+        row={"company":"ACME","product":"SKU","day":"2026-12-14","on_hand":"10",
+             "average_daily_demand":"2","demand_sd_daily":"1","lead_time_days":"3"}
+        evidence=brain.ingest("op","inventory","fixture",[row],{key:key for key in row},
+                              "2026-12-15")["records"][0]["id"]
+        trace=brain._current_trace(brain.db.connection, evidence, "inventory")
+        trace.pop("confidence_assessment")
+        from rc3.independent.data import fingerprint, stable
+        from uuid import uuid4
+        decision_id=str(uuid4())
+        digest=fingerprint(trace)
+        with brain.db.transaction() as conn:
+            conn.execute("INSERT INTO decisions VALUES (?,?,?)",(decision_id,stable(trace),digest))
+        self.assertEqual(brain.replay("aud",decision_id),trace)
 
     def test_cli_assessment_enforces_scope_and_role(self):
         temp=tempfile.TemporaryDirectory()
