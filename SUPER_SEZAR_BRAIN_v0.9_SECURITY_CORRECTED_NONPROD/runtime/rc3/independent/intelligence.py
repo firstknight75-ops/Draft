@@ -32,6 +32,46 @@ def require_current_snapshot(conn, version):
         raise ValueError("stale decision snapshot")
 
 
+def require_context_assessment(brain, connection, company, version, decision_label="decision"):
+    """Verify a complete, immutable and still-current enterprise context assessment."""
+    if version is None:
+        if brain.require_enterprise_context:
+            raise ValueError("approved deployment policy requires a current enterprise context assessment")
+        return None
+    if not isinstance(version, str) or not version.strip():
+        raise ValueError("context assessment version must be nonblank")
+    saved = connection.execute(
+        "SELECT company,kind,body FROM intelligence_snapshots WHERE id=?", (version,)
+    ).fetchone()
+    if (saved is None or saved["company"] != company
+            or saved["kind"] != "enterprise_context_completeness/v1"):
+        raise ValueError("unknown or out-of-scope enterprise context assessment")
+    assessment_body = json.loads(saved["body"])
+    if fingerprint(assessment_body) != version:
+        raise ValueError("enterprise context assessment integrity failure")
+    assessment = assessment_body["result"]
+    if assessment.get("decision_eligibility") != "ELIGIBLE_FOR_CONTEXT_USE":
+        raise ValueError(f"{decision_label} blocked by incomplete critical enterprise context")
+    revisions = assessment.get("context_revisions")
+    if not isinstance(revisions, list) or not revisions:
+        raise ValueError("enterprise context assessment has no version-bound context")
+    for revision in revisions:
+        active = connection.execute(
+            "SELECT revision,snapshot_id FROM active_enterprise_context "
+            "WHERE company=? AND dimension=? AND entity_type=? AND entity_id=?",
+            (company, revision["dimension"], revision["entity_type"], revision["entity_id"])
+        ).fetchone()
+        if (active is None or active["revision"] != revision["revision"]
+                or active["snapshot_id"] != revision["snapshot_id"]):
+            raise ValueError("enterprise context changed after completeness assessment")
+    return {
+        "version": version,
+        "context_revisions": revisions,
+        "coverage_percent": assessment["coverage_percent"],
+        "critical_coverage_percent": assessment["critical_coverage_percent"],
+    }
+
+
 def record_snapshot_successor(brain, conn, actor, previous, successor):
     """Persist the replacement atomically with the approved successor."""
     if previous is None or successor["result"]["policy_approval_status"] != "APPROVED":
@@ -279,37 +319,9 @@ class Intelligence:
             raise ValueError("approved deployment policy requires a current enterprise context assessment")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
-            context_assessment = None
-            if context_assessment_version is not None:
-                saved = conn.execute(
-                    "SELECT company,kind,body FROM intelligence_snapshots WHERE id=?",
-                    (context_assessment_version,)
-                ).fetchone()
-                if saved is None or saved["company"] != company or saved["kind"] != "enterprise_context_completeness/v1":
-                    raise ValueError("unknown or out-of-scope enterprise context assessment")
-                assessment_body = json.loads(saved["body"])
-                if fingerprint(assessment_body) != context_assessment_version:
-                    raise ValueError("enterprise context assessment integrity failure")
-                assessment = assessment_body["result"]
-                if assessment.get("decision_eligibility") != "ELIGIBLE_FOR_CONTEXT_USE":
-                    raise ValueError("decision blocked by incomplete critical enterprise context")
-                revisions = assessment.get("context_revisions")
-                if not isinstance(revisions, list) or not revisions:
-                    raise ValueError("enterprise context assessment has no version-bound context")
-                for revision in revisions:
-                    active = conn.execute(
-                        "SELECT revision,snapshot_id FROM active_enterprise_context "
-                        "WHERE company=? AND dimension=? AND entity_type=? AND entity_id=?",
-                        (company, revision["dimension"], revision["entity_type"], revision["entity_id"])
-                    ).fetchone()
-                    if active is None or active["revision"] != revision["revision"] or active["snapshot_id"] != revision["snapshot_id"]:
-                        raise ValueError("enterprise context changed after completeness assessment")
-                context_assessment = {
-                    "version": context_assessment_version,
-                    "context_revisions": revisions,
-                    "coverage_percent": assessment["coverage_percent"],
-                    "critical_coverage_percent": assessment["critical_coverage_percent"],
-                }
+            context_assessment = require_context_assessment(
+                self.brain, conn, company, context_assessment_version, "decision"
+            )
             objectives = {}
             weights = defaultdict(Decimal)
             horizons = set()
