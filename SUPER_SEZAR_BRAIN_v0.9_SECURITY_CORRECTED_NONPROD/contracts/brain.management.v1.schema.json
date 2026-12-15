@@ -1004,6 +1004,11 @@
             "outcome_id",
             "review_id",
             "quality_snapshot_id",
+            "diagnosis_classification",
+            "execution_failure_assessment",
+            "estimation_error_status",
+            "execution_result_id",
+            "execution_result_verification_id",
             "causal_attribution_status"
           ],
           "properties": {
@@ -1026,20 +1031,36 @@
               "enum": [
                 "NO_EXPECTED_VALUE_DEVIATION",
                 "DEVIATION_WITH_EXTERNAL_FACTOR_EVIDENCE",
-                "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE"
+                "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE",
+                "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_COMPLETED",
+                "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_PARTIALLY_COMPLETED",
+                "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_FAILED",
+                "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_DELAYED",
+                "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_NOT_EXECUTED",
+                "NO_EXPECTED_VALUE_DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_COMPLETED",
+                "NO_EXPECTED_VALUE_DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_PARTIALLY_COMPLETED",
+                "NO_EXPECTED_VALUE_DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_FAILED",
+                "NO_EXPECTED_VALUE_DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_DELAYED",
+                "NO_EXPECTED_VALUE_DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_NOT_EXECUTED"
               ]
             },
             "execution_failure_assessment": {
               "type": "string",
               "enum": [
-                "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"
+                "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS",
+                "INDEPENDENTLY_CONFIRMED_COMPLETED",
+                "INDEPENDENTLY_CONFIRMED_PARTIALLY_COMPLETED",
+                "INDEPENDENTLY_CONFIRMED_FAILED",
+                "INDEPENDENTLY_CONFIRMED_DELAYED",
+                "INDEPENDENTLY_CONFIRMED_NOT_EXECUTED"
               ]
             },
             "estimation_error_status": {
               "type": "string",
               "enum": [
                 "CANDIDATE_ONLY",
-                "NO_DEVIATION_OBSERVED"
+                "NO_DEVIATION_OBSERVED",
+                "NOT_ISOLATED_CONFIRMED_EXECUTION"
               ]
             },
             "causal_attribution_status": {
@@ -1047,6 +1068,20 @@
               "enum": [
                 "NOT_ESTABLISHED"
               ]
+            },
+            "execution_result_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "execution_result_verification_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-f0-9]{64}$"
             }
           },
           "additionalProperties": false
