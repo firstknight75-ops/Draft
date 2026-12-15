@@ -318,7 +318,11 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(portfolio_context["conflict_snapshot_id"], decision["body"]["conflict_snapshot_id"])
         self.assertEqual(portfolio_context["portfolio_snapshot_id"], decision["body"]["portfolio_snapshot_id"])
         self.assertEqual(portfolio_context["recommendation"], decision["body"]["recommendation"])
-        self.assertIn("opportunity_cost_basis", portfolio_context)
+        self.assertIn(portfolio_context["recommendation"], portfolio_context["selected_decisions"])
+        self.assertIn("modeled_opportunity_cost", portfolio_context)
+        self.assertIn("displaced_decisions", portfolio_context)
+        self.assertEqual(portfolio_context["opportunity_cost_basis"],
+                         "EX_ANTE_FEASIBLE_ALLOCATION_COUNTERFACTUAL")
         self.assertEqual(portfolio_context["objective_measurement_status"], "NOT_DIRECTLY_MEASURED")
         self.assertEqual(portfolio_context["causal_attribution_status"], "NOT_ESTABLISHED")
         self.apply("approver", subject, "close", 10)
