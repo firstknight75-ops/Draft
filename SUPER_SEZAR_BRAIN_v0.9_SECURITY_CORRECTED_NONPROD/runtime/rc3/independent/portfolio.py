@@ -425,8 +425,9 @@ class Portfolio(Intelligence):
                 raise ValueError("portfolio outcome review requires strategy and conflict lineage")
             require_objects_current(conn, strategy_id, conflict_id)
             rows = conn.execute(
-                "SELECT a.id,a.issue_id,a.decision_id,a.body,i.company,i.stage,i.decision_id AS issue_decision_id "
+                "SELECT a.id,a.issue_id,a.decision_id,a.body,i.company,i.stage,d.trace AS decision_trace,d.checksum AS decision_checksum "
                 "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+                "LEFT JOIN decisions d ON d.id=a.decision_id "
                 "WHERE a.kind='OutcomeMeasurement/v1' AND i.company=? ORDER BY a.rowid",
                 (portfolio["company"],)).fetchall()
             latest = {}
@@ -445,8 +446,18 @@ class Portfolio(Intelligence):
                     raise ValueError("outcome artifact does not match the exact portfolio allocation lineage")
                 if not isinstance(row["decision_id"], str) or not row["decision_id"]:
                     raise ValueError("outcome artifact lacks a linked management decision revision")
-                if row["decision_id"] != row["issue_decision_id"]:
-                    raise ValueError("outcome artifact decision revision does not match its management issue")
+                if not isinstance(row["decision_trace"], str) or not isinstance(row["decision_checksum"], str):
+                    raise ValueError("portfolio outcome has no immutable decision revision record")
+                decision_trace = json.loads(row["decision_trace"])
+                if (fingerprint(decision_trace) != row["decision_checksum"]
+                        or decision_trace.get("decision_id") != row["decision_id"]
+                        or decision_trace.get("issue_id") != row["issue_id"]):
+                    raise ValueError("portfolio outcome decision revision integrity failure")
+                if (decision_trace.get("recommendation") != context["recommendation"]
+                        or decision_trace.get("portfolio_snapshot_id") != version
+                        or decision_trace.get("strategy_snapshot_id") != strategy_id
+                        or decision_trace.get("conflict_snapshot_id") != conflict_id):
+                    raise ValueError("outcome decision revision does not match its portfolio lineage")
                 measurement = body.get("measurement")
                 required = ("subject", "metric", "unit", "baseline", "target", "expected")
                 if not isinstance(measurement, dict) or any(key not in measurement for key in required):
