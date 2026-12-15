@@ -61,7 +61,10 @@ class ExecutionResults:
             request=self.management.artifact(conn,row["request_id"])
             if report["request_id"]!=row["request_id"] or report["decision_hash"]!=request["body"]["decision_hash"] or report["assignment_id"]!=assignment["id"]: raise ValueError("result not bound to current decision and assignment")
             if actor!=assignment["body"]["owner"]: raise PermissionError("assigned owner required")
-            if occurred<utc(row["sent_at"]): raise ValueError("result precedes dispatch")
+            corroboration=self.management.artifact(conn,row["corroboration_id"])["body"]
+            if occurred<utc(corroboration["receipt"]["occurred_at"]): raise ValueError("result precedes independent receipt corroboration")
+            if report["external_reference"]!=corroboration["receipt"]["external_reference"]: raise ValueError("result external reference differs from signed execution chain")
+            if report["observation_reference"] in {self.management.artifact(conn,row["acknowledgement_id"])["body"]["receipt"]["observation_reference"], self.management.artifact(conn,row["claim_id"])["body"]["receipt"]["observation_reference"], corroboration["receipt"]["observation_reference"]}: raise ValueError("result observation reference must be distinct from receipt observations")
             assigned=set(assignment["body"]["responsibilities"]); items=report["responsibility_results"]; evidence=report["evidence_ids"]
             if not isinstance(items,list) or len(items)!=len(assigned) or not isinstance(evidence,list) or not evidence or len(set(evidence))!=len(evidence): raise ValueError("complete responsibility results and unique evidence required")
             Intelligence(self.brain)._evidence(conn,evidence)
