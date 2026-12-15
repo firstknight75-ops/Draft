@@ -16,7 +16,7 @@ PROTECTED_OPERATIONS = {
     "workflow_event", "workflow_step", "event_process", "event_retry", "event_cancel",
     "event_worker_process", "event_worker_recover", "worker_process", "worker_recover",
     "detection_configure", "detection_step", "detection_review", "evidence_precedence_policy",
-    "evidence_conflict_transition", "interest_declare",
+    "evidence_conflict_transition", "interest_declare", "execution_result_report", "execution_result_verify",
 }
 POLICY_STATES = {"DRAFT", "PENDING_APPROVAL", "ACTIVE", "SUSPENDED", "REVOKED", "EXPIRED"}
 ROLES = {"operator", "reviewer", "auditor", "ai_operator"}
