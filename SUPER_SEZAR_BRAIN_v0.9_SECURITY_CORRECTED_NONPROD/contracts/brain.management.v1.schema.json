@@ -1004,11 +1004,6 @@
             "outcome_id",
             "review_id",
             "quality_snapshot_id",
-            "diagnosis_classification",
-            "execution_failure_assessment",
-            "estimation_error_status",
-            "execution_result_id",
-            "execution_result_verification_id",
             "causal_attribution_status"
           ],
           "properties": {
