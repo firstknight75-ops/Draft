@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - brain-only/completion
+      - engineering/baseline-v16-repair
     paths:
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"
       - ".github/workflows/brain-completion.yml"
