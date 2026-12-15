@@ -311,6 +311,13 @@ class ManagementAcceptance(unittest.TestCase):
         outcome = self.apply("owner", subject, "measure", 9,
                              {**evidence, "external_factors": [], "uncertainty": "No counterfactual"})
         self.validate("OutcomeMeasurement", outcome["body"])
+        diagnosis = outcome["body"]["outcome_diagnosis"]
+        self.assertEqual(diagnosis["classification"], "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE")
+        self.assertEqual(diagnosis["estimation_error"]["status"], "CANDIDATE_ONLY")
+        self.assertEqual(diagnosis["causal_attribution"], "NOT_ESTABLISHED")
+        self.assertEqual(outcome["body"]["execution_assessment"]["execution_failure_assessment"],
+                         "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS")
+        self.assertEqual(outcome["body"]["external_factor_evidence"], [])
         self.assertEqual(outcome["body"]["deltas"], {"baseline": "23", "target": "3", "expected": "-2"})
         self.assertIsNone(outcome["body"]["attributed_impact"])
         portfolio_context = outcome["body"]["portfolio_context"]
