@@ -1,4 +1,5 @@
 """Bounded, exact portfolio selection over one declared resource horizon."""
+import json
 from decimal import Decimal, localcontext
 from graphlib import CycleError, TopologicalSorter
 
