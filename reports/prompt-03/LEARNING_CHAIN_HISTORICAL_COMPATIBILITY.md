@@ -49,3 +49,8 @@ Consequently, no claim is made that actual historical `OutcomeMeasurement`, `Out
 - Authentic historical database inspection, migration, and restore: **BLOCKED — originals unavailable**.
 - Merge to `main`: not performed.
 - Production transition: not performed.
+
+
+## Additional publication-boundary hardening
+
+The final review also requires the proposal's optional `learning_basis`, when present, to carry the same outcome and review identifiers as the top-level proposal. Publication verifies the approval reviewer is a nonblank principal distinct from the proposer and that the approval carries the expected closed-outcome-evidence validation marker. These checks are additive and do not make the newer learning-basis fields mandatory for older proposals.
