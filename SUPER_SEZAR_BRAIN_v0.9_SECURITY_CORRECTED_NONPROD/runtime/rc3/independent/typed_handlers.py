@@ -194,14 +194,18 @@ class TypedEventHandlers:
                 raise ValueError("outcome event decision does not match its case")
             result = Cases(self.brain)._change(conn, actor, payload["case_id"], "measure", payload["outcome_id"])
             return {"event_id": row["event_id"], "decision_id": payload["decision_id"], **result}
-        if kind in ("DecisionApproved", "DecisionRejected", "DecisionExecuted",
+        if kind in ("DecisionDrafted", "DecisionEvaluated", "DecisionRecommended",
+                    "DecisionApproved", "DecisionRejected", "DecisionExecuted",
                     "DecisionOutcomeMeasured", "DecisionSuperseded"):
-            actions = {"DecisionApproved": "approve", "DecisionRejected": "reject",
-                       "DecisionExecuted": "record_execution",
+            actions = {"DecisionDrafted": "draft", "DecisionEvaluated": "evaluate",
+                       "DecisionRecommended": "recommend", "DecisionApproved": "approve",
+                       "DecisionRejected": "reject", "DecisionExecuted": "record_execution",
                        "DecisionOutcomeMeasured": "evaluate_outcome",
                        "DecisionSuperseded": "supersede"}
             action = actions[kind]
-            action_payload = ({"execution_ref": payload["execution_ref"],
+            action_payload = ({"evidence_id": payload["evidence_id"], "kind": payload["kind"]}
+                              if kind == "DecisionDrafted" else
+                              {"execution_ref": payload["execution_ref"],
                                **({"execution_evidence_id": payload["execution_evidence_id"]}
                                   if "execution_evidence_id" in payload else {})}
                               if kind == "DecisionExecuted" else
