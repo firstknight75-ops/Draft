@@ -5,6 +5,7 @@ on:
     branches:
       - brain-only/completion
       - engineering/baseline-v16-repair
+      - engineering/uia02-uia03-acceptance
     paths:
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"
       - ".github/workflows/brain-completion.yml"
