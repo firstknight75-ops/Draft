@@ -782,6 +782,18 @@ class ManagementAcceptance(unittest.TestCase):
         self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": report, "signature": "AAAA",
         }, error="PermissionError")
+        missing_evidence = {**report, "evidence_ids": [], "responsibility_results": [{
+            "responsibility": "reconcile local fixture", "status": "FAILED", "evidence_ids": [],
+        }]}
+        missing_evidence_signature = sign(missing_evidence, self.signer_dir / "external-executor.pem")
+        self.call("owner", "execution_result_report", {
+            "issue_id": subject, "report": missing_evidence, "signature": missing_evidence_signature,
+        }, error="ValueError")
+        wrong_request = {**report, "request_id": "another-decision-request"}
+        wrong_request_signature = sign(wrong_request, self.signer_dir / "external-executor.pem")
+        self.call("owner", "execution_result_report", {
+            "issue_id": subject, "report": wrong_request, "signature": wrong_request_signature,
+        }, error="ValueError")
         result = self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": report, "signature": report_signature,
         })
@@ -818,6 +830,14 @@ class ManagementAcceptance(unittest.TestCase):
         verification_signature = sign(
             verification, self.signer_dir / "independent-observer.pem"
         )
+        wrong_fingerprint = {**verification, "report_fingerprint": "0" * 64}
+        wrong_fingerprint_signature = sign(
+            wrong_fingerprint, self.signer_dir / "independent-observer.pem"
+        )
+        self.call("auditor", "execution_result_verify", {
+            "issue_id": subject, "result_id": result["id"],
+            "verification": wrong_fingerprint, "signature": wrong_fingerprint_signature,
+        }, error="ValueError")
         self.call("approver", "execution_result_verify", {
             "issue_id": subject, "result_id": result["id"],
             "verification": verification, "signature": verification_signature,
