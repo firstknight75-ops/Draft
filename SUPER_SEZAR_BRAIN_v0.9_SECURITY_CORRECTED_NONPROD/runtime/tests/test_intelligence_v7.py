@@ -253,8 +253,14 @@ class IntelligenceV7(unittest.TestCase):
         self.call("case_change", case_id=case, action="measure", outcome_id=outcome)
         self.call("case_change", "rev", case_id=case, action="close")
         send("evaluate_outcome", 5, "rev", payload={"case_id": case})
+        measured = self.call("quality_measure", "audit", workflow_id="W",
+                             request_id="QUALITY-OUTCOME-1", external_factors=[],
+                             attribution="UNKNOWN", rationale="Attribution remains unresolved")
+        self.assertEqual(measured["target_delta"], "-3")
+        self.assertEqual(measured["learning_input"]["state"], "AWAITING_LEARNING_REVIEW")
+        self.assertEqual(measured["learning_input"]["policy_publication"], "NOT_AUTHORIZED")
         later = self.call("quality_report", "audit", workflow_id="W")
-        self.assertEqual(later["outcome"]["delta"], "-3")
+        self.assertEqual(later["outcome"]["target_delta"], "-3")
         self.assertEqual(later["quality_at_decision"], score)
 
     def test_inbox_causality_recovery_priority_and_failed_dependencies(self):
