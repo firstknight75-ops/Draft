@@ -170,6 +170,53 @@ class IntelligenceV7(unittest.TestCase):
         self.assertEqual(blocked["strategic_priority_order"], ["A", "B", "C"])
         self.assertEqual(blocked["strategic_alignment_order"], ["A", "B", "C"])
 
+    def test_portfolio_strategy_alignment_is_derived_from_approved_scenario(self):
+        evidence = self.inventory()
+        strategy = {
+            "margin": {"unit": "percentage points", "horizon": "2027-Q1", "direction": "maximize",
+                       "reference": "10", "scale": "10", "weight": "0.6", "priority": 90,
+                       "minimum": None, "maximum": None, "alignment": "ALIGNS"},
+            "service": {"unit": "percentage points", "horizon": "2027-Q1", "direction": "maximize",
+                        "reference": "10", "scale": "10", "weight": "0.4", "priority": 60,
+                        "minimum": None, "maximum": None, "alignment": "COMPETES",
+                        "parent_objective": "margin"}
+        }
+        policy = self.call("policy_approve", "rev", company="A", kind="strategic_alignment",
+                           definition={"strategy": strategy, "constraints": []},
+                           approval_reference="BOARD-STRATEGY-2027-Q1")
+        scenario = self.call(
+            "strategic_evaluate", company="A", strategy=strategy,
+            alternatives={
+                "base": {"effects": {"margin": "10", "service": "10"},
+                         "evidence_ids": [evidence], "assumptions": ["Approved strategy baseline"]},
+                "growth": {"effects": {"margin": "12", "service": "8"},
+                           "evidence_ids": [evidence], "assumptions": ["Approved strategy alternative"]}
+            }, policy_version=policy["policy_version"])
+        self.assertTrue(scenario["result"]["recommendation_eligible_by_horizon"]["2027-Q1"])
+        decisions = {
+            "D1": {"value": "100", "attention": "1", "resources": {"crew": "1"},
+                   "requires": [], "evidence_ids": [evidence], "objective_ids": ["margin"]},
+            "D2": {"value": "80", "attention": "1", "resources": {"crew": "1"},
+                   "requires": [], "evidence_ids": [evidence], "objective_ids": ["service"]}
+        }
+        portfolio = self.call("portfolio_evaluate", company="A", horizon="2027-Q1", unit="IQD",
+                              capacity={"crew": "2"}, decisions=decisions, conflicts=[],
+                              strategy_snapshot_id=scenario["version"])
+        result = portfolio["result"]
+        self.assertEqual(result["strategic_priority_order"], ["D1", "D2"])
+        self.assertEqual(result["strategic_alignment_order"], ["D1", "D2"])
+        self.assertEqual(result["strategic_alignment_scores"]["D1"], "1")
+        self.assertEqual(result["strategic_alignment_scores"]["D2"], "0")
+        self.assertEqual(result["strategic_objective_traceability"]["D2"]["objectives"][0]["alignment"],
+                         "COMPETES")
+        self.assertEqual(result["strategy_snapshot_id"], scenario["version"])
+        with self.assertRaisesRegex(ValueError, "must come from the approved scenario"):
+            altered = {key: dict(value) for key, value in decisions.items()}
+            altered["D1"]["strategic_alignment"] = "0.99"
+            self.call("portfolio_evaluate", company="A", horizon="2027-Q1", unit="IQD",
+                      capacity={"crew": "2"}, decisions=altered, conflicts=[],
+                      strategy_snapshot_id=scenario["version"])
+
     def test_linear_and_weekly_business_forecasting(self):
         ids = [self.ingest("business_actual", company="A", product="P", day=f"2026-12-{i:02d}",
                            metric="revenue", unit="IQD", units=str(i * 10)) for i in range(1, 10)]
