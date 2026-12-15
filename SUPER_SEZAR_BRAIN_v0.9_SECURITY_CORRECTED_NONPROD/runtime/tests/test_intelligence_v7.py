@@ -179,7 +179,7 @@ class IntelligenceV7(unittest.TestCase):
             "service": {"unit": "percentage points", "horizon": "2027-Q1", "direction": "maximize",
                         "reference": "10", "scale": "10", "weight": "0.4", "priority": 90,
                         "minimum": None, "maximum": None, "alignment": "COMPETES",
-                        "parent_objective": "margin"}
+                        "scope": "DEPARTMENT", "department": "Sales", "parent_objective": "margin"}
         }
         alternatives = {
             "base": {"effects": {"margin": "10", "service": "10"},
@@ -192,7 +192,8 @@ class IntelligenceV7(unittest.TestCase):
         linked = {"D1": {"value": "100", "attention": "1", "resources": {"crew": "1"},
                          "requires": [], "evidence_ids": [evidence], "objective_ids": ["margin"]},
                   "D2": {"value": "80", "attention": "1", "resources": {"crew": "1"},
-                         "requires": [], "evidence_ids": [evidence], "objective_ids": ["service"]}}
+                         "requires": [], "evidence_ids": [evidence], "objective_ids": ["service"],
+                         "department": "Sales"}}
         with self.assertRaisesRegex(PermissionError, "approved strategic scenario"):
             self.call("portfolio_evaluate", company="A", horizon="2027-Q1", unit="IQD",
                       capacity={"crew": "2"}, decisions=linked, conflicts=[],
