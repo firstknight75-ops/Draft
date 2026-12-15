@@ -171,7 +171,7 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(opened["body"]["lineage"][evidence["id"]]["revenue"]["column"], "revenue")
         options = {name: {"effects": {"value": value}, "evidence_ids": [evidence["id"]],
                           "assumptions": ["bound scenario estimate"]} for name, value in (("adjust", 30), ("inaction", 0))}
-        objectives = {"value": {"unit": "IQD", "horizon": "short", "direction": "maximize",
+        objectives = {"value": {"unit": "IQD", "horizon": "day", "direction": "maximize",
                                 "reference": 0, "scale": 10, "weight": 1, "priority": 0,
                                 "minimum": 0, "maximum": None}}
         context_version = "management-acceptance/v1"
@@ -197,7 +197,7 @@ class ManagementAcceptance(unittest.TestCase):
             "policy_version": approve("conflict_resolution", conflict_policy)})
         decisions = {key: {"value": item["value"], "attention": item["priority"],
                            "resources": item["resources"], "requires": [],
-                           "evidence_ids": [evidence["id"]],
+                           "evidence_ids": [evidence["id"]], "objective_ids": ["value"],
                            "attention_factors": dict.fromkeys(
                                ("impact", "expected_loss", "risk", "urgency", "dependency_impact", "confidence"),
                                "0.5")} for key, item in issues.items()}
