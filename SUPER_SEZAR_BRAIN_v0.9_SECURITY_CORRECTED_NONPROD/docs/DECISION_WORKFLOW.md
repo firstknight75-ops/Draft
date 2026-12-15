@@ -101,3 +101,31 @@ Interpretation must keep three questions separate:
 An unavailable forecast, incomplete actual horizon, missing external-factor
 evidence, or unresolved attribution remains explicitly not assessable or
 unresolved. It must not be converted into a positive or negative causal claim.
+
+
+## Conflict-of-interest declarations and recusal
+
+Decision conflicts in portfolio allocation (mutual exclusions and policy
+incompatibilities) are distinct from personal or organizational conflicts of
+interest. Schema 17 adds an immutable, company-scoped declaration for each
+reviewer and decision revision. A reviewer records either `NO_CONFLICT` or
+`INTEREST_DISCLOSED`; a disclosed interest requires a bounded interest type,
+description, and supporting same-company evidence. A declaration is bound to
+the exact decision checksum and cannot be edited or replaced for that decision
+revision. A disclosed interest recuses that principal from the governed review.
+
+The CLI operations are `interest_declare` and `interest_read`. In deployments
+with `require_interest_declaration=true`, the Brain requires a matching
+decision-specific no-conflict declaration before decision approval/rejection,
+supersession, and decision-quality review, and before governed learning
+approval/publication/rollback. Missing, stale, or disclosed declarations fail
+closed. The declaration operation itself is protected and must pass through
+the deployment's governance authorization process.
+
+The compatibility default is `false`; operators must explicitly enable this
+control in the deployment configuration when the organization requires it.
+This default preserves existing nonproduction workflows and is not evidence
+that a deployment has completed conflict-of-interest governance. A no-conflict
+declaration is an accountable attestation, not proof that no undisclosed
+interest exists; organizations remain responsible for defining disclosure
+coverage, sanctions, and independent investigation.
