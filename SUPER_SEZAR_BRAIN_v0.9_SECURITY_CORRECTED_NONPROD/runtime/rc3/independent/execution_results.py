@@ -38,9 +38,10 @@ def _verify_authority(brain, issuer, role, company, adapter, signed, signature):
     return {"issuer_key":sha256(raw).hexdigest(),"archived_public_key":base64.b64encode(raw).decode()}
 
 def aggregate_responsibility_status(statuses):
-    states=set(statuses)
-    if not states or not states.issubset(STATUSES):
+    if (not isinstance(statuses, (list, tuple)) or not statuses
+            or any(not isinstance(status, str) or status not in STATUSES for status in statuses)):
         raise ValueError("at least one valid responsibility status is required")
+    states = set(statuses)
     if states=={"COMPLETED"}: return "COMPLETED"
     if states=={"NOT_EXECUTED"}: return "NOT_EXECUTED"
     if states=={"FAILED"}: return "FAILED"
@@ -60,7 +61,10 @@ class ExecutionResults:
     def report(self,actor,issue_id,report,signature):
         self.brain.require(actor,"operator")
         fields={"contract","issuer","request_id","decision_hash","assignment_id","status","responsibility_results","evidence_ids","occurred_at","external_reference","observation_reference","reason"}
-        if not isinstance(report,dict) or report.keys()!=fields or report["contract"]!="ExecutionResultReport/v1" or report["status"] not in STATUSES: raise ValueError("invalid ExecutionResultReport/v1")
+        if (not isinstance(report, dict) or report.keys() != fields
+                or report["contract"] != "ExecutionResultReport/v1"
+                or not isinstance(report["status"], str) or report["status"] not in STATUSES):
+            raise ValueError("invalid ExecutionResultReport/v1")
         for k in ("issuer","request_id","decision_hash","assignment_id","external_reference","observation_reference","reason"): label(report[k])
         occurred=utc(report["occurred_at"])
         if occurred>datetime.now(timezone.utc): raise ValueError("result cannot be reported in the future")
@@ -81,7 +85,9 @@ class ExecutionResults:
             Intelligence(self.brain)._evidence(conn,evidence)
             seen=set(); states=set()
             for item in items:
-                if not isinstance(item,dict) or item.keys()!={"responsibility","status","evidence_ids"}: raise ValueError("invalid responsibility result")
+                if (not isinstance(item, dict) or item.keys() != {"responsibility", "status", "evidence_ids"}
+                        or not isinstance(item["status"], str) or item["status"] not in STATUSES):
+                    raise ValueError("invalid responsibility result")
                 name=label(item["responsibility"])
                 if name not in assigned or name in seen or item["status"] not in STATUSES: raise ValueError("unknown or duplicate responsibility result")
                 if not isinstance(item["evidence_ids"],list) or not item["evidence_ids"] or not set(item["evidence_ids"]).issubset(set(evidence)): raise ValueError("responsibility evidence must be linked to report evidence")
@@ -96,7 +102,11 @@ class ExecutionResults:
     def verify(self,actor,issue_id,result_id,verification,signature):
         self.brain.require(actor,"reviewer","auditor")
         fields={"contract","issuer","result_id","request_id","report_fingerprint","status","verified_at","evidence_ids","observation_reference"}
-        if not isinstance(verification,dict) or verification.keys()!=fields or verification["contract"]!="ExecutionResultVerification/v1" or verification["status"] not in ("CONFIRMED","REJECTED"): raise ValueError("invalid ExecutionResultVerification/v1")
+        if (not isinstance(verification, dict) or verification.keys() != fields
+                or verification["contract"] != "ExecutionResultVerification/v1"
+                or not isinstance(verification["status"], str)
+                or verification["status"] not in ("CONFIRMED", "REJECTED")):
+            raise ValueError("invalid ExecutionResultVerification/v1")
         for k in ("issuer","result_id","request_id","report_fingerprint","observation_reference"): label(verification[k])
         at=utc(verification["verified_at"])
         if at>datetime.now(timezone.utc): raise ValueError("verification cannot be in the future")
