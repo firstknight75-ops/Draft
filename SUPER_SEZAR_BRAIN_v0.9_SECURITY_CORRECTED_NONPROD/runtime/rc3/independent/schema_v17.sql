@@ -5,12 +5,13 @@ CREATE TABLE decision_interest_declarations (
  decision_id TEXT NOT NULL REFERENCES decisions(id),
  decision_checksum TEXT NOT NULL,
  principal TEXT NOT NULL,
+ revision INTEGER NOT NULL CHECK(revision>0),
  declaration TEXT NOT NULL CHECK(declaration IN ('NO_CONFLICT','INTEREST_DISCLOSED')),
  interest_type TEXT,
  description TEXT NOT NULL,
  evidence_ids TEXT NOT NULL,
  created_at TEXT NOT NULL,
- UNIQUE(decision_id,principal),
+ UNIQUE(decision_id,principal,revision),
  CHECK(
    (declaration='NO_CONFLICT' AND interest_type IS NULL AND evidence_ids='[]')
    OR
