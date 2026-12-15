@@ -427,8 +427,6 @@ class Portfolio(Intelligence):
                     raise ValueError("outcome artifact does not match the exact portfolio allocation lineage")
                 if not isinstance(row["decision_id"], str) or not row["decision_id"]:
                     raise ValueError("outcome artifact lacks a linked management decision revision")
-                if context["recommendation"] in latest:
-                    raise ValueError("multiple outcome artifacts exist for one portfolio decision")
                 measurement = body.get("measurement")
                 required = ("subject", "metric", "unit", "baseline", "target", "expected")
                 if not isinstance(measurement, dict) or any(key not in measurement for key in required):
@@ -440,7 +438,7 @@ class Portfolio(Intelligence):
                 target = number(measurement["target"], signed=True)
                 expected = number(measurement["expected"], signed=True)
                 actual = number(observed, signed=True)
-                latest[context["recommendation"]] = {
+                item = {
                     "outcome_id": row["id"], "issue_id": row["issue_id"],
                     "decision_id": context["recommendation"], "issue_stage": row["stage"],
                     "subject": measurement["subject"], "metric": measurement["metric"],
@@ -461,16 +459,26 @@ class Portfolio(Intelligence):
                     "causal_attribution_status": context.get(
                         "causal_attribution_status", "NOT_ESTABLISHED")
                 }
+                latest.setdefault(context["recommendation"], []).append(item)
             outcomes = []
             for decision_id in selected:
-                outcomes.append(latest.get(decision_id, {
-                    "decision_id": decision_id, "status": "NOT_MEASURED",
-                    "modeled_opportunity_cost": portfolio["result"].get(
-                        "opportunities", {}).get(decision_id, {}).get("opportunity_cost"),
-                    "displaced_decisions": portfolio["result"].get(
-                        "opportunities", {}).get(decision_id, {}).get("displaced_decisions", [])
-                }))
-            measured = len(latest)
+                measurements = latest.get(decision_id, [])
+                if measurements:
+                    # Preserve the original single-measurement fields for consumers while
+                    # exposing every separately evidenced case measurement.
+                    outcomes.append({**measurements[0],
+                                     "measurement_count": len(measurements),
+                                     "additional_measurements": measurements[1:]})
+                else:
+                    outcomes.append({
+                        "decision_id": decision_id, "status": "NOT_MEASURED",
+                        "measurement_count": 0, "additional_measurements": [],
+                        "modeled_opportunity_cost": portfolio["result"].get(
+                            "opportunities", {}).get(decision_id, {}).get("opportunity_cost"),
+                        "displaced_decisions": portfolio["result"].get(
+                            "opportunities", {}).get(decision_id, {}).get("displaced_decisions", [])
+                    })
+            measured = sum(1 for decision_id in selected if latest.get(decision_id))
             total = len(selected)
             status = "NO_OUTCOMES" if measured == 0 else "COMPLETE" if measured == total else "PARTIAL"
             groups = {}
