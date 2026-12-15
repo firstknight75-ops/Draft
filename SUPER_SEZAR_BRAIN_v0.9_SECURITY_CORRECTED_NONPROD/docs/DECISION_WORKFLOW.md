@@ -81,7 +81,11 @@ their separate proposal, review, regression, publication, and rollback controls.
 ## Execution, outcome, and learning evidence
 
 The operational management lifecycle is deliberately more granular than the
-managed recommendation workflow. A general management issue progresses through
+managed recommendation workflow. Integrated decision proposals require the
+portfolio snapshot to reference the exact same approved strategic scenario as the
+decision and its conflict analysis; the selected recommendation must be present in
+the approved feasible allocation. A snapshot from another strategy, horizon, or
+company cannot be substituted. A general management issue progresses through
 approval, assignment, execution request, dispatch, acknowledgement, executor
 claim, independent corroboration, measurement, closure, and a separately governed
 learning proposal. A dispatch receipt is not proof of execution; execution is
