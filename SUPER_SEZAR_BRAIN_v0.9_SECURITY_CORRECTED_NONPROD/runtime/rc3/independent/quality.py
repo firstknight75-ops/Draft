@@ -57,6 +57,11 @@ class Quality(Intelligence):
             row = self._workflow(conn, workflow_id)
             if row["state"] != "OUTCOME_EVALUATED" or not row["case_id"]:
                 raise ValueError("measured decision outcome is required before quality assessment")
+            frozen_quality = conn.execute(
+                "SELECT snapshot_id FROM decision_quality_reviews WHERE decision_id=?",
+                (row["decision_id"],)).fetchone()
+            if frozen_quality is None:
+                raise ValueError("decision-time quality review is required before outcome measurement")
             decision = conn.execute("SELECT checksum,trace FROM decisions WHERE id=?",
                                     (row["decision_id"],)).fetchone()
             trace = json.loads(decision["trace"])
@@ -70,8 +75,11 @@ class Quality(Intelligence):
             for item in external_factors:
                 if (not isinstance(item, dict) or item.keys() != {"factor", "evidence_ids"}
                         or not isinstance(item["factor"], str) or not item["factor"].strip()
-                        or not isinstance(item["evidence_ids"], list) or not item["evidence_ids"]):
-                    raise ValueError("each external factor requires supporting evidence")
+                        or len(item["factor"]) > 512
+                        or not isinstance(item["evidence_ids"], list) or not item["evidence_ids"]
+                        or len(item["evidence_ids"]) > 100
+                        or len(item["evidence_ids"]) != len(set(item["evidence_ids"]))):
+                    raise ValueError("each external factor requires bounded, unique supporting evidence")
                 records = self._evidence(conn, item["evidence_ids"])
                 if any(record["data"]["company"] != company for record in records):
                     raise PermissionError("external factor evidence belongs to another company")
