@@ -652,3 +652,36 @@ class ManagementAcceptance(unittest.TestCase):
         unrelated, _ = self.prepare("independent-approval")
         self.apply("approver", "independent-approval", "approve", 2,
                    {"decision_hash": unrelated["decision_hash"]})
+
+    def test_uia03_03_opportunity_cost_60_vs_90(self):
+        """UIA03-03: compare the best feasible portfolio with and without each decision."""
+        evidence_a = self.ingest("performance", {
+            "company": "ACME", "product": "allocation-A", "day": self.yesterday,
+            "site": "HQ", "channel": "retail", "currency": "IQD",
+            "units": 1, "planned_units": 1, "revenue": 60, "planned_revenue": 60,
+            "cost": 0, "planned_cost": 0,
+        })
+        evidence_b = self.ingest("performance", {
+            "company": "ACME", "product": "allocation-B", "day": self.yesterday,
+            "site": "HQ", "channel": "retail", "currency": "IQD",
+            "units": 1, "planned_units": 1, "revenue": 90, "planned_revenue": 90,
+            "cost": 0, "planned_cost": 0,
+        })
+        decisions = {
+            "A": {"value": 60, "attention": 1, "resources": {"crew": 1},
+                  "requires": [], "evidence_ids": [evidence_a["id"]]},
+            "B": {"value": 90, "attention": 1, "resources": {"crew": 1},
+                  "requires": [], "evidence_ids": [evidence_b["id"]]},
+        }
+        result = self.call("owner", "portfolio_evaluate", {
+            "company": "ACME", "horizon": "same-day", "unit": "IQD",
+            "capacity": {"crew": 1}, "decisions": decisions, "conflicts": [],
+        })
+        self.assertEqual(result["allocation"]["value"], "90")
+        self.assertEqual(result["opportunities"]["A"]["with"]["value"], "60")
+        self.assertEqual(result["opportunities"]["A"]["without"]["value"], "90")
+        self.assertEqual(result["opportunities"]["A"]["opportunity_cost"], "30")
+        self.assertEqual(result["opportunities"]["A"]["net_value_of_inclusion"], "-30")
+        self.assertEqual(result["opportunities"]["B"]["with"]["value"], "90")
+        self.assertEqual(result["opportunities"]["B"]["without"]["value"], "60")
+        self.assertEqual(result["opportunities"]["B"]["opportunity_cost"], "0")
