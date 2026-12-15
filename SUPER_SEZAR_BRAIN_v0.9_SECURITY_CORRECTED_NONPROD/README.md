@@ -1,12 +1,23 @@
 # SUPER SEZAR BRAIN | unified NONPROD v0.9
 
 This candidate uses the independent Brain v5 runtime on Linux/POSIX and adds the
-transactional decision lifecycle and migration to schema 9. See
+transactional decision lifecycle, enterprise context controls, portfolio governance, and additive schema migrations through schema 17. See
 [verification status](COMPLETION_REPORT.md) and the
 [managed decision workflow](docs/DECISION_WORKFLOW.md) and
 [executive intelligence operations](docs/INTELLIGENCE_V7.md).
 
 See [general management lifecycle](docs/GENERAL_MANAGEMENT_V08.md) for the new workflow and adapter.
+
+The current NONPROD branch also includes exact portfolio allocation with prerequisite
+and hard-conflict constraints, explicit strategic priority/alignment orderings,
+counterfactual opportunity-cost comparisons, and a separately governed execution,
+outcome, and learning path. Schema 17 adds append-only decision conflict-of-interest
+declarations. Set `require_interest_declaration=true` in the private
+`deployment.json` to require decision-specific declarations and enforce reviewer
+recusal across approval, assignment, dispatch, outcome review, quality assessment,
+and learning publication. The compatibility default is false; enabling this control
+is an explicit deployment decision. A disclosed interest permanently recuses that
+principal for the affected decision revision.
 
 ## Verify, install and run
 
