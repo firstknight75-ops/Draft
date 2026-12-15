@@ -723,6 +723,34 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(portfolio["opportunities"]["B"]["opportunity_cost"], "0")
 
 
+    def test_portfolio_rejects_conflict_snapshot_with_different_decision_or_resource_inputs(self):
+        subject = "portfolio-conflict-lineage"
+        decision, _ = self.prepare(subject)
+        issue = self.call("auditor", "management_read", {"issue_id": subject})["issue"]
+        evidence_id = issue["evidence_ids"][0]
+        common = {
+            "company": "ACME", "horizon": "day", "unit": "IQD",
+            "capacity": {"crew": 1}, "conflicts": [],
+            "conflict_snapshot_id": decision["body"]["conflict_snapshot_id"],
+            "strategy_snapshot_id": decision["body"]["strategy_snapshot_id"],
+            "context_version": "management-acceptance/v1",
+            "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
+        }
+        factors = dict.fromkeys(("impact", "expected_loss", "risk", "urgency",
+                                 "dependency_impact", "confidence"), "0.5")
+        decisions = {
+            key: {"value": value, "attention": value, "resources": {"crew": 1},
+                  "requires": [], "evidence_ids": [evidence_id], "objective_ids": ["value"],
+                  "attention_factors": factors}
+            for key, value in (("adjust", 30), ("inaction", 0))
+        }
+        self.call("owner", "portfolio_evaluate", {
+            **common, "decisions": {"adjust": decisions["adjust"]}}, error="ValueError")
+        changed = json.loads(json.dumps(decisions))
+        changed["adjust"]["resources"]["crew"] = 0
+        self.call("owner", "portfolio_evaluate", {
+            **common, "decisions": changed}, error="ValueError")
+
     def test_legacy_issue_without_policy_marker_keeps_legacy_measurement_path(self):
         subject = "legacy-execution-result-compatibility"
         self._guard02a_execution_stage(subject, 9)
