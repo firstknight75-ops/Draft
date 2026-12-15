@@ -674,27 +674,86 @@
     "PortfolioOutcomeContext": {
       "type": "object",
       "required": [
-        "strategy_snapshot_id", "conflict_snapshot_id", "portfolio_snapshot_id",
-        "recommendation", "selected_decisions", "objective_traceability",
-        "modeled_opportunity_cost", "net_value_of_inclusion", "displaced_decisions",
-        "additional_decisions", "opportunity_cost_basis", "objective_measurement_status",
+        "strategy_snapshot_id",
+        "conflict_snapshot_id",
+        "portfolio_snapshot_id",
+        "recommendation",
+        "selected_decisions",
+        "objective_traceability",
+        "modeled_opportunity_cost",
+        "net_value_of_inclusion",
+        "displaced_decisions",
+        "additional_decisions",
+        "opportunity_cost_basis",
+        "objective_measurement_status",
         "causal_attribution_status"
       ],
       "properties": {
-        "strategy_snapshot_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-        "conflict_snapshot_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-        "portfolio_snapshot_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-        "recommendation": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"},
-        "selected_decisions": {"type": "array", "minItems": 1, "uniqueItems": true,
-          "items": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "\\S"}},
-        "objective_traceability": {"type": "object"},
-        "modeled_opportunity_cost": {"type": ["string", "null"]},
-        "net_value_of_inclusion": {"type": ["string", "null"]},
-        "displaced_decisions": {"type": "array", "items": {"type": "string"}},
-        "additional_decisions": {"type": "array", "items": {"type": "string"}},
-        "opportunity_cost_basis": {"const": "EX_ANTE_FEASIBLE_ALLOCATION_COUNTERFACTUAL"},
-        "objective_measurement_status": {"const": "NOT_DIRECTLY_MEASURED"},
-        "causal_attribution_status": {"const": "NOT_ESTABLISHED"}
+        "strategy_snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "conflict_snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "portfolio_snapshot_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recommendation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "\\S"
+        },
+        "selected_decisions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
+          }
+        },
+        "objective_traceability": {
+          "type": "object"
+        },
+        "modeled_opportunity_cost": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "net_value_of_inclusion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "displaced_decisions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additional_decisions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "opportunity_cost_basis": {
+          "const": "EX_ANTE_FEASIBLE_ALLOCATION_COUNTERFACTUAL"
+        },
+        "objective_measurement_status": {
+          "const": "NOT_DIRECTLY_MEASURED"
+        },
+        "causal_attribution_status": {
+          "const": "NOT_ESTABLISHED"
+        }
       },
       "additionalProperties": false
     },
@@ -792,9 +851,18 @@
             "additionalProperties": false
           }
         },
-        "external_factor_evidence": {"type": "array", "items": {"type": "object"}},
-        "execution_assessment": {"type": "object"},
-        "outcome_diagnosis": {"type": "object"},
+        "external_factor_evidence": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "execution_assessment": {
+          "type": "object"
+        },
+        "outcome_diagnosis": {
+          "type": "object"
+        },
         "uncertainty": {
           "type": "string",
           "minLength": 1,
@@ -806,8 +874,12 @@
         },
         "portfolio_context": {
           "anyOf": [
-            {"$ref": "#/$defs/PortfolioOutcomeContext"},
-            {"type": "null"}
+            {
+              "$ref": "#/$defs/PortfolioOutcomeContext"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "evidence_ids": {
@@ -918,24 +990,64 @@
         },
         "portfolio_context": {
           "anyOf": [
-            {"$ref": "#/$defs/PortfolioOutcomeContext"},
-            {"type": "null"}
+            {
+              "$ref": "#/$defs/PortfolioOutcomeContext"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "learning_basis": {
           "type": "object",
-          "required": ["outcome_id", "review_id", "quality_snapshot_id", "causal_attribution_status"],
+          "required": [
+            "outcome_id",
+            "review_id",
+            "quality_snapshot_id",
+            "causal_attribution_status"
+          ],
           "properties": {
-            "outcome_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-            "review_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-            "quality_snapshot_id": {"type": ["string", "null"]},
-            "diagnosis_classification": {"type": "string", "enum": [
-              "NO_EXPECTED_VALUE_DEVIATION",
-              "DEVIATION_WITH_EXTERNAL_FACTOR_EVIDENCE",
-              "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE"]},
-            "execution_failure_assessment": {"type": "string", "enum": ["NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"]},
-            "estimation_error_status": {"type": "string", "enum": ["CANDIDATE_ONLY", "NO_DEVIATION_OBSERVED"]},
-            "causal_attribution_status": {"type": "string", "enum": ["NOT_ESTABLISHED"]}
+            "outcome_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "review_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "quality_snapshot_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "diagnosis_classification": {
+              "type": "string",
+              "enum": [
+                "NO_EXPECTED_VALUE_DEVIATION",
+                "DEVIATION_WITH_EXTERNAL_FACTOR_EVIDENCE",
+                "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE"
+              ]
+            },
+            "execution_failure_assessment": {
+              "type": "string",
+              "enum": [
+                "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"
+              ]
+            },
+            "estimation_error_status": {
+              "type": "string",
+              "enum": [
+                "CANDIDATE_ONLY",
+                "NO_DEVIATION_OBSERVED"
+              ]
+            },
+            "causal_attribution_status": {
+              "type": "string",
+              "enum": [
+                "NOT_ESTABLISHED"
+              ]
+            }
           },
           "additionalProperties": false
         },
@@ -1726,6 +1838,214 @@
           ]
         }
       }
+    },
+    "ExecutionResultReport": {
+      "type": "object",
+      "required": [
+        "contract",
+        "issuer",
+        "request_id",
+        "decision_hash",
+        "assignment_id",
+        "status",
+        "responsibility_results",
+        "evidence_ids",
+        "occurred_at",
+        "external_reference",
+        "observation_reference",
+        "reason",
+        "issuer_key",
+        "archived_public_key",
+        "signature"
+      ],
+      "properties": {
+        "contract": {
+          "const": "ExecutionResultReport/v1"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "decision_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "assignment_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "enum": [
+            "COMPLETED",
+            "PARTIALLY_COMPLETED",
+            "FAILED",
+            "DELAYED",
+            "NOT_EXECUTED"
+          ]
+        },
+        "responsibility_results": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "responsibility",
+              "status",
+              "evidence_ids"
+            ],
+            "properties": {
+              "responsibility": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "status": {
+                "enum": [
+                  "COMPLETED",
+                  "PARTIALLY_COMPLETED",
+                  "FAILED",
+                  "DELAYED",
+                  "NOT_EXECUTED"
+                ]
+              },
+              "evidence_ids": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "evidence_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "external_reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "observation_reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "issuer_key": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "archived_public_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExecutionResultVerification": {
+      "type": "object",
+      "required": [
+        "contract",
+        "issuer",
+        "result_id",
+        "request_id",
+        "report_fingerprint",
+        "status",
+        "verified_at",
+        "evidence_ids",
+        "observation_reference",
+        "issuer_key",
+        "archived_public_key",
+        "signature"
+      ],
+      "properties": {
+        "contract": {
+          "const": "ExecutionResultVerification/v1"
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "result_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "report_fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "status": {
+          "enum": [
+            "CONFIRMED",
+            "REJECTED"
+          ]
+        },
+        "verified_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "observation_reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "issuer_key": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "archived_public_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
