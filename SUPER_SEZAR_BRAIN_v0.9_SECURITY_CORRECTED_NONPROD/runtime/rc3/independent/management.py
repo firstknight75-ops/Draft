@@ -538,6 +538,16 @@ class Management:
         corroboration_artifact = self.artifact(conn, execution["corroboration_id"])
         corroboration = corroboration_artifact["body"]
         after = corroboration["receipt"]["occurred_at"]
+        result_row = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultReport/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
+        result_assessment={"report_status":"NOT_REPORTED","verification_status":"NOT_VERIFIED","result_id":None,"verification_id":None,"execution_failure_assessment":"NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"}
+        if result_row is not None:
+            result_body=self.artifact(conn,result_row["id"])["body"]
+            verification_row=conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultVerification/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
+            result_assessment.update({"report_status":result_body["status"],"result_id":result_row["id"]})
+            if verification_row is not None:
+                verification_body=self.artifact(conn,verification_row["id"])["body"]
+                if verification_body["result_id"]!=result_row["id"] or verification_body["report_fingerprint"]!=fingerprint([result_row["id"],result_body]): raise ValueError("execution result verification is not bound to exact report")
+                result_assessment.update({"verification_status":verification_body["status"],"verification_id":verification_row["id"],"execution_failure_assessment":("INDEPENDENTLY_CONFIRMED_"+result_body["status"] if verification_body["status"]=="CONFIRMED" else "INDEPENDENTLY_REJECTED_RESULT")})
         execution_assessment = {
             "dispatch_status": "OUTBOX_PUBLISHED",
             "acknowledgement_status": acknowledgement["status"],
@@ -558,16 +568,6 @@ class Management:
             "execution_result_id": result_assessment["result_id"],
             "execution_result_verification_id": result_assessment["verification_id"]
         }
-        result_row = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultReport/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
-        result_assessment={"report_status":"NOT_REPORTED","verification_status":"NOT_VERIFIED","result_id":None,"verification_id":None,"execution_failure_assessment":"NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"}
-        if result_row is not None:
-            result_body=self.artifact(conn,result_row["id"])["body"]
-            verification_row=conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultVerification/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
-            result_assessment.update({"report_status":result_body["status"],"result_id":result_row["id"]})
-            if verification_row is not None:
-                verification_body=self.artifact(conn,verification_row["id"])["body"]
-                if verification_body["result_id"]!=result_row["id"] or verification_body["report_fingerprint"]!=fingerprint([result_row["id"],result_body]): raise ValueError("execution result verification is not bound to exact report")
-                result_assessment.update({"verification_status":verification_body["status"],"verification_id":verification_row["id"],"execution_failure_assessment":("INDEPENDENTLY_CONFIRMED_"+result_body["status"] if verification_body["status"]=="CONFIRMED" else "INDEPENDENTLY_REJECTED_RESULT")})
         is_general = "entity_type" in measurement
         if is_general:
             value, observations = collect(self.brain,conn,measurement,data.get("evidence_ids"),issue["company"],after)
@@ -621,9 +621,8 @@ class Management:
             "execution": execution_assessment,
             "external_factor_evidence": external_factor_evidence,
             "estimation_error": {
-                "status": "CANDIDATE_ONLY" if expected_delta != 0 else "NO_DEVIATION_OBSERVED",
-                "interpretation": "A deviation from the estimate is observed; estimation error is not isolated from execution or external effects."
-                    if expected_delta != 0 else "Observed value matches the expected value.",
+                "status": ("NOT_ISOLATED_CONFIRMED_EXECUTION" if result_assessment["verification_status"] == "CONFIRMED" and result_assessment["report_status"] in ("FAILED", "NOT_EXECUTED", "DELAYED", "PARTIALLY_COMPLETED") else "CANDIDATE_ONLY" if expected_delta != 0 else "NO_DEVIATION_OBSERVED"),
+                "interpretation": ("A deviation coincides with independently confirmed execution failure, delay or partial completion; estimation error is not isolated." if result_assessment["verification_status"] == "CONFIRMED" and result_assessment["report_status"] in ("FAILED", "NOT_EXECUTED", "DELAYED", "PARTIALLY_COMPLETED") else "A deviation from the estimate is observed; estimation error is not isolated from execution or external effects." if expected_delta != 0 else "Observed value matches the expected value."),
                 "causal_attribution": "NOT_ESTABLISHED"
             },
             "evidence_limitations": [
