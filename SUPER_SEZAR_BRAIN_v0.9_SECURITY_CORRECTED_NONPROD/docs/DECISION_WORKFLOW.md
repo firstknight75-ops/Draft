@@ -206,6 +206,19 @@ no-conflict declaration cannot reverse the recusal.
 
 ## Signed execution-result reporting and independent verification
 
+Newly opened management issues persist `execution_result_policy=REQUIRED_INDEPENDENT_V1`
+in the immutable issue body. For these issues, outcome measurement is blocked until
+an owner-signed result covers every assigned responsibility and an independently
+authorized reviewer/auditor confirms the exact report fingerprint. A missing report,
+missing verification, or rejected verification cannot be treated as a completed
+execution result. The policy is stamped at issue creation, not inferred from the
+current software version or a mutable global setting.
+
+Issues created before this policy marker retain the legacy measurement path. Their
+historical receipts and outcomes remain readable; they are not retroactively marked
+as independently verified. A legacy issue cannot be upgraded by editing its body:
+a new governed issue/decision lifecycle is required for the mandatory contract.
+
 Two NONPROD CLI operations are added: `execution_result_report` and
 `execution_result_verify`. The assigned owner reports one result for every
 approved responsibility. Each responsibility and the aggregate report must
