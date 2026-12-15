@@ -745,6 +745,41 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(portfolio["opportunities"]["B"]["opportunity_cost"], "0")
 
 
+    def test_portfolio_opportunity_cost_with_nested_prerequisites_and_overlapping_conflicts(self):
+        """Opportunity cost must compare complete feasible bundles under interacting constraints."""
+        evidence = {
+            key: self.ingest("performance", {
+                "company": "ACME", "product": "portfolio-bundle-" + key, "day": self.yesterday,
+                "site": "HQ", "channel": "retail", "currency": "IQD",
+                "units": 1, "planned_units": 1, "revenue": value, "planned_revenue": value,
+                "cost": 0, "planned_cost": 0,
+            })["id"]
+            for key, value in (("P", 20), ("A", 60), ("B", 90), ("C", 50))
+        }
+        decisions = {
+            "P": {"value": 20, "attention": 1, "resources": {"crew": 1},
+                  "requires": [], "evidence_ids": [evidence["P"]]},
+            "A": {"value": 60, "attention": 1, "resources": {"crew": 1},
+                  "requires": ["P"], "evidence_ids": [evidence["A"]]},
+            "B": {"value": 90, "attention": 1, "resources": {"crew": 2},
+                  "requires": [], "evidence_ids": [evidence["B"]]},
+            "C": {"value": 50, "attention": 1, "resources": {"crew": 1},
+                  "requires": [], "evidence_ids": [evidence["C"]]},
+        }
+        result = self.call("owner", "portfolio_evaluate", {
+            "company": "ACME", "horizon": "same-day", "unit": "IQD",
+            "capacity": {"crew": 3}, "decisions": decisions,
+            "conflicts": [["A", "B"], ["B", "C"]],
+        })["result"]
+        self.assertEqual(result["allocation"], {"value": "130", "decisions": ["A", "C", "P"]})
+        opportunity = result["opportunities"]["B"]
+        self.assertEqual(opportunity["with"], {"value": "110", "decisions": ["B", "P"]})
+        self.assertEqual(opportunity["without"], {"value": "130", "decisions": ["A", "C", "P"]})
+        self.assertEqual(opportunity["opportunity_cost"], "20")
+        self.assertEqual(opportunity["net_value_of_inclusion"], "-20")
+        self.assertEqual(opportunity["displaced_decisions"], ["A", "C"])
+        self.assertEqual(opportunity["additional_decisions"], ["B"])
+
     def test_portfolio_rejects_conflict_snapshot_with_different_decision_or_resource_inputs(self):
         subject = "portfolio-conflict-lineage"
         decision, _ = self.prepare(subject)
