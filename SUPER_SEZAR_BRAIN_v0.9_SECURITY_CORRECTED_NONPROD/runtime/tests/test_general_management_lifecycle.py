@@ -771,7 +771,16 @@ class ManagementAcceptance(unittest.TestCase):
         for statuses, expected in cases:
             with self.subTest(statuses=statuses):
                 self.assertEqual(aggregate_responsibility_status(statuses), expected)
-        for statuses in ([], ["UNKNOWN"]):
+        invalid_cases = (
+            [],
+            ["UNKNOWN"],
+            None,
+            "COMPLETED",
+            ["COMPLETED", None],
+            [{}],
+            {},
+        )
+        for statuses in invalid_cases:
             with self.subTest(invalid_statuses=statuses):
                 with self.assertRaises(ValueError):
                     aggregate_responsibility_status(statuses)
