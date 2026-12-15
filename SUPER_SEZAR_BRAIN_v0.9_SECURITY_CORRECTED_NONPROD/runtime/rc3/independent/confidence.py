@@ -41,7 +41,10 @@ def assess_record(record, kind, *, eligibility_status="ELIGIBLE", authority_stat
         reasons.append("SOURCE_AUTHORITY_NOT_AUTHENTICATED")
     if record.get("status") not in (None, "VALIDATED"):
         reasons.append("INGESTION_NOT_VALIDATED")
-    if missing or invalid or stale_fields or eligibility_status != "ELIGIBLE" or authority_status == "UNAUTHORIZED":
+    freshness_unknown = age_days is None
+    if freshness_unknown:
+        reasons.append("FRESHNESS_NOT_ESTABLISHED")
+    if missing or invalid or stale_fields or freshness_unknown or eligibility_status != "ELIGIBLE" or authority_status == "UNAUTHORIZED" or record.get("status") not in (None, "VALIDATED"):
         level = "INSUFFICIENT"
     elif authority_status == "AUTHENTICATED":
         level = "SUPPORTED"

@@ -303,6 +303,10 @@ class Brain:
         replayed = self._evaluate(self.db.connection, decision_kind(old), old["evidence"],
                                   old["policy_version"], policy=old["policy"],
                                   context=old.get("catalog", {}), verify_signature=False)
+        # Decisions created before D08 did not persist a confidence assessment.
+        # Preserve their immutable historical checksum during replay.
+        if "confidence_assessment" not in old:
+            replayed.pop("confidence_assessment", None)
         if fingerprint(old) != row["checksum"] or fingerprint(replayed) != row["checksum"]:
             raise ValueError("historical replay verification failed")
         return replayed
