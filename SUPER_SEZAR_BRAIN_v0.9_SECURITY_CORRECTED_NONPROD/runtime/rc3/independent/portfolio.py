@@ -9,7 +9,8 @@ from .intelligence import Intelligence, number, require_current_snapshot, snapsh
 class Portfolio(Intelligence):
     def evaluate(self, actor, company, horizon, unit, capacity, decisions, conflicts,
                  conflict_snapshot_id=None, policy_version=None,
-                 attention_policy_version="declared-attention/v1", context_version=None):
+                 attention_policy_version="declared-attention/v1", context_version=None,
+                 context_assessment_version=None):
         self._scope(actor, company)
         if any(not isinstance(value, str) or not value.strip() for value in (horizon, unit)):
             raise ValueError("horizon and common value unit are required")
@@ -23,8 +24,41 @@ class Portfolio(Intelligence):
             raise ValueError("portfolio policy versions must be nonblank")
         if context_version is not None and (not isinstance(context_version, str) or not context_version.strip()):
             raise ValueError("portfolio context version must be nonblank")
+        if context_assessment_version is not None and (not isinstance(context_assessment_version, str) or not context_assessment_version.strip()):
+            raise ValueError("portfolio context assessment version must be nonblank")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
+            context_assessment = None
+            if context_assessment_version is not None:
+                saved = conn.execute(
+                    "SELECT company,kind,body FROM intelligence_snapshots WHERE id=?",
+                    (context_assessment_version,)
+                ).fetchone()
+                if saved is None or saved["company"] != company or saved["kind"] != "enterprise_context_completeness/v1":
+                    raise ValueError("unknown or out-of-scope enterprise context assessment")
+                assessment_body = json.loads(saved["body"])
+                if fingerprint(assessment_body) != context_assessment_version:
+                    raise ValueError("enterprise context assessment integrity failure")
+                assessment = assessment_body["result"]
+                if assessment.get("decision_eligibility") != "ELIGIBLE_FOR_CONTEXT_USE":
+                    raise ValueError("portfolio blocked by incomplete critical enterprise context")
+                revisions = assessment.get("context_revisions")
+                if not isinstance(revisions, list) or not revisions:
+                    raise ValueError("enterprise context assessment has no version-bound context")
+                for revision in revisions:
+                    active = conn.execute(
+                        "SELECT revision,snapshot_id FROM active_enterprise_context "
+                        "WHERE company=? AND dimension=? AND entity_type=? AND entity_id=?",
+                        (company, revision["dimension"], revision["entity_type"], revision["entity_id"])
+                    ).fetchone()
+                    if active is None or active["revision"] != revision["revision"] or active["snapshot_id"] != revision["snapshot_id"]:
+                        raise ValueError("enterprise context changed after completeness assessment")
+                context_assessment = {
+                    "version": context_assessment_version,
+                    "context_revisions": revisions,
+                    "coverage_percent": assessment["coverage_percent"],
+                    "critical_coverage_percent": assessment["critical_coverage_percent"],
+                }
             graph, values, attention, demand, attention_factors = {}, {}, {}, {}, {}
             limits = {key: number(value) for key, value in capacity.items()}
             base_fields = {"value", "attention", "resources", "requires", "evidence_ids"}
@@ -135,7 +169,8 @@ class Portfolio(Intelligence):
                       "hard_blocked": hard_blocked,
                       "policy": active_policy_version, "attention_policy_version": attention_policy_version,
                       "policy_approval_status": policy_approval_status,
-                      "context_version": context_version}
+                      "context_version": context_version,
+                      "context_assessment": context_assessment}
             try:
                 order = tuple(TopologicalSorter({k: sorted(v) for k, v in graph.items()}).static_order())
             except CycleError as exc:
@@ -149,7 +184,9 @@ class Portfolio(Intelligence):
                                  "priority_of_attention": attention_order,
                                  "attention_order": attention_order,
                                  "execution_readiness": readiness,
-                                 "feasible_portfolio_allocation": None})
+                                 "feasible_portfolio_allocation": None,
+                                 "context_eligibility": "VERIFIED" if context_assessment else "NOT_SUPPLIED",
+                                 "context_assessment_version": context_assessment_version})
             keys = sorted(decisions)
             best = (Decimal(0), ())
             with_decision = dict.fromkeys(keys)
@@ -238,7 +275,9 @@ class Portfolio(Intelligence):
                              "opportunities": opportunities,
                              "allocation_method": "exact_exhaustive_subset_enumeration",
                              "allocation_exact": True, "alternatives_evaluated": 1 << len(keys),
-                             "input_fingerprint": fingerprint(inputs)})
+                             "input_fingerprint": fingerprint(inputs),
+                             "context_eligibility": "VERIFIED" if context_assessment else "NOT_SUPPLIED",
+                             "context_assessment_version": context_assessment_version})
 
     def explain(self, actor, version):
         saved = self.read(actor, version)
