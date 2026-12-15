@@ -6,6 +6,7 @@ from .reconciliation import require_objects_current
 from .data import fingerprint
 from .intelligence import Intelligence, snapshot
 from .operations import Cases
+from .interests import DecisionInterests
 
 RUBRIC = {"evidence", "assumptions", "alternatives", "risk", "policy", "traceability"}
 RATINGS = {"ADEQUATE", "WEAK", "UNKNOWN", "NOT_ASSESSABLE"}
@@ -28,6 +29,9 @@ class Quality(Intelligence):
             if fingerprint(trace) != decision["checksum"]:
                 raise ValueError("decision integrity check failed")
             company = trace["evidence"]["data"]["company"]
+            if self.brain.require_interest_declaration:
+                DecisionInterests(self.brain).require_unconflicted(
+                    conn, actor, row["decision_id"], decision["checksum"], company)
             self._scope(actor, company)
             if conn.execute("SELECT 1 FROM decision_quality_reviews WHERE decision_id=?",
                             (row["decision_id"],)).fetchone():
@@ -205,6 +209,9 @@ class Quality(Intelligence):
             if actor == row["proposer"]:
                 raise PermissionError("independent reviewer required")
             self._scope(actor, row["company"])
+            if self.brain.require_interest_declaration:
+                DecisionInterests(self.brain).require_unconflicted(
+                    conn, actor, decision_id, row["checksum"], row["company"])
             for alternative in trace.get("alternatives", {}).values():
                 self._evidence(conn, alternative.get("evidence_ids", []))
             if conn.execute("SELECT 1 FROM decision_quality_reviews WHERE decision_id=?",
