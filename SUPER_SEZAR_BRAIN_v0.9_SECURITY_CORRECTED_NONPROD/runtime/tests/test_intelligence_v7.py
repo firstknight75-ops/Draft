@@ -79,6 +79,13 @@ class IntelligenceV7(unittest.TestCase):
             {"dimension": "company", "required_fields": ["name", "currency"], "critical": True}
         ])
         self.assertEqual(complete["result"]["decision_eligibility"], "ELIGIBLE_FOR_CONTEXT_USE")
+        self.brain.require_enterprise_context = True
+        with self.assertRaisesRegex(ValueError, "requires a current enterprise context assessment"):
+            self.call("strategic_evaluate", company="A", strategy={"margin": objective},
+                      alternatives=alternatives)
+        with self.assertRaisesRegex(ValueError, "requires a current enterprise context assessment"):
+            self.call("portfolio_evaluate", company="A", horizon="2027", unit="IQD",
+                      capacity={"crew": "1"}, decisions=decisions, conflicts=[])
         strategic = self.call("strategic_evaluate", company="A", strategy={"margin": objective},
                               alternatives=alternatives,
                               context_assessment_version=complete["version"])
