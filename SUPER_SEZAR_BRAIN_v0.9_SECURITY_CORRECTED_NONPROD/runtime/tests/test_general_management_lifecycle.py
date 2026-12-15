@@ -845,6 +845,7 @@ class ManagementAcceptance(unittest.TestCase):
                 verified = self.call("auditor", "execution_result_verify", {
                     "issue_id": subject, "result_id": result["id"], "verification": verification,
                     "signature": sign(verification, self.signer_dir / "independent-observer.pem")})
+                sys.path.insert(0, str(RUNTIME))
                 from rc3.independent.execution_results import verify_stored_execution_result
                 altered_signature = dict(verified["body"])
                 altered_signature["signature"] = "AAAA"
@@ -879,6 +880,16 @@ class ManagementAcceptance(unittest.TestCase):
                 stored_learning = next(x for x in history["artifacts"]
                     if x["kind"] == "LearningProposal/v1")
                 self.assertEqual(stored_learning["body"], learning["body"])
+                with sqlite3.connect(self.data / "brain.sqlite") as conn:
+                    stored_verification = conn.execute(
+                        "SELECT body FROM general_artifacts WHERE id=?", (verified["id"],)
+                    ).fetchone()
+                    altered = json.loads(stored_verification[0])
+                    altered["status"] = "REJECTED"
+                    canonical = json.dumps(altered, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                    conn.execute("UPDATE general_artifacts SET body=? WHERE id=?",
+                                 (canonical, verified["id"]))
+                self.call("auditor", "management_read", {"issue_id": subject}, error="ValueError")
 
     def test_signed_execution_result_requires_independent_verification(self):
         subject = "signed-execution-result"
