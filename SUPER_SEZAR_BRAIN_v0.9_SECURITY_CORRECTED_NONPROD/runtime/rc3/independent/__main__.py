@@ -30,6 +30,7 @@ from .orchestration import WorkflowInbox
 from .model_governance import ForecastGovernance
 from .governance_queue import GovernanceQueue
 from .management import Management
+from .execution_results import ExecutionResults
 from .management_effectiveness import ManagementEffectiveness
 from .audit_integrity import checkpoint
 from .detection import Detection, operations_status
@@ -160,6 +161,10 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
         return GovernanceQueue(brain).step(actor, **data)
     if operation == "management_read":
         return Management(brain).read(actor, **data)
+    if operation == "execution_result_report":
+        return ExecutionResults(brain).report(actor, **data)
+    if operation == "execution_result_verify":
+        return ExecutionResults(brain).verify(actor, **data)
     if operation == "management_effectiveness":
         return ManagementEffectiveness(brain).evaluate(actor, **data)
     if operation == "management_effectiveness_read":
