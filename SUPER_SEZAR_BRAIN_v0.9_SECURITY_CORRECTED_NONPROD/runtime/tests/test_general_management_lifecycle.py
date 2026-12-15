@@ -898,6 +898,59 @@ class ManagementAcceptance(unittest.TestCase):
                                  (canonical, verified["id"]))
                 self.call("auditor", "management_read", {"issue_id": subject}, error="ValueError")
 
+
+    def test_rejected_independent_verification_blocks_measurement(self):
+        subject = "rejected-result-verification"
+        outbox_path = self._guard02a_execution_stage(subject, 9)
+        request = json.loads(outbox_path.read_text())
+        evidence = self.ingest("business_actual", {
+            "company": "ACME", "product": subject, "metric": "contribution",
+            "unit": "IQD", "day": self.today, "units": "63"})
+        artifacts = self.call("auditor", "management_read", {"issue_id": subject})["artifacts"]
+        assignment = next(x for x in artifacts if x["kind"] == "ResponsibilityAssignment/v1")
+        signer_script = (
+            "import base64,json,sys; from pathlib import Path; "
+            "from cryptography.hazmat.primitives.serialization import load_pem_private_key; "
+            "b=json.load(sys.stdin); k=load_pem_private_key(Path(sys.argv[1]).read_bytes(),password=None); "
+            "s=json.dumps(b,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode(); "
+            "print(base64.b64encode(k.sign(s)).decode())")
+        def sign(body, key):
+            return subprocess.run([sys.executable, "-c", signer_script, str(key)],
+                input=json.dumps(body, ensure_ascii=False), check=True, text=True,
+                capture_output=True, timeout=10).stdout.strip()
+        report = {
+            "contract": "ExecutionResultReport/v1", "issuer": "external-executor",
+            "request_id": request["id"], "decision_hash": request["body"]["decision_hash"],
+            "assignment_id": assignment["id"], "status": "FAILED",
+            "responsibility_results": [{"responsibility": "reconcile local fixture",
+                "status": "FAILED", "evidence_ids": [evidence["id"]]}],
+            "evidence_ids": [evidence["id"]], "occurred_at": stamp(),
+            "external_reference": "TEST-ERP-4821", "observation_reference": "rejected-report-observation",
+            "reason": "Independent reviewer rejects the submitted result."}
+        result = self.call("owner", "execution_result_report", {
+            "issue_id": subject, "report": report,
+            "signature": sign(report, self.signer_dir / "external-executor.pem")})
+        observer_evidence = self.ingest("business_actual", {
+            "company": "ACME", "product": subject, "metric": "contribution",
+            "unit": "IQD", "day": self.today, "units": "63"})
+        report_fp = sha256(json.dumps([result["id"], result["body"]],
+            ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        verification = {
+            "contract": "ExecutionResultVerification/v1", "issuer": "independent-observer",
+            "result_id": result["id"], "request_id": request["id"],
+            "report_fingerprint": report_fp, "status": "REJECTED", "verified_at": stamp(),
+            "evidence_ids": [observer_evidence["id"]],
+            "observation_reference": "rejected-verification-observation"}
+        self.call("auditor", "execution_result_verify", {
+            "issue_id": subject, "result_id": result["id"], "verification": verification,
+            "signature": sign(verification, self.signer_dir / "independent-observer.pem")})
+        blocked = self.apply("owner", subject, "measure", 9, {
+            "evidence_id": evidence["id"], "external_factors": [],
+            "uncertainty": "Rejected verification must not authorize measurement"}, state="DEAD")
+        self.assertIn("independently rejected", blocked["reason"].lower())
+        history = self.call("auditor", "management_read", {"issue_id": subject})
+        self.assertFalse(any(x["kind"] == "OutcomeMeasurement/v1" for x in history["artifacts"]))
+
     def test_signed_execution_result_requires_independent_verification(self):
         subject = "signed-execution-result"
         path = self._guard02a_execution_stage(subject, 9)
