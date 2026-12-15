@@ -776,6 +776,101 @@ class ManagementAcceptance(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     aggregate_responsibility_status(statuses)
 
+
+    def test_execution_status_matrix_reaches_learning_with_signed_lineage(self):
+        cases = {
+            "COMPLETED": ("INDEPENDENTLY_CONFIRMED_COMPLETED",
+                          "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_COMPLETED",
+                          "CANDIDATE_ONLY"),
+            "PARTIALLY_COMPLETED": ("INDEPENDENTLY_CONFIRMED_PARTIALLY_COMPLETED",
+                          "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_PARTIALLY_COMPLETED",
+                          "NOT_ISOLATED_CONFIRMED_EXECUTION"),
+            "FAILED": ("INDEPENDENTLY_CONFIRMED_FAILED",
+                          "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_FAILED",
+                          "NOT_ISOLATED_CONFIRMED_EXECUTION"),
+            "DELAYED": ("INDEPENDENTLY_CONFIRMED_DELAYED",
+                          "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_DELAYED",
+                          "NOT_ISOLATED_CONFIRMED_EXECUTION"),
+            "NOT_EXECUTED": ("INDEPENDENTLY_CONFIRMED_NOT_EXECUTED",
+                          "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_NOT_EXECUTED",
+                          "NOT_ISOLATED_CONFIRMED_EXECUTION"),
+        }
+        signer_script = (
+            "import base64,json,sys; from pathlib import Path; "
+            "from cryptography.hazmat.primitives.serialization import load_pem_private_key; "
+            "b=json.load(sys.stdin); k=load_pem_private_key(Path(sys.argv[1]).read_bytes(),password=None); "
+            "s=json.dumps(b,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode(); "
+            "print(base64.b64encode(k.sign(s)).decode())"
+        )
+        def sign(body, key):
+            result = subprocess.run([sys.executable, "-c", signer_script, str(key)],
+                input=json.dumps(body, ensure_ascii=False), check=True, text=True,
+                capture_output=True, timeout=10)
+            return result.stdout.strip()
+
+        for status, expected in cases.items():
+            with self.subTest(status=status):
+                subject = "learning-lineage-" + status.lower()
+                outbox_path = self._guard02a_execution_stage(subject, 9)
+                request = json.loads(outbox_path.read_text())
+                actual = self.ingest("business_actual", {
+                    "company": "ACME", "product": subject, "metric": "contribution",
+                    "unit": "IQD", "day": self.today, "units": "63"})
+                artifacts = self.call("auditor", "management_read", {"issue_id": subject})["artifacts"]
+                assignment = next(x for x in artifacts if x["kind"] == "ResponsibilityAssignment/v1")
+                report = {
+                    "contract": "ExecutionResultReport/v1", "issuer": "external-executor",
+                    "request_id": request["id"], "decision_hash": request["body"]["decision_hash"],
+                    "assignment_id": assignment["id"], "status": status,
+                    "responsibility_results": [{"responsibility": "reconcile local fixture",
+                        "status": status, "evidence_ids": [actual["id"]]}],
+                    "evidence_ids": [actual["id"]], "occurred_at": stamp(),
+                    "external_reference": "TEST-ERP-4821",
+                    "observation_reference": "result-observation-" + status.lower(),
+                    "reason": "Status-matrix acceptance evidence."}
+                result = self.call("owner", "execution_result_report", {
+                    "issue_id": subject, "report": report,
+                    "signature": sign(report, self.signer_dir / "external-executor.pem")})
+                verifier_evidence = self.ingest("business_actual", {
+                    "company": "ACME", "product": subject, "metric": "contribution",
+                    "unit": "IQD", "day": self.today, "units": "63"})
+                report_fp = sha256(json.dumps([result["id"], result["body"]],
+                    ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                verification = {
+                    "contract": "ExecutionResultVerification/v1", "issuer": "independent-observer",
+                    "result_id": result["id"], "request_id": request["id"],
+                    "report_fingerprint": report_fp, "status": "CONFIRMED",
+                    "verified_at": stamp(), "evidence_ids": [verifier_evidence["id"]],
+                    "observation_reference": "verification-observation-" + status.lower()}
+                verified = self.call("auditor", "execution_result_verify", {
+                    "issue_id": subject, "result_id": result["id"], "verification": verification,
+                    "signature": sign(verification, self.signer_dir / "independent-observer.pem")})
+                outcome = self.apply("owner", subject, "measure", 9, {
+                    "evidence_id": actual["id"], "external_factors": [],
+                    "uncertainty": "Status matrix; causal attribution not established"})
+                assessment = outcome["body"]["execution_assessment"]
+                diagnosis = outcome["body"]["outcome_diagnosis"]
+                self.assertEqual(assessment["execution_failure_assessment"], expected[0])
+                self.assertEqual(diagnosis["classification"], expected[1])
+                self.assertEqual(diagnosis["estimation_error"]["status"], expected[2])
+                self.assertEqual(assessment["execution_result_id"], result["id"])
+                self.assertEqual(assessment["execution_result_verification_id"], verified["id"])
+                self.apply("approver", subject, "close", 10)
+                learning = self.apply("owner", subject, "learn", 11,
+                    {"lesson": "Preserve independently verified execution outcome", "priority": "medium"})
+                self.validate("LearningProposal", learning["body"])
+                basis = learning["body"]["learning_basis"]
+                self.assertEqual(basis["diagnosis_classification"], expected[1])
+                self.assertEqual(basis["execution_failure_assessment"], expected[0])
+                self.assertEqual(basis["estimation_error_status"], expected[2])
+                self.assertEqual(basis["execution_result_id"], result["id"])
+                self.assertEqual(basis["execution_result_verification_id"], verified["id"])
+                self.assertEqual(basis["outcome_id"], outcome["id"])
+                history = self.call("auditor", "management_read", {"issue_id": subject})
+                stored_learning = next(x for x in history["artifacts"]
+                    if x["kind"] == "LearningProposal/v1")
+                self.assertEqual(stored_learning["body"], learning["body"])
+
     def test_signed_execution_result_requires_independent_verification(self):
         subject = "signed-execution-result"
         path = self._guard02a_execution_stage(subject, 9)
