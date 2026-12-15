@@ -325,6 +325,15 @@ class ManagementAcceptance(unittest.TestCase):
                          "EX_ANTE_FEASIBLE_ALLOCATION_COUNTERFACTUAL")
         self.assertEqual(portfolio_context["objective_measurement_status"], "NOT_DIRECTLY_MEASURED")
         self.assertEqual(portfolio_context["causal_attribution_status"], "NOT_ESTABLISHED")
+        portfolio_review = self.call("auditor", "portfolio_outcomes",
+                                     {"version": portfolio_context["portfolio_snapshot_id"]})
+        self.assertEqual(portfolio_review["kind"], "portfolio_outcome/v1")
+        self.assertIn(portfolio_review["result"]["status"], ("COMPLETE", "PARTIAL"))
+        self.assertEqual(portfolio_review["result"]["coverage"]["measured_decisions"], 1)
+        measured_rows = [item for item in portfolio_review["result"]["outcomes"]
+                         if item.get("outcome_id") == outcome["id"]]
+        self.assertEqual(len(measured_rows), 1)
+        self.assertEqual(portfolio_review["result"]["causal_attribution"], "NOT_ESTABLISHED")
         self.apply("approver", subject, "close", 10)
         learn = self.apply("owner", subject, "learn", 11, {"lesson": "Review action cost", "priority": "medium"})
         self.validate("LearningProposal", learn["body"])
