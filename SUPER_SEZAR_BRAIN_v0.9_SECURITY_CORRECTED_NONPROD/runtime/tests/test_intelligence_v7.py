@@ -177,7 +177,7 @@ class IntelligenceV7(unittest.TestCase):
                        "reference": "10", "scale": "10", "weight": "0.6", "priority": 90,
                        "minimum": None, "maximum": None, "alignment": "ALIGNS"},
             "service": {"unit": "percentage points", "horizon": "2027-Q1", "direction": "maximize",
-                        "reference": "10", "scale": "10", "weight": "0.4", "priority": 60,
+                        "reference": "10", "scale": "10", "weight": "0.4", "priority": 90,
                         "minimum": None, "maximum": None, "alignment": "COMPETES",
                         "parent_objective": "margin"}
         }
