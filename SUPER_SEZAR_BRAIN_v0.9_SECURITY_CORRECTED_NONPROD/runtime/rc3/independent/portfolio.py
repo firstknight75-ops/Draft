@@ -428,6 +428,8 @@ class Portfolio(Intelligence):
                     raise ValueError("outcome artifact does not match the exact portfolio allocation lineage")
                 if not isinstance(row["decision_id"], str) or not row["decision_id"]:
                     raise ValueError("outcome artifact lacks a linked management decision revision")
+                if row["decision_id"] != context["recommendation"]:
+                    raise ValueError("outcome artifact decision does not match its portfolio recommendation")
                 measurement = body.get("measurement")
                 required = ("subject", "metric", "unit", "baseline", "target", "expected")
                 if not isinstance(measurement, dict) or any(key not in measurement for key in required):
@@ -507,7 +509,7 @@ class Portfolio(Intelligence):
                 "coverage": {"selected_decisions": total, "measured_decisions": measured,
                              "unmeasured_decisions": total - measured,
                              "measurement_records": measurement_count,
-                             "ratio": str(number(measured) / number(total))},
+                             "ratio": str(number(measured) / number(total)) if total else "0"},
                 "outcomes": outcomes,
                 "metric_cohorts": [
                     {"metric": metric, "unit": unit, "observations": observations}
