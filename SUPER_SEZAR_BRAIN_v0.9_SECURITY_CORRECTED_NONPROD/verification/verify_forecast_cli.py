@@ -32,7 +32,7 @@ def verify():
             assert result.get("ok") is True, result
             return result["result"]
 
-        assert call("auditor", "health", {}, "--initialize")["schema"] == 15
+        assert call("auditor", "health", {}, "--initialize")["schema"] == 16
         rows = [{"company": "C", "product": "A", "day": f"2026-12-0{day}", "units": units}
                 for day, units in enumerate(("2", "4", "6", "8", "0"), 1)]
         intake = call("operator", "ingest", {"kind": "demand_actual", "source": "synthetic",

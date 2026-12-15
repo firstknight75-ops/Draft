@@ -55,10 +55,10 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_fresh_public_initialization_reaches_schema_15_and_keeps_legacy_table(self):
+    def test_fresh_public_initialization_reaches_schema_16_and_keeps_legacy_table(self):
         brain = Brain(self.directory, PRINCIPALS, initialize=True, company="ACME")
         try:
-            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 15)
+            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 16)
             legacy = {row["name"] for row in brain.db.all("PRAGMA table_info(governance_events)")}
             authorization = {
                 row["name"] for row in brain.db.all("PRAGMA table_info(governance_authorization_events)")
@@ -101,7 +101,7 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
             brain.db.close()
         reopened = Brain(self.directory, PRINCIPALS, initialize=True, company="ACME")
         try:
-            self.assertEqual(reopened.db.one("PRAGMA user_version")[0], 15)
+            self.assertEqual(reopened.db.one("PRAGMA user_version")[0], 16)
             self.assertEqual(reopened.db.one(
                 "SELECT COUNT(*) FROM governance_authorization_events"
             )[0], before)

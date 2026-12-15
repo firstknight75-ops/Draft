@@ -34,7 +34,7 @@ def verify():
             assert process.returncode == (0 if allow else 1), response
             return response.get("result")
 
-        assert call("health", initialize=True)["schema"] == 15
+        assert call("health", initialize=True)["schema"] == 16
         first_input = {"company": "A", "period_start": "2026-11-01", "period_end": "2026-11-30",
                        "as_of": "2026-12-01", "request_id": "D11-CLI-1"}
         first = call("management_effectiveness", first_input)
