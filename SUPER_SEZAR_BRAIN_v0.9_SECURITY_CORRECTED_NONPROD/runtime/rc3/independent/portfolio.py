@@ -192,6 +192,23 @@ class Portfolio(Intelligence):
                     raise ValueError("portfolio, conflict and strategic scenario snapshots must share one strategy source")
                 if conflict_result.get("policy_approval_status") != "APPROVED":
                     raise PermissionError("portfolio cannot consume unapproved conflict policy output")
+                conflict_capacity = conflict_bundle["inputs"].get("capacity")
+                conflict_issues = conflict_bundle["inputs"].get("issues")
+                if (not isinstance(conflict_capacity, dict)
+                        or set(conflict_capacity) != set(limits)
+                        or any(number(conflict_capacity[key]) != limits[key] for key in limits)):
+                    raise ValueError("portfolio and conflict snapshots must declare identical resource capacities")
+                if not isinstance(conflict_issues, dict) or set(conflict_issues) != set(decisions):
+                    raise ValueError("portfolio and conflict snapshots must cover the identical decision set")
+                for decision_id, decision_row in decisions.items():
+                    conflict_row = conflict_issues[decision_id]
+                    if (not isinstance(conflict_row, dict)
+                            or number(conflict_row["value"], signed=True) != values[decision_id]
+                            or any(number(conflict_row["resources"].get(resource, 0)) != demand[decision_id][resource]
+                                   for resource in limits)):
+                        raise ValueError("portfolio decision value or resource demand differs from conflict diagnostics")
+                    if strategy_bundle is not None and set(conflict_row["objectives"]) != set(decision_row["objective_ids"]):
+                        raise ValueError("portfolio and conflict snapshots use different strategic objective links")
                 for resource, recorded in conflict_result["resource_totals"].items():
                     if resource in limits and limits[resource] != number(recorded["capacity"]):
                         raise ValueError("portfolio and conflict snapshots use different resource capacities")
