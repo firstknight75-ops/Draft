@@ -481,7 +481,47 @@ class Management:
 
     def measure(self, conn, actor, issue, decision, data):
         self._assigned(conn, issue, actor)
-        measurement = decision["trace"]["measurement"]
+        trace = decision["trace"]
+        measurement = trace["measurement"]
+        portfolio_context = None
+        if trace.get("integration_status") == "COMPLETE":
+            from .portfolio import Portfolio
+            strategy_version = trace.get("strategy_snapshot_id")
+            conflict_version = trace.get("conflict_snapshot_id")
+            portfolio_version = trace.get("portfolio_snapshot_id")
+            if not all(isinstance(item, str) and item for item in
+                       (strategy_version, conflict_version, portfolio_version)):
+                raise ValueError("integrated outcome requires complete strategy, conflict and portfolio lineage")
+            require_objects_current(conn, strategy_version, conflict_version, portfolio_version)
+            portfolio = Portfolio(self.brain).read(actor, portfolio_version)
+            allocation = portfolio["result"].get("feasible_portfolio_allocation")
+            recommendation = trace["recommendation"]
+            opportunities = portfolio["result"].get("opportunities", {})
+            if (portfolio["kind"] != "portfolio/v1" or portfolio["company"] != issue["company"]
+                    or portfolio["inputs"].get("strategy_snapshot_id") != strategy_version
+                    or portfolio["inputs"].get("conflict_snapshot_id") != conflict_version
+                    or not portfolio["result"].get("allocation_eligible")
+                    or not isinstance(allocation, dict)
+                    or recommendation not in allocation.get("decisions", [])
+                    or not isinstance(opportunities.get(recommendation), dict)):
+                raise ValueError("outcome cannot be linked to a stale or inconsistent approved portfolio")
+            opportunity = opportunities[recommendation]
+            portfolio_context = {
+                "strategy_snapshot_id": strategy_version,
+                "conflict_snapshot_id": conflict_version,
+                "portfolio_snapshot_id": portfolio_version,
+                "recommendation": recommendation,
+                "selected_decisions": list(allocation["decisions"]),
+                "objective_traceability": portfolio["result"].get(
+                    "strategic_objective_traceability", {}).get(recommendation, {}),
+                "modeled_opportunity_cost": opportunity.get("opportunity_cost"),
+                "net_value_of_inclusion": opportunity.get("net_value_of_inclusion"),
+                "displaced_decisions": opportunity.get("displaced_decisions", []),
+                "additional_decisions": opportunity.get("additional_decisions", []),
+                "opportunity_cost_basis": "EX_ANTE_FEASIBLE_ALLOCATION_COUNTERFACTUAL",
+                "objective_measurement_status": "NOT_DIRECTLY_MEASURED",
+                "causal_attribution_status": "NOT_ESTABLISHED"
+            }
         execution = conn.execute("SELECT corroboration_id FROM management_execution WHERE issue_id=?",
                                  (issue["id"],)).fetchone()
         corroboration = self.artifact(conn, execution["corroboration_id"])["body"]
@@ -517,7 +557,8 @@ class Management:
         return self._save(conn, issue, "OutcomeMeasurement/v1",
                           {"measurement": measurement, **measured, "corroboration_id": execution["corroboration_id"],
                            "deltas": deltas, "external_factors": data["external_factors"],
-                           "uncertainty": label(data["uncertainty"]), "attributed_impact": None})
+                           "uncertainty": label(data["uncertainty"]), "attributed_impact": None,
+                           "portfolio_context": portfolio_context})
 
     def close(self, conn, actor, issue, decision, data):
         if self.brain.require_interest_declaration:
@@ -565,6 +606,15 @@ class Management:
                           {"proposer": actor, "track": "issue_advisory/v1", "classification": classification,
                            "outcome_id": outcome["id"], "review_id": review["id"], "lesson": label(data["lesson"]),
                            "priority": data["priority"], "replaces": self._active(conn, issue["company"], classification),
+                           "portfolio_context": outcome["body"].get("portfolio_context"),
+                           "learning_basis": {
+                               "outcome_id": outcome["id"],
+                               "review_id": review["id"],
+                               "quality_snapshot_id": quality_snapshot_id,
+                               "causal_attribution_status": outcome["body"].get(
+                                   "portfolio_context", {}).get("causal_attribution_status", "NOT_ESTABLISHED")
+                                   if outcome["body"].get("portfolio_context") else "NOT_ESTABLISHED"
+                           },
                            "quality_assessment": quality_assessment})
 
     def approve_learning(self, conn, actor, issue, decision, data):
