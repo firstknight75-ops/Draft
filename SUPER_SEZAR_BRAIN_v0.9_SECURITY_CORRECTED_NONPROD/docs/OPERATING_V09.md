@@ -84,3 +84,11 @@ customer payloads. It is not a distributed monitoring or alerting system.
 The default standalone execution exchange remains a local fixture-compatible
 file outbox. No live external ERP or independently hosted provider accepted
 this release in the verification environment.
+
+## D08 — Evidence confidence assessment (NONPROD)
+
+The independent runtime exposes `confidence_assess` and embeds a deterministic confidence assessment in each new inventory/credit decision trace. The assessment is categorical, not a probability: `SUPPORTED` requires a currently eligible, complete, fresh record with a verified registered issuer signature; `LIMITED` means the record is structurally complete and current but its source was only declared at intake; `INSUFFICIENT` covers missing/invalid/stale evidence, ineligible evidence, or unauthorized/revoked source authority.
+
+The report identifies missing and invalid fields, freshness, current eligibility, source-authority state, and limitations. A valid signature proves issuer identity and content integrity, not the truth of the source's assertions. No numeric confidence percentage is fabricated. Historical decision traces retain their recorded assessment; new assessments use current eligibility and issuer status.
+
+This is a NONPROD implementation. It does not establish calibration against outcomes, certify source truth, or authorize production use.

@@ -14,6 +14,7 @@ from .authority import ingest_signed
 from .catalog import Catalog
 from .deployment import consume_mfa, mfa_counter, settings
 from .engine import explain
+from .confidence import Confidence
 from .forecast import Forecasts
 from .entitlement import authorize
 from .operations import Cases, ingest_csv
@@ -88,6 +89,7 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
     intelligence = Intelligence(brain)
     operations = {
         "forecast_read": Forecasts(brain).read,
+        "confidence_assess": Confidence(brain).assess,
         "performance_analyze": intelligence.performance,
         "strategic_evaluate": intelligence.evaluate,
         "policy_approve": intelligence.approve_policy,
