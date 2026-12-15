@@ -17,11 +17,15 @@ def settings(directory, verify_private):
         return {}
     verify_private(path, directory=False)
     value = json.loads(read_private(path, max_bytes=65536).decode("utf-8"))
-    if not isinstance(value, dict) or value.keys() - {"company", "require_mfa", "skill_key_sha256", "require_signed_evidence"}:
+    if not isinstance(value, dict) or value.keys() - {
+            "company", "require_mfa", "skill_key_sha256", "require_signed_evidence",
+            "require_enterprise_context", "require_interest_declaration"}:
         raise ValueError("invalid deployment settings")
     if (not isinstance(value.get("company"), str) or not value["company"].strip()
-            or any(type(value.get(key, False)) is not bool for key in ("require_mfa", "require_signed_evidence"))):
-        raise ValueError("deployment company and boolean MFA policy required")
+            or any(type(value.get(key, False)) is not bool for key in (
+                "require_mfa", "require_signed_evidence", "require_enterprise_context",
+                "require_interest_declaration"))):
+        raise ValueError("deployment company and boolean security policy required")
     if "skill_key_sha256" in value:
         digest = value["skill_key_sha256"]
         if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
