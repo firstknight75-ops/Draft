@@ -270,6 +270,8 @@ class Portfolio(Intelligence):
                                  "strategic_alignment_order": strategic_alignment_order,
                                  "strategic_alignment_complete": bool(strategic_alignment),
                                  "strategic_alignment_scores": {key: str(value) for key, value in strategic_alignment.items()},
+                                 "strategy_snapshot_id": strategy_snapshot_id,
+                                 "strategic_objective_traceability": strategic_objective_traceability,
                                  "execution_readiness": readiness,
                                  "feasible_portfolio_allocation": None,
                                  "context_eligibility": "VERIFIED" if context_assessment else "NOT_SUPPLIED",
