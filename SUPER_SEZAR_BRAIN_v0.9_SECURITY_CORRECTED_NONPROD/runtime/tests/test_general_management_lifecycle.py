@@ -928,4 +928,20 @@ class ManagementAcceptance(unittest.TestCase):
             outcome["body"]["outcome_diagnosis"]["estimation_error"]["status"],
             "NOT_ISOLATED_CONFIRMED_EXECUTION",
         )
+        self.assertEqual(
+            outcome["body"]["outcome_diagnosis"]["classification"],
+            "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_FAILED",
+        )
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            stored = conn.execute(
+                "SELECT body FROM general_artifacts WHERE id=?", (result["id"],)
+            ).fetchone()
+            tampered = json.loads(stored[0])
+            tampered["reason"] = "tampered after independent verification"
+            conn.execute(
+                "UPDATE general_artifacts SET body=? WHERE id=?",
+                (json.dumps(tampered, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+                 result["id"]),
+            )
+        self.call("auditor", "management_read", {"issue_id": subject}, error="ValueError")
 
