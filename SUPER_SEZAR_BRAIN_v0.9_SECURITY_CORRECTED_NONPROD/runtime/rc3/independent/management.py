@@ -64,6 +64,28 @@ def day(value):
     return value
 
 
+def build_learning_basis(outcome_body, outcome_id, review_id, quality_snapshot_id=None):
+    """Project current or historical outcome artifacts without inventing execution lineage."""
+    diagnosis = outcome_body.get("outcome_diagnosis") or {}
+    execution = outcome_body.get("execution_assessment") or {}
+    estimation = diagnosis.get("estimation_error") or {}
+    basis = {
+        "outcome_id": outcome_id,
+        "review_id": review_id,
+        "quality_snapshot_id": quality_snapshot_id,
+        "causal_attribution_status": estimation.get("causal_attribution", "NOT_ESTABLISHED"),
+    }
+    optional = {
+        "diagnosis_classification": diagnosis.get("classification"),
+        "execution_failure_assessment": execution.get("execution_failure_assessment"),
+        "estimation_error_status": estimation.get("status"),
+        "execution_result_id": execution.get("execution_result_id"),
+        "execution_result_verification_id": execution.get("execution_result_verification_id"),
+    }
+    basis.update({key: value for key, value in optional.items() if value is not None})
+    return basis
+
+
 class Management:
     def __init__(self, brain):
         self.brain = brain
@@ -697,19 +719,9 @@ class Management:
                            "outcome_id": outcome["id"], "review_id": review["id"], "lesson": label(data["lesson"]),
                            "priority": data["priority"], "replaces": self._active(conn, issue["company"], classification),
                            "portfolio_context": outcome["body"].get("portfolio_context"),
-                           "learning_basis": {
-                               "outcome_id": outcome["id"],
-                               "review_id": review["id"],
-                               "quality_snapshot_id": quality_snapshot_id,
-                               "diagnosis_classification": outcome["body"]["outcome_diagnosis"]["classification"],
-                               "execution_failure_assessment": outcome["body"]["execution_assessment"][
-                                   "execution_failure_assessment"],
-                               "estimation_error_status": outcome["body"]["outcome_diagnosis"][
-                                   "estimation_error"]["status"],
-                               "execution_result_id": outcome["body"]["execution_assessment"]["execution_result_id"],
-                               "execution_result_verification_id": outcome["body"]["execution_assessment"]["execution_result_verification_id"],
-                               "causal_attribution_status": "NOT_ESTABLISHED"
-                           },
+                           "learning_basis": build_learning_basis(
+                               outcome["body"], outcome["id"], review["id"], quality_snapshot_id
+                           ),
                            "quality_assessment": quality_assessment})
 
     def approve_learning(self, conn, actor, issue, decision, data):
