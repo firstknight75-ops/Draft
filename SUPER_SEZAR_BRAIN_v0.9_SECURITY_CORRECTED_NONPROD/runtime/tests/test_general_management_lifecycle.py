@@ -806,6 +806,22 @@ class ManagementAcceptance(unittest.TestCase):
         approval = self.apply("approver", subject, "approve_learning", 12)
         self.assertEqual(approval["body"]["contract"], "LearningApproval/v1")
         self.assertEqual(approval["body"]["proposal_id"], learning["id"])
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            corrupted_review = json.loads(original_review_body)
+            corrupted_review["measurement_id"] = "e" * 64
+            conn.execute(
+                "UPDATE general_artifacts SET body=? WHERE id=?",
+                (json.dumps(corrupted_review, ensure_ascii=False, sort_keys=True,
+                            separators=(",", ":")), learning["body"]["review_id"]),
+            )
+        failed_publication = self.apply("approver", subject, "publish_learning", 13, state="FAILED")
+        self.assertIn("integrity", failed_publication["reason"].lower())
+        self.assert_last_governance_failure("ValueError")
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            conn.execute(
+                "UPDATE general_artifacts SET body=? WHERE id=?",
+                (original_review_body, learning["body"]["review_id"]),
+            )
         publication = self.apply("approver", subject, "publish_learning", 13)
         self.assertEqual(publication["body"]["contract"], "LearningPublication/v1")
         self.assertEqual(publication["body"]["proposal_id"], learning["id"])
