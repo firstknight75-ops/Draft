@@ -387,6 +387,132 @@ class Portfolio(Intelligence):
                              "context_eligibility": "VERIFIED" if context_assessment else "NOT_SUPPLIED",
                              "context_assessment_version": context_assessment_version})
 
+    def outcomes(self, actor, version):
+        """Build an evidence-linked, non-causal outcome roll-up for one approved portfolio."""
+        from .reconciliation import require_objects_current
+        self.brain.require(actor, "operator", "reviewer", "auditor")
+        with self.brain.db.transaction() as conn:
+            require_current_snapshot(conn, version)
+            require_objects_current(conn, version)
+            portfolio = self.read(actor, version)
+            if portfolio["kind"] != "portfolio/v1" or portfolio["result"].get("allocation_eligible") is not True:
+                raise PermissionError("portfolio outcome review requires an approved eligible allocation")
+            allocation = portfolio["result"].get("feasible_portfolio_allocation")
+            if not isinstance(allocation, dict) or not isinstance(allocation.get("decisions"), list):
+                raise ValueError("portfolio has no feasible decision allocation")
+            selected = allocation["decisions"]
+            strategy_id = portfolio["inputs"].get("strategy_snapshot_id")
+            conflict_id = portfolio["inputs"].get("conflict_snapshot_id")
+            if not all(isinstance(item, str) and item for item in (strategy_id, conflict_id)):
+                raise ValueError("portfolio outcome review requires strategy and conflict lineage")
+            require_objects_current(conn, strategy_id, conflict_id)
+            rows = conn.execute(
+                "SELECT a.id,a.issue_id,a.decision_id,a.body,i.company,i.stage "
+                "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+                "WHERE a.kind='OutcomeMeasurement/v1' AND i.company=? ORDER BY a.rowid",
+                (portfolio["company"],)).fetchall()
+            latest = {}
+            for row in rows:
+                body = json.loads(row["body"])
+                if fingerprint([row["issue_id"], row["decision_id"],
+                                "OutcomeMeasurement/v1", body]) != row["id"]:
+                    raise ValueError("management outcome artifact integrity failure")
+                context = body.get("portfolio_context")
+                if not isinstance(context, dict) or context.get("portfolio_snapshot_id") != version:
+                    continue
+                if (context.get("strategy_snapshot_id") != strategy_id
+                        or context.get("conflict_snapshot_id") != conflict_id
+                        or context.get("recommendation") not in selected
+                        or context.get("selected_decisions") != selected):
+                    raise ValueError("outcome artifact does not match the exact portfolio allocation lineage")
+                if row["decision_id"] != context["recommendation"]:
+                    raise ValueError("outcome decision identity differs from its portfolio recommendation")
+                if context["recommendation"] in latest:
+                    raise ValueError("multiple outcome artifacts exist for one portfolio decision")
+                measurement = body.get("measurement")
+                required = ("subject", "metric", "unit", "baseline", "target", "expected")
+                if not isinstance(measurement, dict) or any(key not in measurement for key in required):
+                    raise ValueError("portfolio outcome measurement is incomplete")
+                observed = body.get("observed_value")
+                if observed is None:
+                    raise ValueError("portfolio outcome lacks an observed value")
+                baseline = number(measurement["baseline"], signed=True)
+                target = number(measurement["target"], signed=True)
+                expected = number(measurement["expected"], signed=True)
+                actual = number(observed, signed=True)
+                latest[context["recommendation"]] = {
+                    "outcome_id": row["id"], "issue_id": row["issue_id"],
+                    "decision_id": context["recommendation"], "issue_stage": row["stage"],
+                    "subject": measurement["subject"], "metric": measurement["metric"],
+                    "unit": measurement["unit"], "baseline": str(baseline),
+                    "target": str(target), "expected": str(expected), "observed": str(actual),
+                    "observed_on": body.get("observed_on"),
+                    "observed_minus_expected": str(actual - expected),
+                    "observed_minus_target": str(actual - target),
+                    "observed_change_from_baseline": str(actual - baseline),
+                    "external_factors": body.get("external_factors", []),
+                    "uncertainty": body.get("uncertainty"),
+                    "modeled_opportunity_cost": context.get("modeled_opportunity_cost"),
+                    "net_value_of_inclusion": context.get("net_value_of_inclusion"),
+                    "displaced_decisions": context.get("displaced_decisions", []),
+                    "objective_traceability": context.get("objective_traceability", {}),
+                    "objective_measurement_status": context.get(
+                        "objective_measurement_status", "NOT_DIRECTLY_MEASURED"),
+                    "causal_attribution_status": context.get(
+                        "causal_attribution_status", "NOT_ESTABLISHED")
+                }
+            outcomes = []
+            for decision_id in selected:
+                outcomes.append(latest.get(decision_id, {
+                    "decision_id": decision_id, "status": "NOT_MEASURED",
+                    "modeled_opportunity_cost": portfolio["result"].get(
+                        "opportunities", {}).get(decision_id, {}).get("opportunity_cost"),
+                    "displaced_decisions": portfolio["result"].get(
+                        "opportunities", {}).get(decision_id, {}).get("displaced_decisions", [])
+                }))
+            measured = len(latest)
+            total = len(selected)
+            status = "NO_OUTCOMES" if measured == 0 else "COMPLETE" if measured == total else "PARTIAL"
+            groups = {}
+            for item in outcomes:
+                if item.get("status") == "NOT_MEASURED":
+                    continue
+                key = (item["metric"], item["unit"])
+                groups.setdefault(key, []).append({
+                    "decision_id": item["decision_id"], "subject": item["subject"],
+                    "baseline": item["baseline"], "target": item["target"],
+                    "expected": item["expected"], "observed": item["observed"],
+                    "observed_minus_expected": item["observed_minus_expected"],
+                    "observed_minus_target": item["observed_minus_target"],
+                    "observed_change_from_baseline": item["observed_change_from_baseline"]
+                })
+            result = {
+                "status": status,
+                "coverage": {"selected_decisions": total, "measured_decisions": measured,
+                             "unmeasured_decisions": total - measured,
+                             "ratio": str(number(measured) / number(total))},
+                "outcomes": outcomes,
+                "metric_cohorts": [
+                    {"metric": metric, "unit": unit, "observations": observations}
+                    for (metric, unit), observations in sorted(groups.items())
+                ],
+                "modeled_opportunity_cost_by_decision": {
+                    item["decision_id"]: item.get("modeled_opportunity_cost")
+                    for item in outcomes
+                },
+                "aggregation_policy": "NO_CROSS_SUBJECT_SUMMATION",
+                "causal_attribution": "NOT_ESTABLISHED",
+                "strategic_objective_measurement": "NOT_DIRECTLY_MEASURED",
+                "source_lineage": {"portfolio_snapshot_id": version,
+                                   "strategy_snapshot_id": strategy_id,
+                                   "conflict_snapshot_id": conflict_id}
+            }
+            inputs = {"portfolio_snapshot_id": version, "company": portfolio["company"],
+                      "selected_decisions": selected, "strategy_snapshot_id": strategy_id,
+                      "conflict_snapshot_id": conflict_id}
+            return snapshot(self.brain, conn, actor, "portfolio_outcome/v1",
+                            portfolio["company"], inputs, result)
+
     def explain(self, actor, version):
         saved = self.read(actor, version)
         if saved["kind"] != "portfolio/v1":
