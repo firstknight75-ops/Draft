@@ -83,7 +83,7 @@ class ExecutionResults:
             assigned=set(assignment["body"]["responsibilities"]); items=report["responsibility_results"]; evidence=report["evidence_ids"]
             if not isinstance(items,list) or len(items)!=len(assigned) or not isinstance(evidence,list) or not evidence or len(set(evidence))!=len(evidence): raise ValueError("complete responsibility results and unique evidence required")
             Intelligence(self.brain)._evidence(conn,evidence)
-            seen=set(); states=set()
+            seen=set()
             for item in items:
                 if (not isinstance(item, dict) or item.keys() != {"responsibility", "status", "evidence_ids"}
                         or not isinstance(item["status"], str) or item["status"] not in STATUSES):
@@ -91,8 +91,8 @@ class ExecutionResults:
                 name=label(item["responsibility"])
                 if name not in assigned or name in seen or item["status"] not in STATUSES: raise ValueError("unknown or duplicate responsibility result")
                 if not isinstance(item["evidence_ids"],list) or not item["evidence_ids"] or not set(item["evidence_ids"]).issubset(set(evidence)): raise ValueError("responsibility evidence must be linked to report evidence")
-                seen.add(name); states.add(item["status"])
-            derived=aggregate_responsibility_status(states)
+                seen.add(name)
+            derived=aggregate_responsibility_status([item["status"] for item in items])
             if seen!=assigned or report["status"]!=derived: raise ValueError("aggregate status or responsibility coverage mismatch")
             proof=_verify_authority(self.brain,report["issuer"],"executor",issue["company"],request["body"]["adapter"],report,signature)
             claim=self.management.artifact(conn,row["claim_id"])["body"]
