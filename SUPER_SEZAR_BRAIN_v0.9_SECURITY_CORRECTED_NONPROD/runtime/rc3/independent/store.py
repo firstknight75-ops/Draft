@@ -26,7 +26,7 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 
 class Brain:
     def __init__(self, directory, principals, *, initialize=False, require_closed_case=False, company=None, skill_key_sha256=None,
-                 require_signed_evidence=False):
+                 require_signed_evidence=False, require_enterprise_context=False):
         os.umask(0o077)
         directory = Path(directory)
         if initialize:
@@ -52,6 +52,9 @@ class Brain:
         if require_signed_evidence and company is None:
             raise ValueError("signed evidence enforcement requires company scope")
         self.require_signed_evidence = require_signed_evidence
+        if type(require_enterprise_context) is not bool:
+            raise ValueError("enterprise context enforcement must be an explicit boolean")
+        self.require_enterprise_context = require_enterprise_context
         self.db = Rc3Database(path)
         try:
             if initialize:
