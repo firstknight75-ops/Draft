@@ -320,6 +320,31 @@ class IntelligenceV7(unittest.TestCase):
                   description="I declare no known personal or organizational interest in this decision")
         self.assertEqual(send("approve", 3, "rev")["state"], "APPROVED")
 
+    def test_late_interest_disclosure_supersedes_no_conflict_and_permanently_recuses(self):
+        self.brain.require_interest_declaration = True
+        evidence = self.inventory()
+        self.call("workflow_event", event_id="W3-DRAFT", workflow_id="W3", action="draft",
+                  expected_revision=0, payload={"evidence_id": evidence, "kind": "inventory"})
+        self.call("workflow_event", event_id="W3-EVALUATE", workflow_id="W3", action="evaluate",
+                  expected_revision=1)
+        decision = self.call("workflow_event", event_id="W3-RECOMMEND", workflow_id="W3",
+                             action="recommend", expected_revision=2)["decision_id"]
+        checksum = self.brain.db.one("SELECT checksum FROM decisions WHERE id=?", (decision,))[0]
+        self.call("interest_declare", "rev", decision_id=decision, decision_checksum=checksum,
+                  declaration="NO_CONFLICT", description="No known conflict at initial review")
+        disclosed = self.call("interest_declare", "rev", decision_id=decision,
+                              decision_checksum=checksum, declaration="INTEREST_DISCLOSED",
+                              interest_type="FAMILY_RELATIONSHIP",
+                              description="A family relationship was identified after initial declaration",
+                              evidence_ids=[evidence])
+        self.assertEqual(disclosed["revision"], 2)
+        with self.assertRaisesRegex(PermissionError, "permanently recuses"):
+            self.call("interest_declare", "rev", decision_id=decision, decision_checksum=checksum,
+                      declaration="NO_CONFLICT", description="Attempt to withdraw disclosure")
+        with self.assertRaisesRegex(PermissionError, "recused"):
+            self.call("workflow_event", "rev", event_id="W3-APPROVE", workflow_id="W3",
+                      action="approve", expected_revision=3)
+
     def test_multiple_horizons_are_ranked_independently(self):
         evidence = self.inventory()
 
