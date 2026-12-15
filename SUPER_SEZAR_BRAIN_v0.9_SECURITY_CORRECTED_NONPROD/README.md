@@ -9,9 +9,11 @@ transactional decision lifecycle, enterprise context controls, portfolio governa
 See [general management lifecycle](docs/GENERAL_MANAGEMENT_V08.md) for the new workflow and adapter.
 
 The current NONPROD branch also includes exact portfolio allocation with prerequisite
-and hard-conflict constraints, explicit strategic priority/alignment orderings,
-counterfactual opportunity-cost comparisons, and a separately governed execution,
-outcome, and learning path. Schema 17 adds append-only decision conflict-of-interest
+and hard-conflict constraints, strategic priority/alignment derived from a current,
+approved strategic scenario with objective-level provenance (or an explicitly
+legacy/manual score mode), counterfactual opportunity-cost comparisons, and a
+separately governed execution, outcome, and learning path. Schema 17 adds append-only
+decision conflict-of-interest
 declarations. Set `require_interest_declaration=true` in the private
 `deployment.json` to require decision-specific declarations and enforce reviewer
 recusal across approval, assignment, dispatch, outcome review, quality assessment,
