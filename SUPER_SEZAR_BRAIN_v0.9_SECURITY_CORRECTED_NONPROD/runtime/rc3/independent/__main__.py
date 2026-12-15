@@ -313,7 +313,9 @@ def main():
                       initialize=args.initialize and principal["role"] == "auditor",
                       require_closed_case=args.require_closed_case, company=company,
                       skill_key_sha256=deployment.get("skill_key_sha256"),
-                      require_signed_evidence=deployment.get("require_signed_evidence", False))
+                      require_signed_evidence=deployment.get("require_signed_evidence", False),
+                      require_enterprise_context=deployment.get("require_enterprise_context", False),
+                      require_interest_declaration=deployment.get("require_interest_declaration", False))
         brain.require_mfa = deployment.get("require_mfa", False)
         verify_local(brain)
         if counter is not None:
