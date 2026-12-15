@@ -673,9 +673,12 @@ class Management:
                                "outcome_id": outcome["id"],
                                "review_id": review["id"],
                                "quality_snapshot_id": quality_snapshot_id,
-                               "causal_attribution_status": outcome["body"].get(
-                                   "portfolio_context", {}).get("causal_attribution_status", "NOT_ESTABLISHED")
-                                   if outcome["body"].get("portfolio_context") else "NOT_ESTABLISHED"
+                               "diagnosis_classification": outcome["body"]["outcome_diagnosis"]["classification"],
+                               "execution_failure_assessment": outcome["body"]["execution_assessment"][
+                                   "execution_failure_assessment"],
+                               "estimation_error_status": outcome["body"]["outcome_diagnosis"][
+                                   "estimation_error"]["status"],
+                               "causal_attribution_status": "NOT_ESTABLISHED"
                            },
                            "quality_assessment": quality_assessment})
 
