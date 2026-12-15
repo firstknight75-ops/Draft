@@ -35,24 +35,42 @@ class Portfolio(Intelligence):
                 self.brain, conn, company, context_assessment_version, "portfolio"
             )
             graph, values, attention, demand, attention_factors = {}, {}, {}, {}, {}
+            strategic_priorities, strategic_alignment = {}, {}
             limits = {key: number(value) for key, value in capacity.items()}
+            if (any(not isinstance(key, str) or not key.strip() or len(key) > 128 for key in limits)
+                    or any(value < 0 for value in limits.values())):
+                raise ValueError("resource identifiers must be bounded and capacities nonnegative")
             base_fields = {"value", "attention", "resources", "requires", "evidence_ids"}
+            optional_fields = {"attention_factors", "strategic_priority", "strategic_alignment"}
             factor_fields = {"impact", "expected_loss", "risk", "urgency", "dependency_impact", "confidence"}
+            if any(not isinstance(key, str) or not key.strip() or len(key) > 128 for key in decisions):
+                raise ValueError("decision identifiers must be bounded, nonblank strings")
             for key, row in sorted(decisions.items()):
                 if (not isinstance(row, dict) or not base_fields.issubset(row)
-                        or row.keys() - base_fields - {"attention_factors"}
+                        or row.keys() - base_fields - optional_fields
                         or not isinstance(row["resources"], dict)
                         or row["resources"].keys() - limits.keys()):
                     raise ValueError("invalid portfolio decision")
-                if not isinstance(row["requires"], list) or any(
-                    not isinstance(dep, str) or dep not in decisions for dep in row["requires"]
-                ):
-                    raise ValueError("unknown prerequisite")
+                if (not isinstance(row["requires"], list)
+                        or len(row["requires"]) != len(set(row["requires"]))
+                        or any(not isinstance(dep, str) or dep not in decisions or dep == key
+                               for dep in row["requires"])):
+                    raise ValueError("prerequisites must be unique, existing decisions and cannot be self-references")
                 self._evidence(conn, row["evidence_ids"])
                 graph[key] = set(row["requires"])
                 values[key] = number(row["value"], signed=True)
                 attention[key] = number(row["attention"])
                 demand[key] = {r: number(row["resources"].get(r, 0)) for r in limits}
+                if any(value < 0 for value in demand[key].values()):
+                    raise ValueError("resource demand cannot be negative")
+                if "strategic_priority" in row:
+                    strategic_priorities[key] = number(row["strategic_priority"])
+                    if strategic_priorities[key] < 0 or strategic_priorities[key] > 100:
+                        raise ValueError("strategic priority must be between zero and one hundred")
+                if "strategic_alignment" in row:
+                    strategic_alignment[key] = number(row["strategic_alignment"])
+                    if strategic_alignment[key] < 0 or strategic_alignment[key] > 1:
+                        raise ValueError("strategic alignment must be normalized from zero to one")
                 factors = row.get("attention_factors")
                 if factors is not None:
                     if not isinstance(factors, dict) or factors.keys() != factor_fields:
@@ -63,6 +81,10 @@ class Portfolio(Intelligence):
                     attention_factors[key] = parsed_factors
             if attention_factors and len(attention_factors) != len(decisions):
                 raise ValueError("attention factor completeness must be consistent across the portfolio")
+            if strategic_priorities and len(strategic_priorities) != len(decisions):
+                raise ValueError("strategic priority must be supplied for every decision or none")
+            if strategic_alignment and len(strategic_alignment) != len(decisions):
+                raise ValueError("strategic alignment must be supplied for every decision or none")
             factor_order = ("impact", "expected_loss", "risk", "urgency",
                             "dependency_impact", "confidence")
             if attention_factors and attention_policy_version != "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1":
@@ -129,6 +151,10 @@ class Portfolio(Intelligence):
             else:
                 attention_order = sorted(graph, key=lambda key: (-attention[key], key))
                 attention_basis = "declared_scalar_attention"
+            strategic_priority_order = (sorted(graph, key=lambda key: (-strategic_priorities[key], key))
+                                         if strategic_priorities else [])
+            strategic_alignment_order = (sorted(graph, key=lambda key: (
+                -strategic_alignment[key], key)) if strategic_alignment else [])
             policy_definition = {"horizon": horizon, "unit": unit, "capacity": capacity,
                                  "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                                  "conflict_snapshot_id": conflict_snapshot_id,
