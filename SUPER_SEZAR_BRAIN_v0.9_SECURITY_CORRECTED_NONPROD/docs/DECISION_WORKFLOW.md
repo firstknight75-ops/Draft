@@ -62,3 +62,42 @@ or reject -> record execution -> evaluate outcome. Execution evidence is bound t
 the approved decision checksum and company. A measured, closed management case is
 required for outcome evaluation. Learning and policy changes remain subject to
 their separate proposal, review, regression, publication, and rollback controls.
+
+
+## Execution, outcome, and learning evidence
+
+The operational management lifecycle is deliberately more granular than the
+managed recommendation workflow. A general management issue progresses through
+approval, assignment, execution request, dispatch, acknowledgement, executor
+claim, independent corroboration, measurement, closure, and a separately governed
+learning proposal. A dispatch receipt is not proof of execution; execution is
+distinguished from independently corroborated execution. Outcome measurement is
+accepted only after corroboration and is bound to the approved measurement
+definition, subject, period, unit, and source evidence.
+
+Decision-time quality is frozen before execution using the six-dimension rubric:
+evidence, assumptions, alternatives, risk, policy, and traceability. The
+post-execution quality measurement is a separate immutable record. It records
+the expected target, actual result, delta, execution evidence, forecast accuracy
+when a complete comparable forecast horizon is available, external factors with
+company-scoped evidence, attribution status, and rationale. It does not rewrite
+the decision-time quality score.
+
+The managed workflow's `quality_measure` operation now requires an existing
+decision-time quality review in addition to an evaluated measured outcome.
+The resulting `decision_learning_input/v1` snapshot is marked
+`AWAITING_LEARNING_REVIEW`; it explicitly carries
+`policy_publication=NOT_AUTHORIZED`. This input is evidence for a learning
+proposal, not a policy update. Learning proposal, independent approval,
+publication, and rollback remain separate governed operations. No learning
+input may silently modify decision rules or active policy.
+
+Interpretation must keep three questions separate:
+1. Was the decision well-founded given the evidence available at decision time?
+2. Was the approved execution carried out and independently corroborated?
+3. Did the measured outcome meet its target, and what evidence supports or limits
+   attribution to the decision rather than external factors?
+
+An unavailable forecast, incomplete actual horizon, missing external-factor
+evidence, or unresolved attribution remains explicitly not assessable or
+unresolved. It must not be converted into a positive or negative causal claim.
