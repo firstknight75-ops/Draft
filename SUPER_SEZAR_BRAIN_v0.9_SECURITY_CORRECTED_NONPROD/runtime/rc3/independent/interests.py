@@ -7,6 +7,16 @@ from .intelligence import Intelligence
 
 
 class DecisionInterests(Intelligence):
+    @staticmethod
+    def _verify_row(row):
+        evidence_ids = json.loads(row["evidence_ids"])
+        expected = fingerprint(["DecisionInterestDeclaration/v1", row["company"], row["decision_id"],
+                                row["decision_checksum"], row["principal"], row["declaration"],
+                                row["interest_type"], row["description"], sorted(evidence_ids)])
+        if expected != row["id"]:
+            raise ValueError("decision interest declaration integrity check failed")
+        return {**dict(row), "evidence_ids": evidence_ids}
+
     def declare(self, actor, decision_id, decision_checksum, declaration,
                 description, interest_type=None, evidence_ids=None):
         self.brain.require(actor, "reviewer", "auditor")
@@ -75,6 +85,7 @@ class DecisionInterests(Intelligence):
             raise PermissionError("reviewer must declare decision-specific conflict-of-interest status")
         if row["company"] != company or row["decision_checksum"] != decision_checksum:
             raise PermissionError("interest declaration does not match the current decision revision")
+        self._verify_row(row)
         if row["declaration"] != "NO_CONFLICT":
             raise PermissionError("reviewer is recused because an interest was disclosed")
         return dict(row)
@@ -93,6 +104,10 @@ class DecisionInterests(Intelligence):
             rows = conn.execute(
                 "SELECT * FROM decision_interest_declarations WHERE company=? AND decision_id=? ORDER BY principal",
                 (company, decision_id)).fetchall()
+            declarations = []
+            for row in rows:
+                if row["decision_checksum"] != decision["checksum"]:
+                    raise ValueError("stale decision interest declaration")
+                declarations.append(self._verify_row(row))
             return {"decision_id": decision_id, "decision_checksum": decision["checksum"],
-                    "declarations": [{**dict(row), "evidence_ids": json.loads(row["evidence_ids"])}
-                                     for row in rows]}
+                    "declarations": declarations}
