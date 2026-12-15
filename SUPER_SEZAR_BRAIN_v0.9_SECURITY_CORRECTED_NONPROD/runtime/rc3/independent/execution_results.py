@@ -37,6 +37,17 @@ def _verify_authority(brain, issuer, role, company, adapter, signed, signature):
     raw=key.public_bytes(Encoding.Raw,PublicFormat.Raw)
     return {"issuer_key":sha256(raw).hexdigest(),"archived_public_key":base64.b64encode(raw).decode()}
 
+def aggregate_responsibility_status(statuses):
+    states=set(statuses)
+    if not states or not states.issubset(STATUSES):
+        raise ValueError("at least one valid responsibility status is required")
+    if states=={"COMPLETED"}: return "COMPLETED"
+    if states=={"NOT_EXECUTED"}: return "NOT_EXECUTED"
+    if states=={"FAILED"}: return "FAILED"
+    if states=={"DELAYED"}: return "DELAYED"
+    return "PARTIALLY_COMPLETED"
+
+
 def verify_stored_execution_result(body):
     signed={k:v for k,v in body.items() if k not in {"issuer_key","archived_public_key","signature"}}
     raw=base64.b64decode(body["archived_public_key"],validate=True)
@@ -75,7 +86,7 @@ class ExecutionResults:
                 if name not in assigned or name in seen or item["status"] not in STATUSES: raise ValueError("unknown or duplicate responsibility result")
                 if not isinstance(item["evidence_ids"],list) or not item["evidence_ids"] or not set(item["evidence_ids"]).issubset(set(evidence)): raise ValueError("responsibility evidence must be linked to report evidence")
                 seen.add(name); states.add(item["status"])
-            derived="COMPLETED" if states=={"COMPLETED"} else "NOT_EXECUTED" if states=={"NOT_EXECUTED"} else "FAILED" if states<={"FAILED","NOT_EXECUTED"} else "DELAYED" if states=={"DELAYED"} else "PARTIALLY_COMPLETED"
+            derived=aggregate_responsibility_status(states)
             if seen!=assigned or report["status"]!=derived: raise ValueError("aggregate status or responsibility coverage mismatch")
             proof=_verify_authority(self.brain,report["issuer"],"executor",issue["company"],request["body"]["adapter"],report,signature)
             claim=self.management.artifact(conn,row["claim_id"])["body"]
