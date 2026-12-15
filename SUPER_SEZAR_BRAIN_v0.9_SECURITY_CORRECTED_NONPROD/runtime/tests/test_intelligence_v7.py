@@ -282,6 +282,35 @@ class IntelligenceV7(unittest.TestCase):
         self.assertEqual(self.call("workflow_step", "audit")["state"], "IDLE")
 
 
+    def test_interest_declaration_is_required_and_disclosed_interest_recuses_reviewer(self):
+        self.brain.require_interest_declaration = True
+        evidence = self.inventory()
+        self.call("workflow_event", event_id="W2-DRAFT", workflow_id="W2", action="draft",
+                  expected_revision=0, payload={"evidence_id": evidence, "kind": "inventory"})
+        self.call("workflow_event", event_id="W2-EVALUATE", workflow_id="W2", action="evaluate",
+                  expected_revision=1)
+        recommendation = self.call("workflow_event", event_id="W2-RECOMMEND", workflow_id="W2",
+                                   action="recommend", expected_revision=2)["decision_id"]
+        checksum = self.brain.db.one("SELECT checksum FROM decisions WHERE id=?", (recommendation,))[0]
+        self.call("interest_declare", "rev", decision_id=recommendation, decision_checksum=checksum,
+                  declaration="INTEREST_DISCLOSED", interest_type="SUPPLIER_RELATIONSHIP",
+                  description="Reviewer has a declared relationship with the supplier",
+                  evidence_ids=[evidence])
+        with self.assertRaisesRegex(PermissionError, "recused"):
+            self.call("workflow_event", "rev", event_id="W2-APPROVE", workflow_id="W2",
+                      action="approve", expected_revision=3)
+
+    def test_interest_declaration_no_conflict_allows_independent_approval(self):
+        self.brain.require_interest_declaration = True
+        send, decision = self.workflow()
+        checksum = self.brain.db.one("SELECT checksum FROM decisions WHERE id=?", (decision,))[0]
+        with self.assertRaisesRegex(PermissionError, "must declare"):
+            send("approve", 3, "rev")
+        self.call("interest_declare", "rev", decision_id=decision, decision_checksum=checksum,
+                  declaration="NO_CONFLICT",
+                  description="I declare no known personal or organizational interest in this decision")
+        self.assertEqual(send("approve", 3, "rev")["state"], "APPROVED")
+
     def test_multiple_horizons_are_ranked_independently(self):
         evidence = self.inventory()
 
