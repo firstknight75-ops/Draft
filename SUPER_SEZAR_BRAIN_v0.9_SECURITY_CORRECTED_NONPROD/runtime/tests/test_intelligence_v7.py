@@ -70,6 +70,30 @@ class IntelligenceV7(unittest.TestCase):
                       capacity={"crew": "1"}, decisions=decisions, conflicts=[],
                       context_assessment_version=assessment["version"])
 
+        revised = context.create("op", "A", "company", {"name": "Company A", "currency": "IQD"},
+                                 expected_revision=1, reason="complete required context")
+        context.approve("rev", "A", revised["snapshot_id"], reason="independent review")
+        context.publish("audit", "A", revised["snapshot_id"],
+                        expected_active_revision=1, reason="publish complete context")
+        complete = context.assess_completeness("op", "A", [
+            {"dimension": "company", "required_fields": ["name", "currency"], "critical": True}
+        ])
+        self.assertEqual(complete["result"]["decision_eligibility"], "ELIGIBLE_FOR_CONTEXT_USE")
+        strategic = self.call("strategic_evaluate", company="A", strategy={"margin": objective},
+                              alternatives=alternatives,
+                              context_assessment_version=complete["version"])
+        strategic_explanation = self.call("strategic_explain", version=strategic["version"])
+        self.assertEqual(strategic["result"]["context_eligibility"], "VERIFIED")
+        self.assertEqual(strategic_explanation["context_assessment_version"], complete["version"])
+        self.assertEqual(strategic_explanation["context_eligibility"], "VERIFIED")
+        portfolio = self.call("portfolio_evaluate", company="A", horizon="2027", unit="IQD",
+                              capacity={"crew": "1"}, decisions=decisions, conflicts=[],
+                              context_assessment_version=complete["version"])
+        portfolio_explanation = self.call("portfolio_explain", version=portfolio["version"])
+        self.assertEqual(portfolio["result"]["context_eligibility"], "VERIFIED")
+        self.assertEqual(portfolio_explanation["context_assessment_version"], complete["version"])
+        self.assertEqual(portfolio_explanation["context_eligibility"], "VERIFIED")
+
     def test_performance_reconciles_and_separates_currencies(self):
         ids = [self.ingest("performance", company="A", product="P", day="2026-12-01", site="HQ",
                            channel="retail", currency=currency, units="10", planned_units="12",
