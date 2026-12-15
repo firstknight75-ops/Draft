@@ -383,6 +383,9 @@ class Management:
         return result
 
     def assign(self, conn, actor, issue, decision, data):
+        if self.brain.require_interest_declaration:
+            DecisionInterests(self.brain).require_unconflicted(
+                conn, actor, decision["trace"]["decision_id"], decision["hash"], issue["company"])
         self.brain.require(data["owner"], "operator")
         if (not isinstance(data["responsibilities"], list) or not data["responsibilities"]
                 or len(data["responsibilities"]) > 20):
@@ -421,6 +424,9 @@ class Management:
         return request
 
     def dispatch(self, conn, actor, issue, decision, data):
+        if self.brain.require_interest_declaration:
+            DecisionInterests(self.brain).require_unconflicted(
+                conn, actor, decision["trace"]["decision_id"], decision["hash"], issue["company"])
         request = self._latest(conn, issue, "ExecutionRequest/v1")
         for alternative in decision["trace"]["alternatives"].values():
             Intelligence(self.brain)._evidence(conn, alternative["evidence_ids"])
@@ -513,6 +519,9 @@ class Management:
                            "uncertainty": label(data["uncertainty"]), "attributed_impact": None})
 
     def close(self, conn, actor, issue, decision, data):
+        if self.brain.require_interest_declaration:
+            DecisionInterests(self.brain).require_unconflicted(
+                conn, actor, decision["trace"]["decision_id"], decision["hash"], issue["company"])
         outcome = self._latest(conn, issue, "OutcomeMeasurement/v1")
         require_objects_current(conn, outcome["id"])
         return self._save(conn, issue, "OutcomeReview/v1", {"reviewer": actor, "measurement_id": outcome["id"]})
