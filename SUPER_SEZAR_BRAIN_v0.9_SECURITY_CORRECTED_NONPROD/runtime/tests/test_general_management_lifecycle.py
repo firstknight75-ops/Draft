@@ -828,9 +828,12 @@ class ManagementAcceptance(unittest.TestCase):
                     "external_reference": "TEST-ERP-4821",
                     "observation_reference": "result-observation-" + status.lower(),
                     "reason": "Status-matrix acceptance evidence."}
+                report_signature = sign(report, self.signer_dir / "external-executor.pem")
                 result = self.call("owner", "execution_result_report", {
-                    "issue_id": subject, "report": report,
-                    "signature": sign(report, self.signer_dir / "external-executor.pem")})
+                    "issue_id": subject, "report": report, "signature": report_signature})
+                self.call("owner", "execution_result_report", {
+                    "issue_id": subject, "report": report, "signature": report_signature},
+                    error="ValueError")
                 verifier_evidence = self.ingest("business_actual", {
                     "company": "ACME", "product": subject, "metric": "contribution",
                     "unit": "IQD", "day": self.today, "units": "63"})
@@ -842,9 +845,13 @@ class ManagementAcceptance(unittest.TestCase):
                     "report_fingerprint": report_fp, "status": "CONFIRMED",
                     "verified_at": stamp(), "evidence_ids": [verifier_evidence["id"]],
                     "observation_reference": "verification-observation-" + status.lower()}
+                verification_signature = sign(verification, self.signer_dir / "independent-observer.pem")
                 verified = self.call("auditor", "execution_result_verify", {
                     "issue_id": subject, "result_id": result["id"], "verification": verification,
-                    "signature": sign(verification, self.signer_dir / "independent-observer.pem")})
+                    "signature": verification_signature})
+                self.call("auditor", "execution_result_verify", {
+                    "issue_id": subject, "result_id": result["id"], "verification": verification,
+                    "signature": verification_signature}, error="ValueError")
                 sys.path.insert(0, str(RUNTIME))
                 from rc3.independent.execution_results import verify_stored_execution_result
                 altered_signature = dict(verified["body"])
