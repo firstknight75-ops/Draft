@@ -272,3 +272,30 @@ execution report or independent-verification identifiers for legacy outcomes. Ne
 measurements preserve both identifiers exactly. Missing historical lineage therefore
 remains explicitly absent rather than being represented as a confirmed or synthetic
 reference.
+
+
+## Historical learning-chain integrity and publication
+
+A LearningProposal must reference an OutcomeMeasurement and an OutcomeReview
+from the same issue and decision. The review's `measurement_id` must equal
+the exact outcome artifact identifier in the proposal. Learning creation,
+approval, and publication re-open and integrity-check these immutable artifacts;
+a proposal cannot be approved or published against a substituted, stale, or
+unreviewed outcome.
+
+Approval must be performed by a principal other than the proposer and must
+refer to the current proposal and its exact measured outcome. Publication
+rechecks the proposal-to-outcome-to-review chain, the approval-to-proposal link,
+the issue/decision identity, the evidence integrity, and the active-lesson
+replacement baseline before changing `active_issue_lessons`. These checks
+preserve legacy outcome payloads: absent execution-result lineage remains absent,
+while the historical outcome and review identifiers remain mandatory and exact.
+
+The repository snapshot contains no authentic populated historical SQLite
+database or release-era database backup. Existing historical compatibility
+reports explicitly classify authentic migration/restore verification as
+`NOT_TESTED`. Synthetic SQLite fixtures can test immutable artifact handling
+and the full governed lifecycle, but cannot establish compatibility with actual
+customer or release-era records. Authentic database verification remains blocked
+until authorized read-only originals, release/schema metadata, checksums, and
+provenance are supplied. No production database was accessed or modified.
