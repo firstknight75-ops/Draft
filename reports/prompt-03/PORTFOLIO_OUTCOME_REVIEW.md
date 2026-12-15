@@ -129,3 +129,51 @@ No tests were run in this work session, as execution was not authorized.
 
 - `SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/portfolio.py`
 - `SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_general_management_lifecycle.py`
+
+## Extended source review — value semantics, horizon semantics, and bundle opportunity cost
+
+### 5. Value-unit contract is declared, not independently established
+
+`Portfolio.evaluate` requires one nonblank portfolio `unit` and parses every candidate value as a decimal, but candidate rows do not carry a value-unit identifier, value basis, valuation timestamp, or source-period identifier. The common unit is therefore a caller-supplied assertion. The exact allocator can prove arithmetic consistency only after that assertion; it cannot prove that candidate values are dimensionally comparable or valued on the same basis.
+
+No conversion, normalization, or time-value adjustment is performed. The allocation objective must consequently be interpreted as the sum of caller-normalized values within one declared horizon and unit, not as a verified enterprise-wide financial total. A stronger contract requires an explicit product decision on whether each candidate must carry a versioned value definition (unit, basis, currency where relevant, valuation period, and evidence lineage). No implicit conversion or invented weighting was introduced.
+
+### 6. Horizon identifiers and relationship validity are not a coherent typed contract
+
+The portfolio and conflict APIs accept `horizon` as an arbitrary nonblank string. Conflict relationships also carry `valid_from` and `valid_to` strings, and the conflict engine compares those values lexicographically with `horizon`. This is only chronologically sound if all three fields use one canonical, order-preserving representation. Existing fixtures use labels such as `day` and `same-day`, which are not comparable calendar dates.
+
+This is an unresolved contract gap, not a safe local patch: the product must decide whether a horizon is (a) a canonical date/interval, (b) a named planning bucket with separately supplied effective-at date, or (c) a versioned horizon object. Until then, do not describe relationship validity checks as calendar-time validation. A follow-up regression must cover a relationship whose validity interval includes/excludes a selected horizon and reject mixed representations.
+
+### 7. Opportunity-cost calculation with nested prerequisites and overlapping conflicts
+
+The exhaustive subset algorithm computes each candidate's best feasible bundle with and without that candidate. The calculation is bundle-aware: prerequisites are included in feasibility, all pairwise exclusions apply together, and resource limits constrain the whole subset. The new regression test `test_portfolio_opportunity_cost_with_nested_prerequisites_and_overlapping_conflicts` encodes:
+- `A` requires `P`;
+- `B` conflicts with both `A` and `C`;
+- a shared resource capacity constrains the complete bundles;
+- the best bundle without `B` is `P + A + C` (130 IQD);
+- the best bundle with `B` is `P + B` (110 IQD).
+
+Expected opportunity cost for `B` is 20 IQD, net value of inclusion is -20 IQD, with `A` and `C` displaced and `B` added. The test was added to source but was not executed. Its assertions are intended regression expectations, not a verified runtime result.
+
+### 8. Execution, responsibility, and measured-outcome lineage
+
+Source review confirms that the integrated management path:
+- requires the recommendation to belong to the exact approved portfolio allocation and to share strategy/conflict snapshot lineage;
+- freezes portfolio identifiers, selected decisions, opportunity-cost counterfactual, displaced/additional decisions, and objective traceability into the outcome context;
+- requires the signed execution result to cover every assigned responsibility and link evidence at responsibility and report level;
+- requires an independently authorized verifier to confirm the exact report fingerprint before a newly governed outcome can be measured;
+- binds the outcome to the approved measurement subject, metric, unit, and period, and preserves the independent corroboration chain;
+- retains immutable decision-revision identity when portfolio outcomes are rolled up, including after later decision revisions;
+- reports multiple measurements separately and avoids cross-subject summation; causal attribution and direct strategic-objective measurement remain explicitly unestablished unless separately evidenced.
+
+This is a strong lineage design at source level. It does not establish that an external executor semantically completed the work; that claim depends on the signed responsibility report and independent verification evidence. Nor does it establish causality between a decision and observed KPI movement.
+
+### 9. Remaining review limits and required decisions
+
+- Common value-unit comparability is not proven by the current input schema.
+- Horizon and relationship-validity semantics need a typed, canonical contract.
+- Strategic alignment and soft trade-offs remain outside the value-maximization objective pending an approved policy definition.
+- Authentic historical database compatibility remains unverified because no authorized original database was available.
+- The new composite opportunity-cost regression is written but not run.
+
+No test, runtime suite, CI, migration, or acceptance command was executed. No merge, production release, or deployment action was performed.
