@@ -13,6 +13,7 @@ from rc3.independent.authority import ingest_signed
 from rc3.independent.data import stable
 from rc3.independent.quality import RUBRIC
 from rc3.independent.store import Brain
+from rc3.independent.context import EnterpriseContext
 
 
 class IntelligenceV7(unittest.TestCase):
@@ -34,6 +35,29 @@ class IntelligenceV7(unittest.TestCase):
     def inventory(self):
         return self.ingest("inventory", company="A", product="P", day="2026-12-01",
                            on_hand="12", average_daily_demand="5", demand_sd_daily="1", lead_time_days="3")
+
+
+    def test_strategic_evaluation_fails_closed_on_incomplete_enterprise_context(self):
+        context = EnterpriseContext(self.brain)
+        created = context.create("op", "A", "company", {"name": "Company A"},
+                                 expected_revision=0, reason="acceptance fixture")
+        context.approve("rev", "A", created["snapshot_id"], reason="independent review")
+        context.publish("audit", "A", created["snapshot_id"],
+                        expected_active_revision=0, reason="publish company context")
+        assessment = context.assess_completeness("op", "A", [
+            {"dimension": "company", "required_fields": ["name", "currency"], "critical": True}
+        ])
+        evidence = self.inventory()
+        objective = {"unit": "IQD", "horizon": "2027", "direction": "maximize",
+                     "reference": "100", "scale": "100", "weight": "1", "priority": 0,
+                     "minimum": None, "maximum": None}
+        alternatives = {
+            "A": {"effects": {"margin": "10"}, "evidence_ids": [evidence], "assumptions": ["fixture"]},
+            "B": {"effects": {"margin": "20"}, "evidence_ids": [evidence], "assumptions": ["fixture"]},
+        }
+        with self.assertRaisesRegex(ValueError, "incomplete critical enterprise context"):
+            self.call("strategic_evaluate", company="A", strategy={"margin": objective},
+                      alternatives=alternatives, context_assessment_version=assessment["version"])
 
     def test_performance_reconciles_and_separates_currencies(self):
         ids = [self.ingest("performance", company="A", product="P", day="2026-12-01", site="HQ",
