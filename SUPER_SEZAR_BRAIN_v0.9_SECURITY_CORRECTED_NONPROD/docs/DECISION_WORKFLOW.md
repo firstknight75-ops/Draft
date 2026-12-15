@@ -32,3 +32,33 @@ Legacy direct commands remain available for compatibility.
 The execution reference is an operator attestation. The candidate issues no external
 action. Signed-source validation is available as documented in INTELLIGENCE_V7.md. External dispatch, an atomic
 replace-and-approve operation, and multi-resource event priorities remain open.
+
+
+## Portfolio allocation and strategic context
+
+The governed `portfolio_evaluate` operation selects an exact feasible subset from
+one declared resource horizon. It validates unique decision identifiers, nonnegative
+resource capacities and demands, unique prerequisite references, and bounded
+decision inputs. Prerequisite cycles block the portfolio; a selected decision must
+include every prerequisite. Hard policy conflicts and explicit mutual exclusions
+cannot be jointly selected. Duplicate or self-conflict pairs are invalid.
+
+Decision-level `strategic_priority` is an optional declared rank from 0 to 100;
+`strategic_alignment` is an optional normalized score from 0 to 1. Each field,
+when used, must be supplied for every decision in the same portfolio. The engine
+returns separate deterministic priority and alignment orderings. These are
+explanatory dimensions, not hidden multipliers in the value objective and do not
+silently override policy, dependency, conflict, or capacity constraints.
+
+For each decision, the result compares the best feasible portfolio with that
+decision included against the best feasible portfolio without it. It reports
+opportunity cost, net value of inclusion, and the decisions displaced or added
+between those two portfolios. This is a counterfactual portfolio comparison,
+not a claim that the decision's standalone value equals its opportunity cost.
+A portfolio result remains review-required; selection is not approval or execution.
+
+The managed lifecycle remains separate: draft -> evaluate -> recommend -> approve
+or reject -> record execution -> evaluate outcome. Execution evidence is bound to
+the approved decision checksum and company. A measured, closed management case is
+required for outcome evaluation. Learning and policy changes remain subject to
+their separate proposal, review, regression, publication, and rollback controls.
