@@ -187,8 +187,7 @@ class Portfolio(Intelligence):
                     raise ValueError("portfolio and conflict snapshots must use the same context revision")
                 if conflict_bundle["inputs"].get("horizon") != horizon:
                     raise ValueError("portfolio and conflict snapshots must use the same decision horizon")
-                if strategy_snapshot_id is not None and (
-                        conflict_bundle["inputs"].get("strategy_snapshot_id") != strategy_snapshot_id):
+                if conflict_bundle["inputs"].get("strategy_snapshot_id") != strategy_snapshot_id:
                     raise ValueError("portfolio, conflict and strategic scenario snapshots must share one strategy source")
                 if conflict_result.get("policy_approval_status") != "APPROVED":
                     raise PermissionError("portfolio cannot consume unapproved conflict policy output")
