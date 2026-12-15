@@ -422,6 +422,28 @@ class ManagementAcceptance(unittest.TestCase):
     def test_operational_portfolio_from_allocation_to_governed_learning(self):
         self.complete("service-capacity", portfolio=True)
 
+    def test_portfolio_outcomes_reject_tampered_historical_decision_revision(self):
+        subject = "portfolio-decision-revision-integrity"
+        self.complete(subject, portfolio=True)
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            outcome = conn.execute(
+                "SELECT decision_id,body FROM general_artifacts WHERE issue_id=? AND kind='OutcomeMeasurement/v1' ORDER BY rowid DESC LIMIT 1",
+                (subject,)).fetchone()
+            self.assertIsNotNone(outcome)
+            decision_id, outcome_body = outcome
+            portfolio_version = json.loads(outcome_body)["portfolio_context"]["portfolio_snapshot_id"]
+            decision = conn.execute("SELECT trace,checksum FROM decisions WHERE id=?", (decision_id,)).fetchone()
+            self.assertIsNotNone(decision)
+            original_trace, checksum = decision
+            altered = json.loads(original_trace)
+            altered["recommendation"] = "tampered-recommendation"
+            conn.execute("UPDATE decisions SET trace=? WHERE id=?",
+                         (json.dumps(altered, ensure_ascii=False, sort_keys=True, separators=(",", ":")), decision_id))
+        self.call("auditor", "portfolio_outcomes", {"version": portfolio_version}, error="ValueError")
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            conn.execute("UPDATE decisions SET trace=?,checksum=? WHERE id=?",
+                         (original_trace, checksum, decision_id))
+
     def test_unresolved_conflict_and_altered_source(self):
         evidence, analysis = self.analysis("warehouse-load")
         conflict = self.ingest("performance", {"company": "ACME", "product": "warehouse-load", "day": self.yesterday,
