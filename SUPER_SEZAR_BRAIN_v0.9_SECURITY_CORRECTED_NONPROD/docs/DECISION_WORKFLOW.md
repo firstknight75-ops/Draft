@@ -116,9 +116,9 @@ revision. A disclosed interest recuses that principal from the governed review.
 
 The CLI operations are `interest_declare` and `interest_read`. In deployments
 with `require_interest_declaration=true`, the Brain requires a matching
-decision-specific no-conflict declaration before decision approval/rejection,
-supersession, and decision-quality review, and before governed learning
-approval/publication/rollback. Missing, stale, or disclosed declarations fail
+decision-specific no-conflict declaration before decision approval/rejection, supersession, responsibility assignment, execution
+dispatch, outcome closure/evaluation, and decision-quality review/measurement,
+and before governed learning approval/publication/rollback. Missing, stale, or disclosed declarations fail
 closed. The declaration operation itself is protected and must pass through
 the deployment's governance authorization process.
 
