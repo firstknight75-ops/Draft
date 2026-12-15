@@ -190,6 +190,11 @@ class Portfolio(Intelligence):
                                 {"status": "BLOCKED_DEPENDENCY_CYCLE", "cycle": cycle,
                                  "priority_of_attention": attention_order,
                                  "attention_order": attention_order,
+                                 "strategic_priority_order": strategic_priority_order,
+                                 "strategic_priority_complete": bool(strategic_priorities),
+                                 "strategic_alignment_order": strategic_alignment_order,
+                                 "strategic_alignment_complete": bool(strategic_alignment),
+                                 "strategic_alignment_scores": {key: str(value) for key, value in strategic_alignment.items()},
                                  "execution_readiness": readiness,
                                  "feasible_portfolio_allocation": None,
                                  "context_eligibility": "VERIFIED" if context_assessment else "NOT_SUPPLIED",
@@ -259,7 +264,8 @@ class Portfolio(Intelligence):
                 else:
                     status, reason = "DEFERRED", "RESOURCE_VALUE_OR_TIE_BREAK"
                 readiness[key] = {"status": status, "reason": reason,
-                                  "requires": sorted(graph[key])}
+                                  "requires": sorted(graph[key]),
+                                  "blockers": hard_blocked.get(key, [])}
             return snapshot(self.brain, conn, actor, "portfolio/v1", company, inputs,
                             {"status": "REVIEW_REQUIRED",
                              "priority_of_attention": attention_order,
