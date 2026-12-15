@@ -257,7 +257,7 @@ class Intelligence:
                                  for item in result["alternatives"]]}
 
     def evaluate(self, actor, company, strategy, alternatives, constraints=None,
-                 policy_version=None, context_version=None):
+                 policy_version=None, context_version=None, context_assessment_version=None):
         self._scope(actor, company)
         if not isinstance(strategy, dict) or not strategy:
             raise ValueError("strategy objectives required")
@@ -271,8 +271,41 @@ class Intelligence:
             raise ValueError("policy version must be nonblank")
         if context_version is not None and (not isinstance(context_version, str) or not context_version.strip()):
             raise ValueError("context version must be nonblank")
+        if context_assessment_version is not None and (not isinstance(context_assessment_version, str) or not context_assessment_version.strip()):
+            raise ValueError("context assessment version must be nonblank")
         with self.brain.db.transaction() as conn, localcontext() as ctx:
             ctx.prec = 64
+            context_assessment = None
+            if context_assessment_version is not None:
+                saved = conn.execute(
+                    "SELECT company,kind,body FROM intelligence_snapshots WHERE id=?",
+                    (context_assessment_version,)
+                ).fetchone()
+                if saved is None or saved["company"] != company or saved["kind"] != "enterprise_context_completeness/v1":
+                    raise ValueError("unknown or out-of-scope enterprise context assessment")
+                assessment_body = json.loads(saved["body"])
+                if fingerprint(assessment_body) != context_assessment_version:
+                    raise ValueError("enterprise context assessment integrity failure")
+                assessment = assessment_body["result"]
+                if assessment.get("decision_eligibility") != "ELIGIBLE_FOR_CONTEXT_USE":
+                    raise ValueError("decision blocked by incomplete critical enterprise context")
+                revisions = assessment.get("context_revisions")
+                if not isinstance(revisions, list) or not revisions:
+                    raise ValueError("enterprise context assessment has no version-bound context")
+                for revision in revisions:
+                    active = conn.execute(
+                        "SELECT revision,snapshot_id FROM active_enterprise_context "
+                        "WHERE company=? AND dimension=? AND entity_type=? AND entity_id=?",
+                        (company, revision["dimension"], revision["entity_type"], revision["entity_id"])
+                    ).fetchone()
+                    if active is None or active["revision"] != revision["revision"] or active["snapshot_id"] != revision["snapshot_id"]:
+                        raise ValueError("enterprise context changed after completeness assessment")
+                context_assessment = {
+                    "version": context_assessment_version,
+                    "context_revisions": revisions,
+                    "coverage_percent": assessment["coverage_percent"],
+                    "critical_coverage_percent": assessment["critical_coverage_percent"],
+                }
             objectives = {}
             weights = defaultdict(Decimal)
             horizons = set()
@@ -460,6 +493,7 @@ class Intelligence:
             return snapshot(self.brain, conn, actor, "strategic_scenario/v1", company,
                             {"strategy": strategy, "strategy_version": fingerprint(strategy),
                              "policy_version": active_policy_version, "context_version": context_version,
+                             "context_assessment": context_assessment,
                              "constraints": normalized_constraints, "alternatives": alternatives},
                             {"alternatives": evaluated, "priority_order": priority_order,
                              "policy_approval_status": policy_approval_status,
@@ -480,4 +514,6 @@ class Intelligence:
                              "ranking_by_horizon": ranking_by_horizon,
                              "cross_horizon_rankings_diverge": diverge,
                              "status": status,
-                             "impact_basis": "supplied scenario estimates with linked evidence; horizons ranked independently"})
+                             "impact_basis": "supplied scenario estimates with linked evidence; horizons ranked independently",
+                             "context_eligibility": "VERIFIED" if context_assessment else "NOT_SUPPLIED",
+                             "context_assessment_version": context_assessment_version})
