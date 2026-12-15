@@ -11,8 +11,8 @@ class DecisionInterests(Intelligence):
     def _verify_row(row):
         evidence_ids = json.loads(row["evidence_ids"])
         expected = fingerprint(["DecisionInterestDeclaration/v1", row["company"], row["decision_id"],
-                                row["decision_checksum"], row["principal"], row["declaration"],
-                                row["interest_type"], row["description"], sorted(evidence_ids)])
+                                row["decision_checksum"], row["principal"], row["revision"],
+                                row["declaration"], row["interest_type"], row["description"], sorted(evidence_ids)])
         if expected != row["id"]:
             raise ValueError("decision interest declaration integrity check failed")
         return {**dict(row), "evidence_ids": evidence_ids}
@@ -52,21 +52,32 @@ class DecisionInterests(Intelligence):
                 records = self._evidence(conn, evidence_ids)
                 if any(record["data"].get("company") != company for record in records):
                     raise PermissionError("interest evidence belongs to another company")
+            history = conn.execute(
+                "SELECT * FROM decision_interest_declarations WHERE decision_id=? AND principal=? ORDER BY revision",
+                (decision_id, actor)).fetchall()
+            if history:
+                for prior in history:
+                    self._verify_row(prior)
+                latest = history[-1]
+                same = (latest["declaration"] == declaration
+                        and latest["interest_type"] == interest_type
+                        and latest["description"] == description
+                        and json.loads(latest["evidence_ids"]) == sorted(evidence_ids))
+                if same:
+                    return self._verify_row(latest)
+                if any(prior["declaration"] == "INTEREST_DISCLOSED" for prior in history):
+                    raise PermissionError("a disclosed interest permanently recuses this principal for this decision")
+                if latest["declaration"] != "NO_CONFLICT" or declaration != "INTEREST_DISCLOSED":
+                    raise ValueError("a no-conflict declaration cannot be replaced by another attestation")
+                revision = latest["revision"] + 1
+            else:
+                revision = 1
             identifier = fingerprint(["DecisionInterestDeclaration/v1", company, decision_id,
-                                      decision_checksum, actor, declaration, interest_type,
+                                      decision_checksum, actor, revision, declaration, interest_type,
                                       description, sorted(evidence_ids)])
-            previous = conn.execute(
-                "SELECT id FROM decision_interest_declarations WHERE decision_id=? AND principal=?",
-                (decision_id, actor)).fetchone()
-            if previous is not None:
-                if previous["id"] == identifier:
-                    saved = conn.execute(
-                        "SELECT * FROM decision_interest_declarations WHERE id=?", (identifier,)).fetchone()
-                    return {**dict(saved), "evidence_ids": json.loads(saved["evidence_ids"])}
-                raise ValueError("interest declaration is immutable for this decision and principal")
             conn.execute(
-                "INSERT INTO decision_interest_declarations VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (identifier, company, decision_id, decision_checksum, actor, declaration,
+                "INSERT INTO decision_interest_declarations VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (identifier, company, decision_id, decision_checksum, actor, revision, declaration,
                  interest_type, description, stable(sorted(evidence_ids)), now_iso()))
             self.brain.event(conn, actor, "decision_interest_declaration", decision_id,
                              {"declaration_id": identifier, "declaration": declaration,
@@ -78,17 +89,18 @@ class DecisionInterests(Intelligence):
 
     def require_unconflicted(self, connection, actor, decision_id, decision_checksum, company):
         self._scope(actor, company)
-        row = connection.execute(
-            "SELECT * FROM decision_interest_declarations WHERE decision_id=? AND principal=?",
-            (decision_id, actor)).fetchone()
-        if row is None:
+        rows = connection.execute(
+            "SELECT * FROM decision_interest_declarations WHERE decision_id=? AND principal=? ORDER BY revision",
+            (decision_id, actor)).fetchall()
+        if not rows:
             raise PermissionError("reviewer must declare decision-specific conflict-of-interest status")
-        if row["company"] != company or row["decision_checksum"] != decision_checksum:
-            raise PermissionError("interest declaration does not match the current decision revision")
-        self._verify_row(row)
-        if row["declaration"] != "NO_CONFLICT":
+        for row in rows:
+            if row["company"] != company or row["decision_checksum"] != decision_checksum:
+                raise PermissionError("interest declaration does not match the current decision revision")
+            self._verify_row(row)
+        if any(row["declaration"] == "INTEREST_DISCLOSED" for row in rows):
             raise PermissionError("reviewer is recused because an interest was disclosed")
-        return dict(row)
+        return dict(rows[-1])
 
     def read(self, actor, decision_id):
         self.brain.require(actor, "reviewer", "auditor")
@@ -102,7 +114,7 @@ class DecisionInterests(Intelligence):
             company = trace.get("company") or trace.get("evidence", {}).get("data", {}).get("company")
             self._scope(actor, company)
             rows = conn.execute(
-                "SELECT * FROM decision_interest_declarations WHERE company=? AND decision_id=? ORDER BY principal",
+                "SELECT * FROM decision_interest_declarations WHERE company=? AND decision_id=? ORDER BY principal,revision",
                 (company, decision_id)).fetchall()
             declarations = []
             for row in rows:
