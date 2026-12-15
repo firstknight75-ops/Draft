@@ -150,10 +150,20 @@ class IntelligenceV7(unittest.TestCase):
         inputs = {"company": "A", "horizon": "2027-Q1", "unit": "IQD", "capacity": {"crew": 2},
                   "decisions": {"A": option(60, 2), "B": option(50, 1), "C": option(40, 1, ("B",))},
                   "conflicts": [["A", "C"]]}
+        inputs["decisions"]["A"].update({"strategic_priority": 90, "strategic_alignment": "0.95"})
+        inputs["decisions"]["B"].update({"strategic_priority": 70, "strategic_alignment": "0.80"})
+        inputs["decisions"]["C"].update({"strategic_priority": 60, "strategic_alignment": "0.75"})
         result = self.call("portfolio_evaluate", **inputs)["result"]
         self.assertEqual(result["allocation"], {"value": "90", "decisions": ["B", "C"]})
         self.assertEqual(result["dependency_order"], ["B", "C"])
         self.assertEqual(result["opportunities"]["A"]["opportunity_cost"], "30")
+        self.assertEqual(result["opportunities"]["A"]["displaced_decisions"], ["B", "C"])
+        self.assertEqual(result["strategic_priority_order"], ["A", "B", "C"])
+        self.assertEqual(result["strategic_alignment_order"], ["A", "B", "C"])
+        self.assertTrue(result["strategic_priority_complete"])
+        self.assertTrue(result["strategic_alignment_complete"])
+        with self.assertRaisesRegex(ValueError, "duplicate conflict pair"):
+            self.call("portfolio_evaluate", **{**inputs, "conflicts": [["A", "C"], ["C", "A"]]})
         inputs["decisions"]["B"]["requires"] = ["C"]
         self.assertEqual(self.call("portfolio_evaluate", **inputs)["result"]["status"], "BLOCKED_DEPENDENCY_CYCLE")
 
