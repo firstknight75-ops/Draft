@@ -561,7 +561,7 @@ class Management:
             "acknowledgement_and_claim_within_deadline": (
                 utc(acknowledgement["receipt"]["occurred_at"]) <= utc(request["body"]["deadline"])
                 and utc(executor_claim["receipt"]["occurred_at"]) <= utc(request["body"]["deadline"])),
-            "execution_completion_semantics": "NOT_VERIFIED_BY_RECEIPT_CONTRACT",
+            "execution_completion_semantics": ("INDEPENDENTLY_VERIFIED_EXECUTION_RESULT" if result_assessment["verification_status"] == "CONFIRMED" else "NOT_VERIFIED_BY_RECEIPT_CONTRACT"),
             "execution_failure_assessment": result_assessment["execution_failure_assessment"],
             "result_report_status": result_assessment["report_status"],
             "result_verification_status": result_assessment["verification_status"],
