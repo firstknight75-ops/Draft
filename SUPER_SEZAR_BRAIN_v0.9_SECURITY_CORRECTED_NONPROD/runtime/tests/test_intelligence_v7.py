@@ -181,24 +181,29 @@ class IntelligenceV7(unittest.TestCase):
                         "minimum": None, "maximum": None, "alignment": "COMPETES",
                         "parent_objective": "margin"}
         }
+        alternatives = {
+            "base": {"effects": {"margin": "10", "service": "10"},
+                     "evidence_ids": [evidence], "assumptions": ["Unapproved baseline"]},
+            "growth": {"effects": {"margin": "12", "service": "8"},
+                       "evidence_ids": [evidence], "assumptions": ["Unapproved alternative"]}
+        }
+        unapproved = self.call("strategic_evaluate", company="A", strategy=strategy,
+                               alternatives=alternatives)
+        linked = {"D1": {"value": "100", "attention": "1", "resources": {"crew": "1"},
+                         "requires": [], "evidence_ids": [evidence], "objective_ids": ["margin"]},
+                  "D2": {"value": "80", "attention": "1", "resources": {"crew": "1"},
+                         "requires": [], "evidence_ids": [evidence], "objective_ids": ["service"]}}
+        with self.assertRaisesRegex(PermissionError, "approved strategic scenario"):
+            self.call("portfolio_evaluate", company="A", horizon="2027-Q1", unit="IQD",
+                      capacity={"crew": "2"}, decisions=linked, conflicts=[],
+                      strategy_snapshot_id=unapproved["version"])
         policy = self.call("policy_approve", "rev", company="A", kind="strategic_alignment",
                            definition={"strategy": strategy, "constraints": []},
                            approval_reference="BOARD-STRATEGY-2027-Q1")
-        scenario = self.call(
-            "strategic_evaluate", company="A", strategy=strategy,
-            alternatives={
-                "base": {"effects": {"margin": "10", "service": "10"},
-                         "evidence_ids": [evidence], "assumptions": ["Approved strategy baseline"]},
-                "growth": {"effects": {"margin": "12", "service": "8"},
-                           "evidence_ids": [evidence], "assumptions": ["Approved strategy alternative"]}
-            }, policy_version=policy["policy_version"])
+        scenario = self.call("strategic_evaluate", company="A", strategy=strategy,
+                             alternatives=alternatives, policy_version=policy["policy_version"])
         self.assertTrue(scenario["result"]["recommendation_eligible_by_horizon"]["2027-Q1"])
-        decisions = {
-            "D1": {"value": "100", "attention": "1", "resources": {"crew": "1"},
-                   "requires": [], "evidence_ids": [evidence], "objective_ids": ["margin"]},
-            "D2": {"value": "80", "attention": "1", "resources": {"crew": "1"},
-                   "requires": [], "evidence_ids": [evidence], "objective_ids": ["service"]}
-        }
+        decisions = linked
         portfolio = self.call("portfolio_evaluate", company="A", horizon="2027-Q1", unit="IQD",
                               capacity={"crew": "2"}, decisions=decisions, conflicts=[],
                               strategy_snapshot_id=scenario["version"])
