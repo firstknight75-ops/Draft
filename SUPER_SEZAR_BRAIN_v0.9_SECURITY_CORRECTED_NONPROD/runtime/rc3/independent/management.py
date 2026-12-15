@@ -554,6 +554,8 @@ class Management:
                 raise ValueError("new decision lifecycle requires a signed responsibility-level execution result before measurement")
             if result_assessment["verification_id"] is None:
                 raise ValueError("new decision lifecycle requires independent verification of the exact execution result before measurement")
+            if result_assessment["verification_status"] != "CONFIRMED":
+                raise ValueError("new decision lifecycle cannot measure an independently rejected execution result")
         execution_assessment = {
             "dispatch_status": "OUTBOX_PUBLISHED",
             "acknowledgement_status": acknowledgement["status"],
@@ -613,8 +615,10 @@ class Management:
             context.prec = 64
             deltas = {field: str(value - number(measurement[field],signed=is_general)) for field in ("baseline", "target", "expected")}
         expected_delta = value - number(measurement["expected"], signed=is_general)
-        if result_assessment["verification_status"] == "CONFIRMED" and result_assessment["report_status"] in ("FAILED", "NOT_EXECUTED", "DELAYED", "PARTIALLY_COMPLETED"):
+        if result_assessment["verification_status"] == "CONFIRMED" and expected_delta != 0:
             deviation_classification = "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_" + result_assessment["report_status"]
+        elif result_assessment["verification_status"] == "CONFIRMED":
+            deviation_classification = "NO_EXPECTED_VALUE_DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_" + result_assessment["report_status"]
         elif expected_delta == 0:
             deviation_classification = "NO_EXPECTED_VALUE_DEVIATION"
         elif external_factor_evidence:
