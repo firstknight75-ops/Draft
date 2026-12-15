@@ -50,7 +50,9 @@ class DecisionInterests(Intelligence):
                 (decision_id, actor)).fetchone()
             if previous is not None:
                 if previous["id"] == identifier:
-                    return self.read(actor, decision_id)["declarations"][0]
+                    saved = conn.execute(
+                        "SELECT * FROM decision_interest_declarations WHERE id=?", (identifier,)).fetchone()
+                    return {**dict(saved), "evidence_ids": json.loads(saved["evidence_ids"])}
                 raise ValueError("interest declaration is immutable for this decision and principal")
             conn.execute(
                 "INSERT INTO decision_interest_declarations VALUES (?,?,?,?,?,?,?,?,?,?)",
