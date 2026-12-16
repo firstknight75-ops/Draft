@@ -429,3 +429,41 @@ Expanded `reports/prompt-02e/HANDLER_SEMANTICS_REVIEW.md` to include:
 - Changed files: 31.
 - Targeted SHA-256 read-back matched current `SHA256SUMS` entries for `governance.py`, `test_governance.py`, `test_02h_recalculation_scope.py`, and `test_02i_recalculation_ordering.py`.
 - No tests, generators, `--check`, CI, merge, branch deletion, or archive operations were performed.
+
+
+## 32. Dependency lifecycle closure and transactional execution outbox — 2026-12-16
+
+### Dependency lifecycle source reconciliation
+
+- Hardened both synchronous step and worker-claim readiness against missing, cross-company, and terminal causal predecessor references.
+- Hardened explicit dependency readiness against missing/cross-company targets, including malformed legacy rows.
+- Retry now refuses explicit dependencies that have already reached a terminal state different from the required state; valid nonterminal unmet dependencies remain waiting.
+- DependencyChanged insertion and causal predecessor recovery preserve terminal explicit-dependency conflicts as BLOCKED / DEPENDENCY_TERMINAL_MISMATCH rather than requeueing or masking them.
+- Added regression tests for late terminal mismatch, retry rejection, and conflict persistence through causal failure/retry/recovery.
+- Added package document docs/DEPENDENCY_LIFECYCLE_REVIEW.md.
+
+### Transactional execution outbox
+
+- Added schema 19 execution_outbox with immutable request/artifact/company binding, canonical envelope digest, bounded publisher leases, constrained state transitions, no-delete protection, and immutable published receipts.
+- Management dispatch now records a durable outbox intent inside the governance SQLite transaction. The final filesystem file is published only after that transaction commits.
+- GovernanceQueue.step drains pending requests after commit and attempts recovery of pending or expired claims before processing new governance work.
+- Added auditor-only CLI operations execution_outbox_drain, execution_outbox_status, and execution_outbox_retry, with input validation in brain.cli/v1.
+- Added stale private staging-file cleanup and a crash-recovery regression that interrupts after the file is durably published but before SQLite records PUBLISHED, then verifies recovery reuses the same file and completes the acknowledgement.
+- Added docs/EXECUTION_OUTBOX_RECOVERY.md and updated SQLite runtime requirements.
+- Delivery remains at-least-once. Exactly-once external execution is not claimed; external consumer request-ID deduplication and receipt retry remain required and are not implemented or independently accepted by this PR.
+
+### Evidence and acceptance boundary
+
+- CLI schema now declares 103 unique operations; static dispatch coverage is updated to 103/103 identified dispatch targets. This is not handler-level acceptance.
+- 02G catalog artifacts have not been regenerated. No route generator, --check, tests, CI, migration execution, or filesystem crash simulation has been run.
+- SHA256SUMS was refreshed and read back for the affected package files; the targeted current entries match.
+- No tests have been executed. Source, schema, documentation, and regression tests are authored only.
+
+### GitHub read-back after this work
+
+- PR #13: OPEN / DRAFT / unmerged; latest GitHub read-back reports mergeable=true.
+- Head SHA: 37addb9e25d406be2073247e6c72747750baed94.
+- Compare against dev: 218 commits ahead / 0 behind; merge base remains 8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273.
+- Changed files: 45.
+- PR description updated with dependency lifecycle, schema 19 outbox, CLI routes, and acceptance limits.
+- No changes to dev, verify, or main; no legacy branch deletion or archive.
