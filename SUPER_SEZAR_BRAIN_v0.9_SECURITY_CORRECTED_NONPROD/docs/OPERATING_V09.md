@@ -99,3 +99,13 @@ This is a NONPROD implementation. It does not establish calibration against outc
 Schema 18 adds the immutable `recommendation_requests` receipt table. A caller may provide an optional `idempotency_key` to the `recommend` operation (nonblank string, maximum 128 characters). The request key is derived from the company scope, authenticated actor, and caller key; the request fingerprint binds it to the operation, evidence ID, and evidence kind. Repeating an identical request returns the original decision receipt without creating a second decision or journal event. Reusing the key for a different request is rejected. The receipt is committed atomically with the decision and its audit event and cannot be updated or deleted through SQL.
 
 Calls that omit `idempotency_key` retain the existing behavior. Existing schema versions 1–17 migrate through the current ordered migration chain to schema 18; the historical Prompt 02F schema-10 migration is not reused because schema 10 already has a different meaning in this branch. This change is NONPROD and remains unverified until the migration and regression tests are explicitly run.
+
+
+## SQLite runtime compatibility
+
+The independent runtime requires SQLite 3.31.0 or newer and the JSON1 functions
+`json_valid`, `json_extract`, and `json_each`. Each new connection performs
+a fail-closed feature probe; see [SQLite runtime requirements](SQLITE_RUNTIME_REQUIREMENTS.md).
+Record the exact Python and SQLite versions and the successful probe as part of
+on-premise deployment acceptance. The guard and its regression tests are
+authored but have not been executed.
