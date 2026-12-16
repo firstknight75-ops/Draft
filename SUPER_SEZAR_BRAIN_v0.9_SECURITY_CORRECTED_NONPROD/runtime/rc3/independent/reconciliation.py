@@ -264,7 +264,8 @@ def calculation_scope(body, kind):
                 }
                 or type(window) is not int or not 1 <= window <= 90
                 or (publication is not None and not isinstance(publication, dict))
-                or series_kind not in {None, "business_actual", "entity_observation"}):
+                or series_kind not in (None, "business_actual", "entity_observation")
+                or len(forecast) > 90):
             return None
         try:
             end = date.fromisoformat(training_end)
@@ -281,7 +282,10 @@ def calculation_scope(body, kind):
                 forecast_days.append(day)
         except ValueError:
             return None
-        expected_days = [end + timedelta(days=offset) for offset in range(1, len(forecast) + 1)]
+        try:
+            expected_days = [end + timedelta(days=offset) for offset in range(1, len(forecast) + 1)]
+        except OverflowError:
+            return None
         if forecast_days != expected_days:
             return None
         return {key: body.get(key) for key in (
