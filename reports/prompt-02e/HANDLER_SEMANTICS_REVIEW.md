@@ -370,3 +370,14 @@ The handler now evaluates all dependency rows for the dependent event after each
 Source, test, and manifest entries were updated. No tests or runtime checks were executed; behavior remains unverified until the authorized test run.
 
 **Status: SOURCE + REGRESSION TEST + MANIFEST UPDATED — NOT RUN.**
+
+
+## 37. Terminal dependency resolution and retry reopening — 2026-12-16
+
+Dependency resolution previously ran only when a prerequisite completed. That left dependents waiting indefinitely when their required terminal state was `FAILED` or `CANCELLED`, and did not distinguish an impossible required state from a still-pending prerequisite.
+
+The inbox now resolves dependent rows after completion, execution failure, cancellation, and terminal lease exhaustion. It re-evaluates the full prerequisite set: all satisfied prerequisites re-queue the dependent; a terminal prerequisite in a different state blocks it with `DEPENDENCY_TERMINAL_MISMATCH`; and unresolved nonterminal prerequisites keep it waiting. Retrying a prerequisite reopens dependents blocked solely by that terminal mismatch back to `WAITING_FOR_DEPENDENCY`.
+
+Regression tests were authored for matching FAILED, matching CANCELLED, mismatching terminal state, and retry reopening. No tests or runtime checks were executed.
+
+**Status: SOURCE + REGRESSION TESTS + MANIFEST UPDATED — NOT RUN.**
