@@ -313,3 +313,20 @@ and malformed context event payloads.
 
 **Status: SOURCE + TESTS AUTHORED — NOT RUN.** No tests, generators, `--check`, or CI
 were executed. This change does not establish independent acceptance.
+
+
+## 33. Data-arrival fulfilment now respects source-authority policy — 2026-12-16
+
+The `DataArrived` handler previously checked evidence integrity, current status, company,
+kind and entity identity before fulfilling a data requirement, but it did not invoke the
+shared source-authority gate. In deployments with mandatory signed evidence, an
+unauthorized yet structurally valid record could therefore close the requirement and wake
+dependent work before the downstream calculation rejected that evidence.
+
+The handler now calls the same `require_authority` gate used by forecast observation
+selection before changing the requirement state or waking dependent events. A denied
+authority leaves the requirement OPEN and its evidence reference unset. A focused
+regression test was authored with an authority-denial injection to assert no fulfilment.
+
+**Status: SOURCE + TEST AUTHORED — NOT RUN.** No tests, generators, `--check`, or CI
+were executed.
