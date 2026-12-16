@@ -239,5 +239,28 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertEqual(output["replacement_output_id"], new["version"])
 
 
+    def test_non_object_and_blank_generation_receipts_fail_closed(self):
+        malformed_receipts = (
+            ["not", "an", "object"],
+            {"request_sequence": 1, "correction_id": " ", "object_id": "old",
+             "replacement_evidence_id": "replacement"},
+        )
+        for index, details in enumerate(malformed_receipts):
+            with self.subTest(index=index):
+                correction, replacement, original = self.corrected_evidence(f"P{index}")
+                candidate = Intelligence(self.brain).performance(
+                    "aud", "ACME", [replacement], ["site"])
+                self.service.review_impact("rev", correction, f"request-{index}", original,
+                                           "request_recalculation", "AUTH-REQUEST")
+                self.brain.event(self.brain.db.connection, "aud", "recalculation_generated",
+                                 candidate["version"], details)
+                before = checkpoint(self.brain, "aud")
+                with self.assertRaisesRegex(
+                    ValueError, "malformed recalculation generation journal event"
+                ):
+                    Intelligence(self.brain).performance(
+                        "aud", "ACME", [replacement], ["site"])
+                self.assertEqual(checkpoint(self.brain, "aud"), before)
+
 if __name__ == "__main__":
     unittest.main()
