@@ -1064,6 +1064,52 @@ class ManagementAcceptance(unittest.TestCase):
                 "lesson-b",
             )
 
+            # A rollback racing a successor publication must serialize the same way.
+            add_artifact(first, "lesson-d", "issue-c", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": "lesson-b"
+            })
+            add_artifact(first, "lesson-e", "issue-a", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": "lesson-d"
+            })
+            add_artifact(first, "pub-d", "issue-c", "LearningPublication/v1", {"proposal_id": "lesson-d"})
+            first.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                          ("lesson-d", "ACME", "deviation"))
+            first.commit()
+
+            first.execute("BEGIN IMMEDIATE")
+            self.assertEqual(Management._active(first, "ACME", "deviation"), "lesson-d")
+            add_artifact(first, "rollback-d", "issue-c", "LearningRollback/v1", {
+                "proposal_id": "lesson-d", "restored": "lesson-b",
+                "restore_status": "PREVIOUS_LESSON_RESTORED"
+            })
+            first.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                          ("lesson-b", "ACME", "deviation"))
+            result.clear()
+            attempting.clear()
+
+            def competing_after_rollback():
+                attempting.set()
+                try:
+                    second.execute("BEGIN IMMEDIATE")
+                    active = Management._active(second, "ACME", "deviation")
+                    result["active_after_rollback"] = active
+                    result["accepted_after_rollback"] = active == "lesson-d"
+                    second.rollback()
+                except BaseException as exc:
+                    result["error_after_rollback"] = repr(exc)
+                    if second.in_transaction:
+                        second.rollback()
+
+            worker = threading.Thread(target=competing_after_rollback)
+            worker.start()
+            self.assertTrue(attempting.wait(timeout=5))
+            first.commit()
+            worker.join(timeout=5)
+            self.assertFalse(worker.is_alive(), "publisher did not leave the rollback write lock")
+            self.assertNotIn("error_after_rollback", result)
+            self.assertEqual(result["active_after_rollback"], "lesson-b")
+            self.assertFalse(result["accepted_after_rollback"])
+
     def test_rollback_does_not_reactivate_superseded_learning_basis(self):
         from types import SimpleNamespace
         from unittest.mock import patch
