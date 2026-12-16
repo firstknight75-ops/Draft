@@ -329,6 +329,23 @@ def _evidence_locations(inputs, snapshot_kind):
             yield (*path, index), identifier
 
 
+def _lineage_evidence_any_company(conn, identifier):
+    row = conn.execute("SELECT kind,body FROM evidence WHERE id=?", (identifier,)).fetchone()
+    if row is None:
+        raise ValueError("missing recalculation lineage evidence")
+    try:
+        record = json.loads(row["body"])
+    except (TypeError, ValueError) as exc:
+        raise ValueError("malformed recalculation lineage evidence") from exc
+    if not isinstance(record, dict) or record.pop("id", None) != identifier:
+        raise ValueError("recalculation lineage evidence identity mismatch")
+    if fingerprint({"kind": row["kind"], "record": record}) != identifier:
+        raise ValueError("recalculation lineage evidence identity mismatch")
+    if not isinstance(record.get("data"), dict) or not isinstance(record["data"].get("company"), str):
+        raise ValueError("malformed recalculation lineage company")
+    return record
+
+
 def _lineage_evidence(conn, identifier, company):
     row = conn.execute("SELECT kind,body FROM evidence WHERE id=?", (identifier,)).fetchone()
     if row is None:
@@ -376,9 +393,20 @@ def _effective_lineage(conn, locations, company, pending_correction=None):
         impacts = bodies(conn, "evidence_impact", row["reference"])
         if not impacts and pending_correction is not None and row["reference"] == pending_correction["correction_id"]:
             impact = pending_correction
+        elif len(impacts) == 1 and impacts[0].get("company") != company:
+            # Other tenants' corrections are outside this resolution scope.
+            continue
         else:
             if len(impacts) != 1:
-                raise ValueError("evidence correction has missing or duplicate impact record")
+                predecessor_companies = set()
+                for predecessor in event["predecessor_ids"]:
+                    record = _lineage_evidence_any_company(conn, predecessor)
+                    predecessor_companies.add(record["data"]["company"])
+                if predecessor_companies and predecessor_companies == {company}:
+                    raise ValueError("evidence correction has missing or duplicate impact record")
+                if company not in predecessor_companies:
+                    continue
+                raise ValueError("cross-company correction predecessor set")
             impact = impacts[0]
         if (impact.get("correction_id") != row["reference"]
                 or impact.get("company") != company
@@ -422,9 +450,12 @@ def _affected_calculations(conn, predecessors, company, pending_correction=None)
     """Find historical calculation versions through typed evidence references."""
     ancestors = set(predecessors)
     for row in reversed(list(events(conn, "evidence_correction"))):
+        impacts = bodies(conn, "evidence_impact", row["reference"])
+        if len(impacts) != 1 or impacts[0].get("company") != company:
+            continue
         edge = json.loads(row["details"])
-        if edge["replacement_id"] in ancestors:
-            ancestors.update(edge["predecessor_ids"])
+        if edge.get("replacement_id") in ancestors:
+            ancestors.update(edge.get("predecessor_ids", ()))
     locations = [((), identifier) for identifier in sorted(ancestors)]
     resolutions = _effective_lineage(conn, locations, company, pending_correction)
     relevant = {identifier: chain for (_, identifier), (_, chain) in zip(locations, resolutions)
