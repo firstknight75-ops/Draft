@@ -22,3 +22,15 @@ authorized command; GovernanceQueue.step calls Management.apply inside a
 savepoint. Detection.step is a separate worker. Portfolio.evaluate and
 Scheduling.evaluate write snapshots; Intelligence.read does not publish.
 These paths cannot share credit simply because they reuse a helper.
+
+
+## Selected handler-level review
+
+A separate [selected high-impact handler semantics review](HANDLER_SEMANTICS_REVIEW.md)
+now records source-level authority, evidence/integrity gates, transaction
+boundaries and known action-specific limitations for recommendation,
+performance analysis, forecasting, portfolio, scheduling, evidence impact
+review, decision workflow, and management queue routes. This is a partial
+manual review only. It does not change the generated inventory's unresolved
+CLI fields, replace current-source regeneration, or establish behavioral
+acceptance.
