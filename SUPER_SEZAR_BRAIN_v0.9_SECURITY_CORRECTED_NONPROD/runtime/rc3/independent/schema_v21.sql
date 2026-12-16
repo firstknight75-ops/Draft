@@ -1,0 +1,25 @@
+BEGIN IMMEDIATE;
+
+CREATE TABLE general_artifact_sequence_attestation (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    from_schema INTEGER NOT NULL CHECK (from_schema IN (19,20)),
+    artifact_count INTEGER NOT NULL CHECK (artifact_count >= 0),
+    artifact_digest TEXT NOT NULL CHECK (length(artifact_digest) = 64),
+    learning_digest TEXT NOT NULL CHECK (length(learning_digest) = 64),
+    created_at TEXT NOT NULL
+);
+
+CREATE TRIGGER general_artifact_sequence_attestation_no_update
+BEFORE UPDATE ON general_artifact_sequence_attestation
+BEGIN
+    SELECT RAISE(ABORT, 'artifact sequence attestation is immutable');
+END;
+
+CREATE TRIGGER general_artifact_sequence_attestation_no_delete
+BEFORE DELETE ON general_artifact_sequence_attestation
+BEGIN
+    SELECT RAISE(ABORT, 'artifact sequence attestation is immutable');
+END;
+
+PRAGMA user_version=21;
+COMMIT;
