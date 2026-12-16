@@ -1264,3 +1264,40 @@ class TypedEventContractTests(unittest.TestCase):
             validate_envelope(
                 {**valid, "payload": {**valid["payload"], "dimension": "unknown"}},
                 "A", "reviewer", "reviewer")
+
+
+    def test_data_arrived_does_not_fulfil_requirement_when_source_authority_fails(self):
+        from unittest.mock import patch
+
+        required = self.envelope(
+            event_id="data-required-authority-gate",
+            event_type="DataRequired",
+            payload={"requirement_id": "REQ-AUTH-1", "entity_type": "product",
+                     "entity_id": "P-AUTH-1", "evidence_kind": "inventory"})
+        self.inbox.enqueue_typed("operator", required)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+
+        evidence = self.brain.ingest(
+            "operator", "inventory", "authority-gate-fixture",
+            [{"company": "A", "product": "P-AUTH-1", "day": "2026-12-01",
+              "on_hand": "10", "average_daily_demand": "2",
+              "demand_sd_daily": "1", "lead_time_days": "3"}],
+            {"company": "company", "product": "product", "day": "day",
+             "on_hand": "on_hand", "average_daily_demand": "average_daily_demand",
+             "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
+            "2026-12-13")["records"][0]["id"]
+        arrived = self.envelope(
+            event_id="data-arrived-authority-denied",
+            event_type="DataArrived",
+            payload={"requirement_id": "REQ-AUTH-1", "evidence_id": evidence,
+                     "evidence_kind": "inventory"})
+        with patch("rc3.independent.typed_handlers.require_authority",
+                   side_effect=PermissionError("approved signed evidence required")):
+            self.inbox.enqueue_typed("operator", arrived)
+            result = self.inbox.step("auditor")
+
+        self.assertEqual(result["state"], "FAILED")
+        requirement = self.brain.db.one(
+            "SELECT state,evidence_id FROM data_requirements WHERE requirement_id='REQ-AUTH-1'")
+        self.assertEqual(requirement["state"], "OPEN")
+        self.assertIsNone(requirement["evidence_id"])
