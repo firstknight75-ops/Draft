@@ -1023,7 +1023,15 @@ class ManagementAcceptance(unittest.TestCase):
             CREATE TABLE general_artifacts (
                 id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
             );
-            CREATE TABLE active_issue_lessons (
+            CREATE TABLE general_artifact_sequence (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT, artifact_id TEXT NOT NULL UNIQUE
+                );
+                CREATE TRIGGER general_artifact_sequence_append
+                AFTER INSERT ON general_artifacts
+                BEGIN
+                    INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id);
+                END;
+                CREATE TABLE active_issue_lessons (
                 company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
                 PRIMARY KEY(company, classification)
             );
