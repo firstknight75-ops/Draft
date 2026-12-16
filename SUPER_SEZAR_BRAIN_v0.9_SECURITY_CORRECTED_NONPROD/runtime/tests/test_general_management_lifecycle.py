@@ -922,6 +922,67 @@ class ManagementAcceptance(unittest.TestCase):
             self.assertTrue({outcome["id"], learning["body"]["review_id"],
                              learning["id"], approval["id"], publication["id"]} <= stored_ids)
 
+    def test_active_learning_index_matches_long_publication_rollback_ledger(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.executescript("""
+            CREATE TABLE management_issues (id TEXT PRIMARY KEY, company TEXT NOT NULL);
+            CREATE TABLE general_artifacts (
+                id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
+            );
+            CREATE TABLE active_issue_lessons (
+                company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
+                PRIMARY KEY(company, classification)
+            );
+        """)
+        for issue_id in ("issue-a", "issue-b", "issue-c"):
+            connection.execute("INSERT INTO management_issues VALUES (?,?)", (issue_id, "ACME"))
+
+        def artifact(identifier, issue_id, kind, body):
+            connection.execute("INSERT INTO general_artifacts VALUES (?,?,?,?)",
+                               (identifier, issue_id, kind, json.dumps(body, sort_keys=True)))
+
+        lessons = (
+            ("lesson-a", "issue-a", None),
+            ("lesson-b", "issue-b", "lesson-a"),
+            ("lesson-c", "issue-c", "lesson-b"),
+        )
+        for lesson_id, issue_id, predecessor in lessons:
+            artifact(lesson_id, issue_id, "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": predecessor
+            })
+        artifact("pub-a", "issue-a", "LearningPublication/v1", {"proposal_id": "lesson-a"})
+        artifact("pub-b", "issue-b", "LearningPublication/v1", {"proposal_id": "lesson-b"})
+        artifact("pub-c", "issue-c", "LearningPublication/v1", {"proposal_id": "lesson-c"})
+        artifact("rollback-c", "issue-c", "LearningRollback/v1", {
+            "proposal_id": "lesson-c", "restored": "lesson-b",
+            "restore_status": "PREVIOUS_LESSON_RESTORED"
+        })
+        artifact("rollback-b", "issue-b", "LearningRollback/v1", {
+            "proposal_id": "lesson-b", "restored": "lesson-a",
+            "restore_status": "PREVIOUS_LESSON_RESTORED"
+        })
+        connection.execute("INSERT INTO active_issue_lessons VALUES (?,?,?)",
+                           ("ACME", "deviation", "lesson-a"))
+        self.assertEqual(Management._active(connection, "ACME", "deviation"), "lesson-a")
+
+        connection.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                           ("lesson-c", "ACME", "deviation"))
+        with self.assertRaisesRegex(ValueError, "disagrees with immutable"):
+            Management._active(connection, "ACME", "deviation")
+
+        connection.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                           ("lesson-a", "ACME", "deviation"))
+        connection.execute("UPDATE general_artifacts SET body=? WHERE id=?",
+                           (json.dumps({"proposal_id": "lesson-c", "restored": "lesson-a",
+                                        "restore_status": "PREVIOUS_LESSON_RESTORED"}), "rollback-c"))
+        with self.assertRaisesRegex(ValueError, "non-predecessor"):
+            Management._active(connection, "ACME", "deviation")
+
     def test_rollback_does_not_reactivate_superseded_learning_basis(self):
         from types import SimpleNamespace
         from unittest.mock import patch
