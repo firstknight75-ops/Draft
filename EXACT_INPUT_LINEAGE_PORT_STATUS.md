@@ -36,6 +36,7 @@ No schema file or migration was changed. Schema 18 and schema 19 remain untouche
 - Authored explicit typed-path coverage for performance, market intelligence, strategic scenario, portfolio and period schedule input contracts; `portfolio_outcome/v1` and learning/context snapshots are not treated as automatically recalculable evidence-input calculations.
 - Made the set of automatically recalculable snapshot contracts explicit. Unsupported snapshots remain visible as review-required objects across later correction chains rather than being silently omitted or labeled as automatically recalculable.
 - Corrected a tenant-attribution branch in `_effective_lineage`: a single valid impact record for the current company is now accepted; malformed company attribution fails closed, while a valid foreign-company record is skipped. Added an integration regression case for the previously rejected single-impact path.
+- Review-history scans now consult a valid company-scoped impact record before parsing the review payload, so malformed foreign-tenant review events cannot poison another company's recalculation lookup. Missing or ambiguous attribution remains fail-closed.
 - Bound forecast subject company to the correction company.
 - Bound request output kind, manifest kind, replacement and object identity before treating a request as a current manifest-bearing request.
 - Scoped latest-request selection to recalculation requests before validating the associated company impact.
@@ -59,7 +60,7 @@ The Exact Input suite adds eight cases (copied from the historical branch; curre
 - competing manifests and identical content under concurrent writers;
 - exact-comparison failure and retry-key availability.
 
-The R3 lineage suite adds twelve cases (nine preserved historical cases plus tenant/manifest binding, typed-path coverage, and single-impact attribution cases; current-line compatibility is not yet established):
+The R3 lineage suite adds thirteen cases (nine preserved historical cases plus tenant/manifest binding, typed-path coverage, single-impact attribution, and foreign malformed-review isolation cases; current-line compatibility is not yet established):
 - three successive corrections and preserved intermediate identities;
 - controlled multi-predecessor coalescence;
 - multiple forecast corrections with calendar inputs preserved;
@@ -67,6 +68,7 @@ The R3 lineage suite adds twelve cases (nine preserved historical cases plus ten
 - foreign-company calculation ownership and mismatched request/manifest kind rejection;
 - typed evidence-path coverage for the five currently supported snapshot contracts;
 - acceptance of a single valid company-scoped impact record by the lineage reader;
+- foreign malformed review events skipped only when an intact impact record establishes a different company;
 - connection-close fallback;
 - commit/rollback failure recovery;
 - precomputed output rejection;
@@ -89,14 +91,14 @@ This is a first source port, not final acceptance. Before requesting test author
 8. Generation and receipt lifecycle: ensure generation events are transactionally emitted after output persistence and that each receipt is bound to the same latest request and manifest digest.
 9. Transaction manager: review outer COMMIT, nested RELEASE, rollback failure, wrapper close failure and direct-handle disposal paths.
 10. Historical data: confirm old requests without manifests remain unbound and cannot be silently upgraded.
-11. Cross-tenant malformed history: the lineage reader validates correction-event structure before it can always determine whether a malformed row belongs to another company. A malformed foreign-tenant correction may therefore fail closed for a current-tenant operation; refine attribution without allowing malformed current-tenant history to be skipped.
+11. Cross-tenant malformed history: correction and review-history readers now use intact company-scoped impact records before parsing foreign payloads. Missing, duplicate, malformed, or mixed-company impact attribution still fails closed because ownership cannot be established safely.
 12. Correction-event compatibility: `_effective_lineage` currently requires exactly one impact record for each established correction and the current contract marker. Verify this against the full retained journal history before considering backward compatibility closed.
 13. Calculation-owner enforcement is now explicit for snapshots and forecasts, but it has not been exercised against the full production-shaped dependency graph. The new test is authored only.
 14. The supported snapshot contract list now includes `market_intelligence/v1`. `decision_quality/v1`, `decision_learning_input/v1`, `enterprise_context_completeness/v1`, and `portfolio_outcome/v1` remain review-only pending a separate, explicit recalculation contract and owner-approved policy.
 15. Unsupported snapshots are retained in impact review across correction chains without `lineage_references`; they cannot receive an automatic recalculation receipt under this contract. Verify that impact consumers display this distinction clearly.
-17. Typed evidence-path tests now cover performance, market intelligence, strategic scenario, portfolio and period schedule structures. Confirm these structures against all active producers and persisted historical versions; `portfolio_outcome/v1` remains intentionally outside the manifest contract pending a decision about whether it should be recalculated or human-reviewed.
-18. Forecast subject structure and legacy forecast versions must be checked against every retained model/series contract before declaring company attribution complete.
-19. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
+18. Typed evidence-path tests now cover performance, market intelligence, strategic scenario, portfolio and period schedule structures. Confirm these structures against all active producers and persisted historical versions; `portfolio_outcome/v1` remains intentionally outside the manifest contract pending a decision about whether it should be recalculated or human-reviewed.
+19. Forecast subject structure and legacy forecast versions must be checked against every retained model/series contract before declaring company attribution complete.
+20. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
 
 ## 5. Safety status
 
