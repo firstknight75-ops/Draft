@@ -686,6 +686,23 @@ def _manifest_dependencies(conn, manifest, version):
 
 
 
+def _foreign_impact_review_event(conn, row, company):
+    """Use an intact impact record to exclude foreign review history before parsing its payload."""
+    impacts = bodies(conn, "evidence_impact", row["reference"])
+    if len(impacts) == 1:
+        impact = impacts[0]
+        owner = impact.get("company") if isinstance(impact, dict) else None
+        if not isinstance(owner, str) or not owner:
+            raise ValueError("evidence impact has no valid company attribution")
+        return owner != company
+    if len(impacts) > 1:
+        owners = {item.get("company") for item in impacts if isinstance(item, dict)}
+        if len(owners) == 1 and None not in owners and company not in owners:
+            return True
+        raise ValueError("evidence impact has duplicate or ambiguous company attribution")
+    return False
+
+
 def _recalculation_review_details(row):
     """Parse a review event before deciding whether it is a recalculation request."""
     try:
@@ -767,12 +784,12 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
     latest = {}
     requests = []
     for row in rows:
+        if _foreign_impact_review_event(conn, row, brain.company):
+            continue
         review = _recalculation_review_details(row)
         if review["action"] != "request_recalculation":
             continue
         impact_records = bodies(conn, "evidence_impact", row["reference"])
-        if len(impact_records) == 1 and impact_records[0].get("company") != brain.company:
-            continue
         if len(impact_records) != 1:
             raise ValueError("recalculation request has missing or ambiguous company-scoped impact")
         details = _recalculation_request_details(row, review)
@@ -1107,12 +1124,12 @@ class Reconciliation:
             "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' ORDER BY sequence DESC"
         )
         for row in rows:
+            if _foreign_impact_review_event(conn, row, company):
+                continue
             review = _recalculation_review_details(row)
             if review["action"] != "request_recalculation":
                 continue
             impact_records = bodies(conn, "evidence_impact", row["reference"])
-            if len(impact_records) == 1 and impact_records[0].get("company") != company:
-                continue
             if len(impact_records) != 1:
                 raise ValueError("recalculation request has missing or ambiguous company-scoped impact")
             details = _recalculation_request_details(row, review)
