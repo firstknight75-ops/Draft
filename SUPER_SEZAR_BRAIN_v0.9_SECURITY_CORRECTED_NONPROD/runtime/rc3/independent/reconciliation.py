@@ -139,12 +139,17 @@ def dependencies(conn, roots):
                 if not isinstance(value, str):
                     continue
                 if value.startswith(("{", "[")):
-                    parsed = json.loads(value)
-                    if kind == "issue" and parsed.get("evidence_ids"):
+                    try:
+                        parsed = json.loads(value)
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("malformed JSON dependency reference") from exc
+                    if not isinstance(parsed, (dict, list)):
+                        raise ValueError("malformed JSON dependency reference")
+                    if kind == "issue" and isinstance(parsed, dict) and parsed.get("evidence_ids"):
                         parsed = {k: parsed[k] for k in ("evidence_ids", "advisory_lesson") if k in parsed}
-                    if kind == "snapshot" and parsed.get("kind") == "data_conflict/v1":
+                    if kind == "snapshot" and isinstance(parsed, dict) and parsed.get("kind") == "data_conflict/v1":
                         kinds[key] = "conflict_snapshot"
-                    if kind == "artifact":
+                    if kind == "artifact" and isinstance(parsed, dict):
                         kinds[key] = ARTIFACT_KINDS.get(parsed.get("contract"), kind)
                     refs.update(strings(parsed))
                 else:
