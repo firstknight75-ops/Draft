@@ -1,5 +1,6 @@
 """Governed evidence events using the existing instance-local audited journal."""
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 import json
 
 from .data import entity_fields, fingerprint, stable
@@ -278,6 +279,12 @@ def calculation_scope(body, kind):
                     return None
                 day = date.fromisoformat(row["day"])
                 if day.isoformat() != row["day"]:
+                    return None
+                try:
+                    quantity = Decimal(row["units"])
+                except InvalidOperation:
+                    return None
+                if not quantity.is_finite():
                     return None
                 forecast_days.append(day)
         except ValueError:
