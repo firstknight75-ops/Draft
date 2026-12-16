@@ -5,6 +5,8 @@ from hashlib import sha256
 import hmac
 import json
 import os
+import stat
+import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
@@ -26,6 +28,35 @@ class FileOutbox:
         root = self.brain.db.path.parent / "execution-outbox"
         self.brain._private(root, directory=True)
         return root
+
+    def cleanup_stale_temporary_files(self, older_than_seconds=86400):
+        if type(older_than_seconds) is not int or older_than_seconds < 3600:
+            raise ValueError("temporary-file retention must be at least one hour")
+        root = self.brain.db.path.parent / "execution-outbox"
+        if not root.exists():
+            return 0
+        self.brain._private(root, directory=True)
+        cutoff = time.time() - older_than_seconds
+        removed = 0
+        for candidate in root.iterdir():
+            if not candidate.name.startswith("tmp"):
+                continue
+            try:
+                metadata = candidate.lstat()
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_mtime > cutoff:
+                continue
+            self.brain._private(candidate, directory=False)
+            candidate.unlink()
+            removed += 1
+        if removed:
+            descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+        return removed
 
     def publish(self, request_id, envelope):
         # Management request artifact IDs are SHA-256 hex digests. Enforce
@@ -78,13 +109,13 @@ class ExecutionOutbox:
         encoded = stable(envelope)
         digest = fingerprint(envelope)
         existing = conn.execute(
-            "SELECT company,issue_id,envelope_digest FROM execution_outbox WHERE request_id=?",
+            "SELECT company,issue_id,envelope_digest,state FROM execution_outbox WHERE request_id=?",
             (request_id,)).fetchone()
         if existing is not None:
             if (existing["company"] != company or existing["issue_id"] != issue_id
                     or existing["envelope_digest"] != digest):
                 raise ValueError("execution outbox request identifier collision")
-            return {"request_id": request_id, "state": "PENDING"}
+            return {"request_id": request_id, "state": existing["state"]}
         conn.execute(
             "INSERT INTO execution_outbox(request_id,company,issue_id,envelope,envelope_digest,"
             "state,created_at) VALUES(?,?,?,?,?,'PENDING',?)",
@@ -101,6 +132,7 @@ class ExecutionOutbox:
             raise ValueError("outbox drain limit must be between 1 and 100")
         if type(lease_seconds) is not int or not 5 <= lease_seconds <= 3600:
             raise ValueError("outbox lease must be between 5 and 3600 seconds")
+        FileOutbox(self.brain).cleanup_stale_temporary_files()
         results = []
         for _ in range(limit):
             now = datetime.now(timezone.utc)
@@ -148,9 +180,7 @@ class ExecutionOutbox:
                 results.append({"request_id": claimed_request_id,
                                 "state": "FAILED" if permanent else "PENDING",
                                 "attempts": attempts, "error": type(exc).__name__})
-                if request_id is not None:
-                    break
-                continue
+                break
             with self.brain.db.transaction() as conn:
                 completed = conn.execute(
                     "UPDATE execution_outbox SET state='PUBLISHED',published_at=?,"
