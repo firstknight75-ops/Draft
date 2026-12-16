@@ -54,6 +54,25 @@ class RecalculationOrderingTests(unittest.TestCase):
 
         return correction_id, replacement_id, object_id
 
+    def test_foreign_review_history_is_attributed_before_payload_validation(self):
+        with self.brain.db.transaction() as conn:
+            self.brain.event(conn, "op", "evidence_impact", "foreign-correction", {
+                "correction_id": "foreign-correction", "company": "OTHER",
+                "original_evidence_ids": ["foreign-evidence"], "replacement_id": None, "objects": [],
+            })
+            self.brain.event(conn, "op", "evidence_impact_review", "foreign-correction", {})
+            self.assertIsNone(
+                self.service._latest_recalculation_request(conn, "foreign-object", "ACME")
+            )
+
+            self.brain.event(conn, "op", "evidence_impact", "current-correction", {
+                "correction_id": "current-correction", "company": "ACME",
+                "original_evidence_ids": ["current-evidence"], "replacement_id": None, "objects": [],
+            })
+            self.brain.event(conn, "op", "evidence_impact_review", "current-correction", {})
+            with self.assertRaisesRegex(ValueError, "malformed recalculation review"):
+                self.service._latest_recalculation_request(conn, "current-object", "ACME")
+
     def test_single_company_impact_record_is_accepted_by_lineage_reader(self):
         original = self.ingest()["id"]
         Intelligence(self.brain).performance("aud", "ACME", [original], ["site"])
