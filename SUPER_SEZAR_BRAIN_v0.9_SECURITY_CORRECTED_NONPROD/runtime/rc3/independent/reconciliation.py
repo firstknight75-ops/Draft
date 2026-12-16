@@ -356,6 +356,23 @@ def _snapshot_recalculation_supported(snapshot_kind):
     return snapshot_kind in SNAPSHOT_EVIDENCE_CONTRACTS
 
 
+def _recalculation_eligible(object_id, kind, snapshot_kind, lineage_calculations,
+                            affected_snapshot_ids, inputs):
+    """Require direct typed evidence lineage and no stale affected snapshot parent."""
+    if kind not in {"snapshot", "forecast"}:
+        return False
+    lineage = lineage_calculations.get(object_id)
+    if not isinstance(lineage, dict) or not lineage.get("lineage_references"):
+        return False
+    if kind == "snapshot":
+        if not _snapshot_recalculation_supported(snapshot_kind):
+            return False
+        upstream = (set(strings(inputs)) & set(affected_snapshot_ids)) - {object_id}
+        if upstream:
+            return False
+    return True
+
+
 def _evidence_locations(inputs, snapshot_kind):
     """Enumerate only explicit, versioned evidence paths; unknown kinds are not auto-recalculable."""
     contract = SNAPSHOT_EVIDENCE_CONTRACTS.get(snapshot_kind)
@@ -1064,15 +1081,20 @@ class Reconciliation:
                 if _calculation_company(conn, obj["object_id"], obj["kind"]) != item["company"]:
                     continue
             affected[obj["object_id"]] = obj
+        lineage_calculations = {}
         if new and old:
-            affected.update(_affected_calculations(conn, set(old), item["company"], {
+            lineage_calculations = _affected_calculations(conn, set(old), item["company"], {
                 "correction_id": correction, "company": item["company"],
                 "original_evidence_ids": old, "replacement_id": new,
-            }))
+            })
+            affected.update(lineage_calculations)
+        affected_snapshot_ids = {identifier for identifier, obj in affected.items()
+                                 if obj["kind"] in {"snapshot", "forecast"}}
         objects = []
         for _, obj in sorted(affected.items()):
             kind = obj["kind"]
-            recalc = bool(new) and kind == "forecast"
+            snapshot_body = None
+            recalc = False
             if kind == "snapshot":
                 calculation = conn.execute(
                     "SELECT body FROM intelligence_snapshots WHERE id=?", (obj["object_id"],)
@@ -1085,7 +1107,12 @@ class Reconciliation:
                     raise ValueError("affected calculation snapshot is malformed") from exc
                 if fingerprint(snapshot_body) != obj["object_id"]:
                     raise ValueError("affected calculation snapshot identity mismatch")
-                recalc = bool(new) and _snapshot_recalculation_supported(snapshot_body.get("kind"))
+            if kind in {"snapshot", "forecast"}:
+                recalc = bool(new) and _recalculation_eligible(
+                    obj["object_id"], kind, snapshot_body.get("kind") if snapshot_body else None,
+                    lineage_calculations, affected_snapshot_ids,
+                    snapshot_body.get("inputs", {}) if snapshot_body else {},
+                )
             classification = ("RECALCULATION_REQUIRED" if recalc else "HUMAN_RECONSIDERATION"
                               if kind == "decision" else "EXECUTION_HISTORY_RETAINED"
                               if kind == "execution" else "REVIEW_REQUIRED")
