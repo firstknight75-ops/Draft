@@ -19,6 +19,11 @@ def new_timestamp():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def lease_timestamp(value):
+    """Use fixed-width UTC timestamps for lexicographic SQLite lease comparisons."""
+    return value.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
 class FileOutbox:
     """Publish an immutable request to a private, pre-provisioned exchange."""
     def __init__(self, brain):
@@ -157,8 +162,8 @@ class ExecutionOutbox:
         results = []
         for _ in range(limit):
             now = datetime.now(timezone.utc)
-            now_text = now.isoformat().replace("+00:00", "Z")
-            expires = (now + timedelta(seconds=lease_seconds)).isoformat().replace("+00:00", "Z")
+            now_text = lease_timestamp(now)
+            expires = lease_timestamp(now + timedelta(seconds=lease_seconds))
             token = str(uuid4())
             with self.brain.db.transaction() as conn:
                 where = ("company=? AND request_id=? AND " if request_id is not None
@@ -196,11 +201,15 @@ class ExecutionOutbox:
             except Exception as exc:
                 permanent = isinstance(exc, (ValueError, TypeError, KeyError))
                 with self.brain.db.transaction() as conn:
-                    conn.execute(
+                    released = conn.execute(
                         "UPDATE execution_outbox SET state=?,lease_token=NULL,lease_expires_at=NULL,"
                         "last_error=? WHERE request_id=? AND state='PUBLISHING' AND lease_token=?",
                         ("FAILED" if permanent else "PENDING", type(exc).__name__,
                          claimed_request_id, token))
+                if released.rowcount != 1:
+                    results.append({"request_id": claimed_request_id, "state": "LEASE_LOST",
+                                    "attempts": attempts, "error": type(exc).__name__})
+                    continue
                 results.append({"request_id": claimed_request_id,
                                 "state": "FAILED" if permanent else "PENDING",
                                 "attempts": attempts, "error": type(exc).__name__})
