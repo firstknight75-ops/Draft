@@ -254,22 +254,30 @@ def calculation_scope(body, kind):
     return None
 
 
-def _recalculation_request_details(row):
-    """Parse and validate one persisted recalculation request before using it."""
+def _recalculation_review_details(row):
+    """Parse a review event before deciding whether it is a recalculation request."""
     try:
         details = json.loads(row["details"])
     except (TypeError, ValueError) as exc:
-        raise ValueError("malformed recalculation request journal event") from exc
+        raise ValueError("malformed recalculation review journal event") from exc
     if (not isinstance(details, dict)
-            or details.get("action") != "request_recalculation"
+            or details.get("action") not in {"request_recalculation", "record_recalculation", "acknowledge"}
+            or not isinstance(details.get("object_id"), str) or not details["object_id"]
+            or type(row["sequence"]) is not int or row["sequence"] < 1
+            or not isinstance(row["reference"], str) or not row["reference"]):
+        raise ValueError("malformed recalculation review journal event")
+    return details
+
+
+def _recalculation_request_details(row, details=None):
+    """Validate request-specific fields before using a persisted request."""
+    details = _recalculation_review_details(row) if details is None else details
+    if (details.get("action") != "request_recalculation"
             or any(not isinstance(details.get(field), str) or not details[field]
                    for field in ("object_id", "replacement_evidence_id"))
             or details.get("output_kind") not in {"snapshot", "forecast"}
             or not isinstance(details.get("scope"), dict)
-            or not details["scope"]
-            or type(row["sequence"]) is not int
-            or row["sequence"] < 1
-            or not isinstance(row["reference"], str) or not row["reference"]):
+            or not details["scope"]):
         raise ValueError("malformed recalculation request journal event")
     return details
 
@@ -306,14 +314,17 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
     """Record actual calculation against pending requests without changing content IDs."""
     requests = conn.execute(
         "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' "
-        "AND json_extract(details, '$.action')='request_recalculation' ORDER BY sequence DESC"
+        "ORDER BY sequence DESC"
     )
     seen = set()
     scope = calculation_scope(body, kind)
     if scope is None:
         return
     for row in requests:
-        details = _recalculation_request_details(row)
+        review = _recalculation_review_details(row)
+        if review["action"] != "request_recalculation":
+            continue
+        details = _recalculation_request_details(row, review)
         key = row["reference"], details["object_id"]
         if key in seen:
             continue
@@ -593,12 +604,15 @@ class Reconciliation:
     def _latest_recalculation_request(conn, correction_id, object_id):
         rows = conn.execute(
             "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' "
-            "AND reference=? AND json_extract(details, '$.action')='request_recalculation' ORDER BY sequence DESC",
+            "AND reference=? ORDER BY sequence DESC",
             (correction_id,),
         )
         latest = None
         for row in rows:
-            details = _recalculation_request_details(row)
+            review = _recalculation_review_details(row)
+            if review["action"] != "request_recalculation":
+                continue
+            details = _recalculation_request_details(row, review)
             if details["object_id"] == object_id and latest is None:
                 latest = row
         return latest
