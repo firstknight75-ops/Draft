@@ -627,7 +627,7 @@ def _expected_inputs(manifest):
             terminal = item["replacement"]
             edge = item["lineage"][-1]["correction_id"]
             if terminal in aliases:
-                if edge != aliases[terminal] or snapshot_kind != "strategic_scenario/v1":
+                if edge != aliases[terminal] or snapshot_kind not in SNAPSHOT_EVIDENCE_CONTRACTS:
                     raise ValueError("ambiguous merged evidence reference")
                 removals_by_parent.setdefault(id(parent), (parent, []))[1].append(index)
             else:
