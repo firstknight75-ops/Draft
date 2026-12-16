@@ -685,9 +685,57 @@ class Management:
 
     @staticmethod
     def _active(conn, company, classification):
+        # Reconstruct the expected active pointer from immutable publication and
+        # rollback artifacts before trusting the mutable index.
+        expected = None
+        events = conn.execute(
+            "SELECT a.id,a.issue_id,a.kind,a.body FROM general_artifacts a "
+            "JOIN management_issues i ON i.id=a.issue_id "
+            "WHERE i.company=? AND a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
+            "ORDER BY a.rowid",
+            (company,),
+        ).fetchall()
+        for event in events:
+            try:
+                body = json.loads(event["body"])
+                proposal_id = body["proposal_id"]
+                proposal_row = conn.execute(
+                    "SELECT a.id,a.issue_id,a.body,i.company FROM general_artifacts a "
+                    "JOIN management_issues i ON i.id=a.issue_id "
+                    "WHERE a.id=? AND a.kind='LearningProposal/v1'",
+                    (proposal_id,),
+                ).fetchone()
+                if proposal_row is None or proposal_row["company"] != company:
+                    raise ValueError("learning lifecycle event references an unknown or foreign proposal")
+                lesson = json.loads(proposal_row["body"])
+                if lesson.get("track") != "issue_advisory/v1":
+                    raise ValueError("learning lifecycle event references an unsupported lesson track")
+                if lesson.get("classification") != classification:
+                    continue
+                if event["kind"] == "LearningPublication/v1":
+                    if lesson.get("replaces") != expected:
+                        raise ValueError("learning publication ledger has a broken predecessor chain")
+                    expected = proposal_id
+                else:
+                    if expected != proposal_id:
+                        raise ValueError("learning rollback ledger does not target the active published lesson")
+                    restored = body.get("restored")
+                    status = body.get("restore_status")
+                    if restored is not None and restored != lesson.get("replaces"):
+                        raise ValueError("learning rollback restores a non-predecessor lesson")
+                    if status == "PREVIOUS_LESSON_RESTORED" and restored != lesson.get("replaces"):
+                        raise ValueError("learning rollback restoration status contradicts its target")
+                    if status in ("PREVIOUS_LESSON_NOT_CURRENT", "NO_PREDECESSOR") and restored is not None:
+                        raise ValueError("learning rollback status requires an empty restored pointer")
+                    expected = restored
+            except (KeyError, TypeError, json.JSONDecodeError) as exc:
+                raise ValueError("malformed learning publication/rollback ledger") from exc
         row = conn.execute("SELECT lesson_id FROM active_issue_lessons WHERE company=? AND classification=?",
                            (company, classification)).fetchone()
-        return row["lesson_id"] if row else None
+        actual = row["lesson_id"] if row else None
+        if actual != expected:
+            raise ValueError("active learning index disagrees with immutable publication/rollback ledger")
+        return actual
 
     def _learning_chain(self, conn, issue, proposal):
         body = proposal["body"]
