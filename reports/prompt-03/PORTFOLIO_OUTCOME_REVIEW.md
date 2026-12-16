@@ -177,3 +177,57 @@ This is a strong lineage design at source level. It does not establish that an e
 - The new composite opportunity-cost regression is written but not run.
 
 No test, runtime suite, CI, migration, or acceptance command was executed. No merge, production release, or deployment action was performed.
+
+## 10. Implemented source change — explicit UTC value-period contract
+
+A shared contract helper was added at
+`SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/value_time.py`.
+When explicit period metadata is supplied, it requires:
+- `period_start`, `period_end`, and `effective_at` together;
+- ISO-8601 timestamps with an explicit UTC offset, normalized to UTC;
+- a non-empty half-open period where `period_start < period_end` and
+  `period_start <= effective_at < period_end`;
+- a three-letter uppercase currency code; and
+- `value_basis = NET_INCREMENTAL_VALUE`.
+
+Portfolio decisions must then repeat the same `value_unit`, `value_basis`,
+and named `value_period` as the portfolio contract. The portfolio rejects a
+conflict snapshot whose recorded value-period contract differs, and checks
+that the conflict issue rows carry the same per-decision value semantics.
+
+Conflict diagnostics accept the same period metadata and record its normalized
+contract in snapshot inputs and policy definition. With an explicit contract,
+relationship `valid_from` and `valid_to` are parsed as UTC instants and
+checked against `effective_at`; legacy named-horizon comparisons remain only
+for calls that omit explicit period metadata.
+
+The CLI schema now exposes the period fields and the fixed value-basis
+identifier for both evaluation operations. Legacy calls without period
+metadata remain accepted. Policy approval fingerprints retain their prior
+shape for legacy calls; the new contract is included when supplied.
+
+## 11. Added tests and verification status
+
+Added source-only tests in
+`runtime/tests/test_value_time_contract.py` for UTC normalization, partial
+period rejection, half-open interval boundaries, naive timestamp rejection,
+per-decision semantic matching, and legacy-call compatibility.
+
+These tests have **not** been executed. The requested integrated acceptance
+case using a three-level prerequisite chain and multiple cross-conflicts
+originating from one conflict snapshot is still outstanding; the existing
+nested-bundle test continues to use caller-supplied conflict pairs and does
+not satisfy that snapshot-origin requirement. No claim of runtime correctness
+is made for the new contract.
+
+## 12. Remaining work before this area can be called complete
+
+- Add the integrated conflict-snapshot regression for a three-level
+  prerequisite chain and multiple intersecting hard conflicts.
+- Confirm the full policy-approval input contract for both evaluation paths
+  with the new metadata present.
+- Review all external CLI callers and schemas for the added optional fields.
+- Add mismatch regressions for period, effective instant, currency, and basis.
+- Execute the new and existing tests only after explicit authorization.
+- Continue the wider Brain feature inventory; this change does not complete
+  the product or establish production readiness.
