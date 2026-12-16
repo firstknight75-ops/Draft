@@ -385,6 +385,7 @@ class WorkflowInbox:
                 self.brain.event(conn, actor, "inbox_worker_failed", event_id,
                                  {"worker_id": worker_id, "attempt_id": row["attempt_id"]})
                 self._resolve_dependents(conn, event_id)
+                self._resolve_causal_dependents(conn, event_id)
                 return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?",
                                                   (event_id,)).fetchone())
             conn.execute("RELEASE worker_effect")
