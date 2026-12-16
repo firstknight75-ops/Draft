@@ -31,7 +31,7 @@ python -m unittest discover -s reports/prompt-02g/tests -v
 
 ## Current migration status
 
-The generator and dynamic regression tests have been ported to the current UIA migration branch. The previous branch's 55-operation CSV, JSON validation output, and CI report were **not copied**, because the current CLI schema and runtime dispatch have changed since those artifacts were generated.
+The generator and dynamic regression tests have been ported to the current UIA migration branch. The 02E entry-point inventory now consumes this generator's exact CLI dispatch map, including handler expression, dispatch mechanism and source reference. This cross-reference does not promote handler-level authorization, evidence applicability or side-effect semantics to PASS. The previous branch's 55-operation CSV, JSON validation output, and CI report were **not copied**, because the current CLI schema and runtime dispatch have changed since those artifacts were generated.
 
 The catalog must be regenerated against the exact current source, reviewed, and checked before it can be called complete.
 
