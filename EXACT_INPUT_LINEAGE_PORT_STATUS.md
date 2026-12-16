@@ -856,3 +856,10 @@ Both now join `general_artifact_sequence` and order by its sequence. The remaini
 Schema 21 also adds a no-replacement insert guard to prevent `INSERT OR REPLACE` from silently replacing an existing sequence mapping. Runtime verification checks the AUTOINCREMENT table definition and the exact required trigger definitions, not merely trigger names. Added regression coverage adopts pre-existing schema-20 ordinals without renumbering and verifies append-only additions preserve the migration-time attested prefix.
 
 The final source inventory is complete for the 39 independent runtime Python modules; test fixtures and test-only physical rebuild queries are reviewed separately.
+
+
+### Section 22 final source-review closure
+
+The final chronology-reader inventory across all 39 independent runtime Python modules is complete. All chronology-sensitive `general_artifacts` readers in `management.py`, `management_effectiveness.py`, and `portfolio.py` now use `general_artifact_sequence`. The only remaining `general_artifacts` `rowid` ordering in runtime code is the deliberate pre-migration capture in `store.py` at schema 19, used solely to prove that schema 20 backfills the same legacy order. No chronology-sensitive reader remains on `rowid`.
+
+The authored test additions now include both migration entry paths: schema 19 legacy backfill and schema 20 existing-ordinal adoption without renumbering. The schema-19 fixture also verifies that later append-only artifacts do not change the migration-time attested prefix. The schema-20 fixture preserves deliberately non-contiguous existing ordinals.
