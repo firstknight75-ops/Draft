@@ -1868,3 +1868,58 @@ class ManagementAcceptance(unittest.TestCase):
         from rc3.independent.trust_boundary import TrustBoundaryError
         with self.assertRaisesRegex(TrustBoundaryError, "sequence verification failed"):
             verify_database(restored)
+
+
+    def test_schema20_backfill_and_schema21_attestation_preserve_legacy_order(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.trust_boundary import artifact_sequence_snapshot, attest_artifact_sequence
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.executescript("""
+            CREATE TABLE management_issues (id TEXT PRIMARY KEY, company TEXT NOT NULL);
+            CREATE TABLE general_artifacts (
+                id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, decision_id TEXT,
+                kind TEXT NOT NULL, body TEXT NOT NULL
+            );
+            CREATE TABLE active_issue_lessons (
+                company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
+                PRIMARY KEY(company,classification)
+            );
+            PRAGMA user_version=19;
+        """)
+        for index in range(5):
+            issue_id = "issue-" + str(index)
+            connection.execute("INSERT INTO management_issues VALUES (?,?)", (issue_id, "ACME"))
+            connection.execute(
+                "INSERT INTO general_artifacts VALUES (?,?,?,?,?)",
+                ("artifact-" + str(index), issue_id, None, "Fixture/v1", '{"ordinal":' + str(index) + '}')
+            )
+        legacy = [tuple(row) for row in connection.execute(
+            "SELECT id,issue_id,decision_id,kind,body FROM general_artifacts ORDER BY rowid"
+        ).fetchall()]
+
+        (RUNTIME / "rc3/independent/schema_v20.sql").read_text(encoding="utf-8")
+        connection.executescript(
+            (RUNTIME / "rc3/independent/schema_v20.sql").read_text(encoding="utf-8")
+        )
+        backfilled = [tuple(row) for row in connection.execute(
+            "SELECT a.id,a.issue_id,a.decision_id,a.kind,a.body "
+            "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
+            "ORDER BY s.sequence"
+        ).fetchall()]
+        self.assertEqual(backfilled, legacy)
+
+        connection.executescript(
+            (RUNTIME / "rc3/independent/schema_v21.sql").read_text(encoding="utf-8")
+        )
+        state = attest_artifact_sequence(connection, 19)
+        self.assertEqual(state["artifact_count"], len(legacy))
+        self.assertEqual(state["last_sequence"], len(legacy))
+        self.assertEqual(artifact_sequence_snapshot(connection)["artifact_digest"],
+                         state["artifact_digest"])
+        attestation = connection.execute(
+            "SELECT from_schema,artifact_count,last_sequence FROM general_artifact_sequence_attestation WHERE id=1"
+        ).fetchone()
+        self.assertEqual(tuple(attestation), (19, len(legacy), len(legacy)))
