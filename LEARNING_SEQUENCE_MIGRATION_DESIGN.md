@@ -213,3 +213,6 @@ Schema 21 adds a `BEFORE INSERT` no-replacement guard for existing sequence mapp
 ### 10.2 Migration entry-path coverage
 
 Authored regressions cover both schema migration entry paths: schema 19 legacy backfill (exact rowid-ordered identity/content comparison) and schema 20 adoption (preserving existing non-contiguous sequence ordinals without renumbering). The schema-19 fixture also verifies that post-migration append-only artifacts do not alter the attested migration prefix.
+
+
+The migration writer validates the sequence table DDL and the exact allocator/no-replace/immutability trigger contracts before persisting the attestation, inside the same outer migration transaction. Missing or altered schema-20 sequence protection therefore aborts the migration instead of leaving a committed but unusable schema-21 database.
