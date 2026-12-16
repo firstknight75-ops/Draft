@@ -139,6 +139,8 @@ class RecalculationScopeTests(unittest.TestCase):
             {**valid, "forecast": [{"day": "2026-12-13"}]},
             {**valid, "forecast": [{"day": "2026-12-14", "units": "10"}]},
             {**valid, "forecast": [{"day": "not-a-date", "units": "10"}]},
+            {**valid, "forecast": [{"day": "2026-12-13", "units": "NaN"}]},
+            {**valid, "forecast": [{"day": "2026-12-13", "units": "not-a-number"}]},
             {**valid, "series_kind": []},
             {**valid, "window": True},
         ]
