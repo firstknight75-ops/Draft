@@ -899,6 +899,36 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(cancelled["state"], "CANCELLED")
         self.assertEqual(self.inbox.status("auditor", "cancel-dependent")["state"], "QUEUED")
 
+    def test_worker_failure_resolves_failed_dependency(self):
+        from unittest.mock import patch
+        from rc3.independent.typed_handlers import TypedEventHandlers
+        prerequisite = self.envelope(
+            event_id="worker-failed-prerequisite", event_type="DataRequired",
+            idempotency_key="worker-failed-prerequisite-key",
+            payload={"requirement_id": "REQ-WORKER-FAILED", "entity_type": "product",
+                     "entity_id": "P-WORKER-FAILED", "evidence_kind": "demand_actual", "details": {}})
+        dependent = self.envelope(
+            event_id="worker-failed-dependent", event_type="DataRequired",
+            idempotency_key="worker-failed-dependent-key",
+            payload={"requirement_id": "REQ-WORKER-DEP", "entity_type": "product",
+                     "entity_id": "P-WORKER-DEP", "evidence_kind": "demand_actual", "details": {}})
+        self.inbox.enqueue_typed("operator", prerequisite)
+        self.inbox.enqueue_typed("operator", dependent)
+        edge = self.envelope(
+            event_id="worker-failed-edge", event_type="DependencyChanged",
+            idempotency_key="worker-failed-edge-key", actor_id="reviewer", priority=0,
+            payload={"dependency_id": "worker-failed-prerequisite",
+                     "dependent_event_id": "worker-failed-dependent", "status": "FAILED"})
+        self.inbox.enqueue_typed("reviewer", edge)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        claim = self.inbox.worker_claim("auditor", "worker-fail-test", 30)
+        self.assertEqual(claim["event_id"], "worker-failed-prerequisite")
+        with patch.object(TypedEventHandlers, "execute", side_effect=ValueError("worker failure")):
+            failed = self.inbox.worker_process(
+                "auditor", claim["event_id"], claim["worker_id"], claim["lease_token"])
+        self.assertEqual(failed["state"], "FAILED")
+        self.assertEqual(self.inbox.status("auditor", "worker-failed-dependent")["state"], "QUEUED")
+
     def test_retrying_terminal_mismatch_reopens_dependent_wait(self):
         from unittest.mock import patch
         from rc3.independent.typed_handlers import TypedEventHandlers
