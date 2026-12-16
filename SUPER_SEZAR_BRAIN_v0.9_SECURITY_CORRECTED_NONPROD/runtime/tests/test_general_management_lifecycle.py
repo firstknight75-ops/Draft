@@ -1936,3 +1936,69 @@ class ManagementAcceptance(unittest.TestCase):
             ).fetchone()[0],
             len(legacy) + 1,
         )
+
+
+    def test_schema21_adopts_existing_schema20_ordinals_without_renumbering(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.trust_boundary import artifact_sequence_snapshot, attest_artifact_sequence
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.executescript("""
+            CREATE TABLE management_issues (id TEXT PRIMARY KEY, company TEXT NOT NULL);
+            CREATE TABLE general_artifacts (
+                id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, decision_id TEXT,
+                kind TEXT NOT NULL, body TEXT NOT NULL
+            );
+            CREATE TABLE active_issue_lessons (
+                company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
+                PRIMARY KEY(company,classification)
+            );
+            CREATE TABLE general_artifact_sequence (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                artifact_id TEXT NOT NULL UNIQUE REFERENCES general_artifacts(id)
+            );
+            CREATE TRIGGER general_artifact_sequence_append
+            AFTER INSERT ON general_artifacts
+            BEGIN
+                INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id);
+            END;
+            CREATE TRIGGER general_artifact_sequence_no_update
+            BEFORE UPDATE ON general_artifact_sequence
+            BEGIN
+                SELECT RAISE(ABORT, 'general artifact sequence is immutable');
+            END;
+            CREATE TRIGGER general_artifact_sequence_no_delete
+            BEFORE DELETE ON general_artifact_sequence
+            BEGIN
+                SELECT RAISE(ABORT, 'general artifact sequence is immutable');
+            END;
+            PRAGMA user_version=20;
+        """)
+        for index, ordinal in enumerate((17, 29)):
+            issue_id = "issue-" + str(index)
+            artifact_id = "existing-" + str(index)
+            connection.execute("INSERT INTO management_issues VALUES (?,?)", (issue_id, "ACME"))
+            connection.execute(
+                "INSERT INTO general_artifacts VALUES (?,?,?,?,?)",
+                (artifact_id, issue_id, None, "Fixture/v1", '{"ordinal":' + str(index) + '}')
+            )
+            connection.execute(
+                "UPDATE general_artifact_sequence SET sequence=? WHERE artifact_id=?",
+                (ordinal, artifact_id)
+            )
+        before = [tuple(row) for row in connection.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()]
+        connection.executescript(
+            (RUNTIME / "rc3/independent/schema_v21.sql").read_text(encoding="utf-8")
+        )
+        state = attest_artifact_sequence(connection, 20)
+        after = [tuple(row) for row in connection.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()]
+        self.assertEqual(after, before)
+        self.assertEqual(state["last_sequence"], 29)
+        self.assertEqual(artifact_sequence_snapshot(connection)["artifact_digest"],
+                         state["artifact_digest"])
