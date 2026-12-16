@@ -116,7 +116,7 @@ class WorkflowInbox:
             "WHERE state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED' "
             "AND event_id IN (SELECT event_id FROM event_dependencies "
             "WHERE dependency_id=? AND company=workflow_inbox.company) "
-            "AND EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+            "AND EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
             "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
             "AND d.company=workflow_inbox.company AND dep.company=d.company "
             "AND dep.state IN ('COMPLETED','FAILED','CANCELLED') "
@@ -168,11 +168,37 @@ class WorkflowInbox:
                 "AND reason='PREDECESSOR_FAILED'",
                 (company, predecessor_event_id))
 
+    @staticmethod
+    def _block_invalid_prerequisites(conn, company):
+        """Fail closed on missing or cross-company prerequisite references."""
+        conn.execute(
+            "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_UNAVAILABLE' "
+            "WHERE company=? AND state='QUEUED' AND predecessor_id IS NOT NULL "
+            "AND NOT EXISTS (SELECT 1 FROM workflow_inbox p "
+            "WHERE p.event_id=workflow_inbox.predecessor_id AND p.company=workflow_inbox.company)",
+            (company,))
+        conn.execute(
+            "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_FAILED' "
+            "WHERE company=? AND state='QUEUED' AND predecessor_id IN "
+            "(SELECT event_id FROM workflow_inbox WHERE company=? "
+            "AND state IN ('FAILED','BLOCKED','CANCELLED'))",
+            (company, company))
+        conn.execute(
+            "UPDATE workflow_inbox SET state='BLOCKED',reason='DEPENDENCY_REFERENCE_INVALID' "
+            "WHERE company=? AND (state='QUEUED' OR "
+            "(state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED')) "
+            "AND EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+            "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+            "AND d.company=workflow_inbox.company "
+            "AND (dep.event_id IS NULL OR dep.company!=d.company))",
+            (company,))
+
     def step(self, actor):
         self.brain.require(actor, "auditor")
         if self.brain.company is None:
             raise PermissionError("the inbox requires company-bound deployment")
         with self.brain.db.transaction() as conn:
+            self._block_invalid_prerequisites(conn, self.brain.company)
             exhausted = conn.execute(
                 "SELECT event_id FROM workflow_inbox WHERE company=? AND state='QUEUED' "
                 "AND attempts>=max_attempts", (self.brain.company,)).fetchall()
@@ -185,11 +211,12 @@ class WorkflowInbox:
                 "SELECT entry.*, parent.state AS prior_state FROM workflow_inbox AS entry"
                 " LEFT JOIN workflow_inbox AS parent ON entry.predecessor_id=parent.event_id"
                 " WHERE entry.company=? AND entry.state='QUEUED' AND entry.attempts<entry.max_attempts"
-                " AND (entry.predecessor_id IS NULL OR parent.state NOT IN "
-                "('QUEUED','RUNNING','WAITING_FOR_EVIDENCE','WAITING_FOR_DEPENDENCY'))"
-                " AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                " AND (entry.predecessor_id IS NULL OR "
+                "(parent.company=entry.company AND parent.state='COMPLETED'))"
+                " AND NOT EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=entry.event_id "
-                "AND (dep.company!=entry.company OR dep.state!=d.required_state))"
+                "AND d.company=entry.company "
+                "AND (dep.event_id IS NULL OR dep.company!=entry.company OR dep.state!=d.required_state))"
                 " ORDER BY entry.priority,entry.sequence LIMIT 1", (self.brain.company,)).fetchone()
             if row is None:
                 return {"state": "IDLE"}
@@ -263,12 +290,13 @@ class WorkflowInbox:
         now_text = now.isoformat().replace("+00:00", "Z")
         expires = (now + timedelta(seconds=lease_seconds)).isoformat().replace("+00:00", "Z")
         with self.brain.db.transaction() as conn:
+            self._block_invalid_prerequisites(conn, self.brain.company)
             conn.execute(
                 "UPDATE workflow_inbox SET state='QUEUED',reason=NULL WHERE company=? "
                 "AND state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED' "
-                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
-                "AND (dep.company!=workflow_inbox.company OR dep.state!=d.required_state))",
+                "AND (dep.event_id IS NULL OR dep.company!=workflow_inbox.company OR dep.state!=d.required_state))",
                 (self.brain.company,))
             conn.execute(
                 "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_FAILED' WHERE company=? "
@@ -292,9 +320,9 @@ class WorkflowInbox:
                 "ON e.predecessor_id=p.event_id WHERE e.company=? AND e.state='QUEUED' "
                 "AND e.attempts<e.max_attempts "
                 "AND (e.predecessor_id IS NULL OR (p.company=e.company AND p.state='COMPLETED')) "
-                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=e.event_id "
-                "AND (dep.company!=e.company OR dep.state!=d.required_state)) "
+                "AND (dep.event_id IS NULL OR dep.company!=e.company OR dep.state!=d.required_state)) "
                 "ORDER BY e.priority,e.sequence LIMIT 1", (self.brain.company,)).fetchone()
             if row is None:
                 return {"state": "IDLE"}
