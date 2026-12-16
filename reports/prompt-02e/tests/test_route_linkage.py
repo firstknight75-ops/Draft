@@ -40,6 +40,16 @@ class RouteLinkageTests(unittest.TestCase):
         self.assertEqual(fields["dispatch_handler"], "")
         self.assertEqual(fields["dispatch_transaction_boundary"], "NOT_CLASSIFIED")
 
+    def test_duplicate_cli_dispatch_routes_fail_closed(self):
+        row = {
+            "route_family": "CLI",
+            "public_operation": "same_operation",
+            "route_handler": "handler",
+        }
+        with self.assertRaisesRegex(ValueError, "duplicate CLI dispatch route"):
+            from route_linkage import _index_cli_routes
+            _index_cli_routes([row, dict(row)])
+
 
 if __name__ == "__main__":
     unittest.main()
