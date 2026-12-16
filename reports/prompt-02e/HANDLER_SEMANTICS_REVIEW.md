@@ -397,3 +397,32 @@ The dependency-cycle guard previously traversed only `event_dependencies`. A mix
 A regression test was authored for the mixed-cycle shape: child causally follows parent, while a proposed dependency would make parent wait for child. Test not run.
 
 **Status: SOURCE + REGRESSION TEST + REVIEW RECORD UPDATED — NOT RUN.**
+
+
+## 39. Causal-child retry recovery gap — OPEN
+
+A source-level review found an uncovered lifecycle gap in the interaction between
+`predecessor_id` and `event_dependencies`. If a causal predecessor fails, a
+queued child can be moved to `BLOCKED / PREDECESSOR_FAILED` by the worker-claim
+path. Retrying the predecessor changes the predecessor back to `QUEUED`, but
+the retry path only reopens dependents registered in `event_dependencies`.
+When the predecessor later completes successfully, the current completion
+resolution also updates only explicit `event_dependencies` rows. The causal
+child can therefore remain `BLOCKED / PREDECESSOR_FAILED` indefinitely.
+
+Required correction:
+1. Add transaction-scoped causal-child resolution keyed by
+   `workflow_inbox.predecessor_id`.
+2. On predecessor failure/cancellation, block eligible queued causal children
+   with a specific reason without allowing a worker claim.
+3. On predecessor completion, reopen only children blocked for that causal
+   reason; preserve `WAITING_FOR_DEPENDENCY` when any explicit prerequisite
+   remains unsatisfied.
+4. Apply the resolver consistently to synchronous processing, worker success,
+   worker failure, lease recovery/exhaustion, and effect-ledger replay.
+5. Add a regression covering failure → child blocked → predecessor retry →
+   predecessor success → child becomes eligible, plus a case where another
+   explicit dependency remains unsatisfied.
+
+**Status: SOURCE DEFECT IDENTIFIED — CORRECTION AND REGRESSION TEST NOT YET
+COMMITTED.** No tests, generators, `--check`, or CI were run.
