@@ -461,9 +461,9 @@ Expanded `reports/prompt-02e/HANDLER_SEMANTICS_REVIEW.md` to include:
 
 ### GitHub read-back after this work
 
-- PR #13: OPEN / DRAFT / unmerged; latest GitHub read-back reports mergeable=true.
-- Head SHA: 37addb9e25d406be2073247e6c72747750baed94.
-- Compare against dev: 218 commits ahead / 0 behind; merge base remains 8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273.
+- PR #13: OPEN / DRAFT / unmerged; latest GitHub read-back currently reports mergeable=false (an earlier read-back briefly reported true, so mergeability is not treated as stable).
+- Head SHA immediately before this status-report update: 37addb9e25d406be2073247e6c72747750baed94.
+- Compare against dev at that point: 218 commits ahead / 0 behind; merge base remains 8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273. This status-report update itself adds one commit to the migration branch.
 - Changed files: 45.
 - PR description updated with dependency lifecycle, schema 19 outbox, CLI routes, and acceptance limits.
 - No changes to dev, verify, or main; no legacy branch deletion or archive.
