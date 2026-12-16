@@ -291,3 +291,25 @@ re-running the handler.
    context records.
 3. Complete method-by-method review of the remaining typed handler branches
    and all dynamic/internal action registries.
+
+
+## 32. Context-version event is notification-only — 2026-12-16
+
+The typed `ContextVersionChanged` handler previously had a fallback that could append a
+`context_revisions` row when the active context pointer did not match the event revision.
+That allowed an inbox notification to synthesize publication history independently of
+`EnterpriseContext.publish`.
+
+The handler now fails closed unless the requested revision is already the active revision,
+the active pointer joins to the matching immutable context snapshot, the corresponding
+publication-history row exists, and the snapshot's latest context event is `PUBLISHED`.
+It no longer inserts context history. The event can only invalidate queued work bound to
+an older revision after those publication facts are verified.
+
+The event contract now rejects unsupported dimensions, zero/negative revisions, and
+partial entity identity pairs. Regression tests were authored for successful notification
+without duplicate history, rejection of a not-yet-published revision without state mutation,
+and malformed context event payloads.
+
+**Status: SOURCE + TESTS AUTHORED — NOT RUN.** No tests, generators, `--check`, or CI
+were executed. This change does not establish independent acceptance.
