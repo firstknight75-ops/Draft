@@ -386,3 +386,24 @@ Added test_multi_predecessor_aliases_coalesce_within_every_typed_evidence_set. I
 ### Limits
 
 Source-level review and test authoring only. Tests, CI, migrations, generators, and --check were not run. This does not establish runtime correctness until execution is explicitly authorized.
+
+
+## 14. Derived-snapshot dependency gating for recalculation eligibility
+
+**Status:** SOURCE DEFECT IDENTIFIED AND CORRECTED; REGRESSION AUTHORED — NOT RUN.
+
+### Finding
+
+The dependency graph recursively discovers downstream snapshots and forecasts through exact persisted references. However, the impact classifier previously marked every supported snapshot kind as RECALCULATION_REQUIRED merely because it appeared in that dependency closure. Exact recalculation manifests, by contrast, authorize only explicit typed evidence locations in the calculation's own inputs. A portfolio that depends on an affected strategic-scenario or conflict snapshot, or a schedule that depends on an affected portfolio snapshot, can therefore be transitively affected without having a direct typed evidence lineage path for the correction. Such an object could be advertised as automatically recalculable even though request creation must reject it. More seriously, a downstream calculation that also has direct evidence inputs could be recalculated while retaining an affected upstream snapshot identifier.
+
+### Correction
+
+Added `_recalculation_eligible`. Automatic recalculation now requires (1) a direct lineage record with non-empty typed evidence `lineage_references`, (2) a supported snapshot evidence contract where applicable, and (3) no other affected snapshot/forecast identifier embedded in the snapshot's persisted inputs. This keeps direct evidence recalculation available while routing transitive-only or stale-upstream-dependent calculations to REVIEW_REQUIRED. Forecasts also require direct lineage references. The full affected dependency closure remains visible in the impact report; only automatic recalculation eligibility is narrowed.
+
+### Regression authored (not run)
+
+Added `test_recalculation_requires_direct_lineage_and_no_affected_snapshot_parent`, covering direct supported evidence, transitive-only dependency, a portfolio with an affected strategy parent, a schedule with an affected portfolio parent, unsupported snapshot kinds, and direct forecast history.
+
+### Limits
+
+Source review and test authoring only. No tests, CI, migrations, generators, or --check were run. Runtime behavior and full producer-level integration remain unverified pending explicit test authorization.
