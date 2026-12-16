@@ -868,6 +868,56 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(failed["state"], "FAILED")
         self.assertIn("cycle", failed["reason"])
 
+    def test_dependency_change_rejects_running_or_terminal_dependents(self):
+        for state in ("RUNNING", "COMPLETED", "FAILED", "CANCELLED"):
+            with self.subTest(state=state):
+                dependency_id = "dep-target-" + state.lower()
+                dependent_id = "dep-dependent-" + state.lower()
+                dependency = self.envelope(
+                    event_id=dependency_id, event_type="DataRequired",
+                    idempotency_key=dependency_id + "-key", priority=9,
+                    payload={"requirement_id": "REQ-" + state, "entity_type": "product",
+                             "entity_id": dependency_id, "evidence_kind": "demand_actual",
+                             "details": {}})
+                dependent = self.envelope(
+                    event_id=dependent_id, event_type="DataRequired",
+                    idempotency_key=dependent_id + "-key", priority=9,
+                    payload={"requirement_id": "REQ-DEP-" + state, "entity_type": "product",
+                             "entity_id": dependent_id, "evidence_kind": "demand_actual",
+                             "details": {}})
+                self.inbox.enqueue_typed("operator", dependency)
+                self.inbox.enqueue_typed("operator", dependent)
+                with self.brain.db.transaction() as conn:
+                    conn.execute("UPDATE workflow_inbox SET state=? WHERE event_id=?",
+                                 (state, dependent_id))
+                change = self.envelope(
+                    event_id="dep-change-" + state.lower(),
+                    event_type="DependencyChanged",
+                    idempotency_key="dep-change-" + state.lower() + "-key",
+                    actor_id="reviewer", priority=0,
+                    payload={"dependency_id": dependency_id,
+                             "dependent_event_id": dependent_id,
+                             "status": "COMPLETED", "reason": "must precede execution"})
+                self.inbox.enqueue_typed("reviewer", change)
+                result = self.inbox.step("auditor")
+                self.assertEqual(result["state"], "FAILED")
+                self.assertIn("pending before dependency changes", result["reason"])
+                self.assertEqual(self.brain.db.one(
+                    "SELECT COUNT(*) AS n FROM event_dependencies WHERE event_id=?",
+                    (dependent_id,))["n"], 0)
+
+    def test_dependency_change_requires_nonblank_dependency_identifiers(self):
+        valid = self.envelope(
+            event_type="DependencyChanged", actor_id="reviewer",
+            payload={"dependency_id": "dep-a", "dependent_event_id": "dep-b",
+                     "status": "COMPLETED"})
+        for field, value in (("dependency_id", ""), ("dependent_event_id", None),
+                             ("dependent_event_id", " ")):
+            with self.subTest(field=field, value=value):
+                invalid = {**valid, "payload": {**valid["payload"], field: value}}
+                with self.assertRaisesRegex(ValueError, "typed event payload identifier"):
+                    validate_envelope(invalid, "A", "reviewer", "reviewer")
+
     def test_waiting_dependency_wakes_after_prerequisite_completes(self):
         prerequisite = self.envelope(
             event_id="wake-prerequisite", event_type="DataRequired",
