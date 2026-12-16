@@ -257,6 +257,8 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
     )
     seen = set()
     scope = calculation_scope(body, kind)
+    if scope is None:
+        return
     for row in requests:
         details = json.loads(row["details"])
         key = row["reference"], details["object_id"]
@@ -264,7 +266,7 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
             continue
         seen.add(key)
         replacement = details.get("replacement_evidence_id")
-        if not replacement or details.get("output_kind") != kind or details["scope"] != scope:
+        if not replacement or details.get("output_kind") != kind or details.get("scope") != scope:
             continue
         if not any(item["object_id"] == version and item["kind"] == kind
                    for item in dependencies(conn, [replacement])):
