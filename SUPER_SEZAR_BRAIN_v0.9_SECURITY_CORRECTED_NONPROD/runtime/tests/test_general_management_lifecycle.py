@@ -1861,6 +1861,11 @@ class ManagementAcceptance(unittest.TestCase):
                 )
             with self.assertRaises(sqlite3.IntegrityError):
                 connection.execute(
+                    "INSERT OR REPLACE INTO general_artifact_sequence (artifact_id) VALUES (?)",
+                    (before[0][1],)
+                )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
                     "UPDATE general_artifact_sequence_attestation SET artifact_count=0 WHERE id=1"
                 )
 
