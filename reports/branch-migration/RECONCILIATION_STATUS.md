@@ -467,3 +467,15 @@ Expanded `reports/prompt-02e/HANDLER_SEMANTICS_REVIEW.md` to include:
 - Changed files: 45.
 - PR description updated with dependency lifecycle, schema 19 outbox, CLI routes, and acceptance limits.
 - No changes to dev, verify, or main; no legacy branch deletion or archive.
+
+
+## 33. Outbox lease precision and stale-worker fencing — 2026-12-16
+
+A deeper source review identified and corrected two Outbox lease concerns on the migration branch:
+
+- Lease cutoff and expiry values now use fixed-width UTC microsecond timestamps, avoiding mixed-width ISO text ordering in SQLite's lexicographic lease comparisons.
+- The publisher exception path now checks whether its lease-token-guarded update changed exactly one row. A worker whose lease was reclaimed reports LEASE_LOST instead of reporting a PENDING/FAILED transition it did not perform.
+- Added an authored regression for fixed-width whole-second/fractional-second timestamp ordering. It is NOT RUN.
+- Updated EXECUTION_OUTBOX_RECOVERY.md and HANDLER_SEMANTICS_REVIEW.md section 43.
+
+This does not establish multi-process concurrency correctness or filesystem crash durability. No tests, CI, generators, --check commands, or migrations were run. External consumer persistent request-ID deduplication and durable retry of premature signed receipts remain consumer-side requirements, not implemented behavior in this repository.
