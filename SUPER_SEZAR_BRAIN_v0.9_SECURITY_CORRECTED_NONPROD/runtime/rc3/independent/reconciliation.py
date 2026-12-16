@@ -574,6 +574,9 @@ def _input_manifest(conn, body, kind, correction_id, object_id, impact):
         locations = list(_evidence_locations(inputs["inputs"], inputs["kind"]))
     predecessors = set(impact["original_evidence_ids"])
     replacement = impact["replacement_id"]
+    if not replacement:
+        raise ValueError("recalculation requires a current replacement evidence record")
+    require_current(conn, replacement)
     lineage = _effective_lineage(conn, locations, impact["company"])
     substitutions = [{"path": list(path), "original": identifier, "replacement": terminal, "lineage": chain}
                      for (path, identifier), (terminal, chain) in zip(locations, lineage) if chain]
