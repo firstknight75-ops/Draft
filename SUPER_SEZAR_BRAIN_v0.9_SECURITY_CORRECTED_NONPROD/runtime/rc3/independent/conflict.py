@@ -3,6 +3,7 @@ from decimal import localcontext
 from graphlib import CycleError, TopologicalSorter
 
 from .intelligence import Intelligence, number, record_snapshot_successor, snapshot
+from .value_time import value_time_contract, utc_instant
 
 
 def dependency_components(graph):
@@ -47,7 +48,9 @@ class ConflictEngine(Intelligence):
     CLASSIFICATIONS = {"HARD", "SOFT"}
 
     def evaluate(self, actor, company, horizon, capacity, issues, relationships,
-                 policy_version, context_version, strategy_snapshot_id=None, previous_version=None):
+                 policy_version, context_version, strategy_snapshot_id=None, previous_version=None,
+                 period_start=None, period_end=None, effective_at=None,
+                 value_unit=None, value_basis="NET_INCREMENTAL_VALUE"):
         self._scope(actor, company)
         if (not isinstance(horizon, str) or not horizon.strip()
                 or not isinstance(policy_version, str) or not policy_version.strip()
@@ -56,6 +59,7 @@ class ConflictEngine(Intelligence):
                 or not isinstance(issues, dict) or not 1 <= len(issues) <= 250
                 or not isinstance(relationships, list) or len(relationships) > 2000):
             raise ValueError("explicit bounded conflict scope and versioned inputs are required")
+        value_contract = value_time_contract(period_start, period_end, effective_at, value_unit, value_basis)
         previous = self.read(actor, previous_version) if previous_version is not None else None
         if previous and (previous["kind"] != "conflict_diagnostics/v1"
                          or previous["company"] != company
@@ -79,7 +83,8 @@ class ConflictEngine(Intelligence):
             normalized = {}
             for key, row in sorted(issues.items()):
                 if (not isinstance(key, str) or not key.strip() or not isinstance(row, dict)
-                        or row.keys() != {"value", "priority", "resources", "objectives"}
+                        or row.keys() - {"value", "priority", "resources", "objectives", "value_unit", "value_basis", "value_period"}
+                        or not {"value", "priority", "resources", "objectives"}.issubset(row)
                         or type(row["priority"]) is not int or not 0 <= row["priority"] <= 100
                         or not isinstance(row["resources"], dict)
                         or row["resources"].keys() - limits.keys()
@@ -89,9 +94,15 @@ class ConflictEngine(Intelligence):
                 resources = {name: number(amount) for name, amount in row["resources"].items()}
                 if any(amount < 0 for amount in resources.values()):
                     raise ValueError("resource demand cannot be negative")
+                if value_contract is not None and any(row.get(field) != expected for field, expected in (
+                        ("value_unit", value_contract["value_unit"]),
+                        ("value_basis", value_contract["value_basis"]), ("value_period", horizon))):
+                    raise ValueError("conflict issue value unit, basis or period differs from snapshot contract")
                 normalized[key] = {"value": number(row["value"], signed=True),
                                    "priority": row["priority"], "resources": resources,
                                    "objectives": sorted(set(row["objectives"]))}
+                if value_contract is not None:
+                    normalized[key].update({field: row[field] for field in ("value_unit", "value_basis", "value_period")})
 
             graph = {key: set() for key in normalized}
             parsed = []
@@ -115,8 +126,8 @@ class ConflictEngine(Intelligence):
                                for field in ("source", "version", "scope", "valid_from", "valid_to",
                                              "left", "right"))
                         or relation["left"] not in normalized or relation["right"] not in normalized
-                        or relation["valid_from"] > horizon
-                        or (relation["valid_to"] != "*" and relation["valid_to"] < horizon)):
+                        or (value_contract is None and (relation["valid_from"] > horizon
+                            or (relation["valid_to"] != "*" and relation["valid_to"] < horizon)))):
                     raise ValueError("invalid or out-of-scope conflict relationship")
                 if relation["relationship_id"] in relationship_ids:
                     raise ValueError("duplicate conflict relationship identifier")
@@ -231,7 +242,14 @@ class ConflictEngine(Intelligence):
                     blocked.setdefault(key, []).append({"type": "RESOURCE_CAPACITY",
                                                         "resource": conflict["resource"],
                                                         "conflict_issues": conflict["issues"]})
-            policy_definition = {"horizon": horizon, "capacity": capacity,
+            if value_contract is not None:
+                instant = utc_instant(effective_at, "effective_at")
+                for relation in parsed:
+                    start = utc_instant(relation["valid_from"], "valid_from")
+                    end = None if relation["valid_to"] == "*" else utc_instant(relation["valid_to"], "valid_to")
+                    if instant < start or (end is not None and instant > end):
+                        raise ValueError("conflict relationship is not effective at the declared UTC instant")
+            policy_definition = {"horizon": horizon, "value_time_contract": value_contract, "capacity": capacity,
                                  "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
                                  "strategy_snapshot_id": strategy_snapshot_id,
                                  "context_version": context_version}
@@ -267,7 +285,7 @@ class ConflictEngine(Intelligence):
                        sorted(capacity_conflicts, key=lambda item: item["resource"])]
                 )
             }
-            inputs = {"horizon": horizon, "company": company, "capacity": capacity,
+            inputs = {"horizon": horizon, "company": company, "value_time_contract": value_contract, "capacity": capacity,
                       "issues": issues, "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
                       "policy_version": policy_version or fingerprint(["unapproved-conflict-policy/v1", company, policy_definition]),
                       "context_version": context_version,
