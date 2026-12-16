@@ -7,7 +7,7 @@
 
 ## 1. Current branch delta
 
-The branch is eight commits ahead of the migration base and contains four changed paths:
+The branch is nine commits ahead of the migration base and contains four changed paths:
 
 | File | Change | Purpose |
 |---|---|---|
@@ -42,7 +42,7 @@ No schema file or migration was changed. Schema 18 and schema 19 remain untouche
 
 ## 3. Authored tests (NOT RUN)
 
-The Exact Input suite adds eight cases:
+The Exact Input suite adds eight cases (copied from the historical branch; current-line compatibility is not yet established):
 - additional evidence rejection;
 - nested location/order/multiplicity;
 - legacy unbound request rejection;
@@ -52,7 +52,7 @@ The Exact Input suite adds eight cases:
 - competing manifests and identical content under concurrent writers;
 - exact-comparison failure and retry-key availability.
 
-The R3 lineage suite adds nine cases:
+The R3 lineage suite adds nine cases (copied from the historical branch; current-line compatibility is not yet established):
 - three successive corrections and preserved intermediate identities;
 - controlled multi-predecessor coalescence;
 - multiple forecast corrections with calendar inputs preserved;
@@ -78,7 +78,7 @@ This is a first source port, not final acceptance. Before requesting test author
 7. Latest request semantics: confirm all legacy and current request event shapes and ensure malformed newer requests cannot be bypassed.
 8. Generation and receipt lifecycle: ensure generation events are transactionally emitted after output persistence and that each receipt is bound to the same latest request and manifest digest.
 9. Transaction manager: review outer COMMIT, nested RELEASE, rollback failure, wrapper close failure and direct-handle disposal paths.
-10. Historical data: confirm old requests without manifests remain unbound and cannot be silently upgraded.
+10. Historical data: confirm old requests without manifests remain unbound and cannot be silently upgraded.\n11. Cross-tenant malformed history: the lineage reader validates correction-event structure before it can always determine whether a malformed row belongs to another company. A malformed foreign-tenant correction may therefore fail closed for a current-tenant operation; refine attribution without allowing malformed current-tenant history to be skipped.\n12. Correction-event compatibility: `_effective_lineage` currently requires exactly one impact record for each established correction and the current contract marker. Verify this against the full retained journal history before considering backward compatibility closed.\n13. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
 
 ## 5. Safety status
 
@@ -94,4 +94,4 @@ This is a first source port, not final acceptance. Before requesting test author
 - Branches deleted, archived, renamed, rebased or force-updated: **NONE**.
 - Independent acceptance: **NOT PERFORMED**.
 
-The implementation branch is a review candidate only. Do not merge it into the migration branch until the unresolved review items are closed and the user explicitly authorizes the required test execution and acceptance process.
+The implementation branch is a review candidate only. PR #16 is OPEN / DRAFT / unmerged and targets the migration branch; it is stacked on PR #13 and must not be merged independently. Do not merge it into the migration branch until the unresolved review items are closed and the user explicitly authorizes the required test execution and acceptance process.
