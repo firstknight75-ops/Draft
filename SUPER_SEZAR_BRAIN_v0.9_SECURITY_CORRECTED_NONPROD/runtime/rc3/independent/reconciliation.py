@@ -314,6 +314,7 @@ def _calculation_company(conn, object_id, kind):
         except (TypeError, ValueError) as exc:
             raise ValueError("affected calculation snapshot is malformed") from exc
         if (fingerprint(body) != object_id or body.get("company") != row["company"]
+                or body.get("kind") != row["kind"]
                 or not isinstance(row["company"], str) or not row["company"]):
             raise ValueError("affected calculation snapshot identity or company mismatch")
         return row["company"]
@@ -507,11 +508,14 @@ def _affected_calculations(conn, predecessors, company, pending_correction=None)
         if table is None:
             continue
         identifier = obj["object_id"]
-        body = json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (identifier,)).fetchone()[0])
-        if fingerprint(body) != identifier:
-            raise ValueError("affected calculation content does not match its identity")
         if _calculation_company(conn, identifier, obj["kind"]) != company:
             continue
+        row = conn.execute(f"SELECT body FROM {table} WHERE id=?", (identifier,)).fetchone()
+        if row is None:
+            raise ValueError("affected calculation is missing")
+        body = json.loads(row["body"])
+        if fingerprint(body) != identifier:
+            raise ValueError("affected calculation content does not match its identity")
         inputs = _calculation_inputs(body, obj["kind"])
         if inputs is None:
             continue
@@ -691,6 +695,9 @@ def _recalculation_request_details(row, details=None):
             or not details["replacement_evidence_id"]
             or details.get("output_kind") not in {"snapshot", "forecast"}
             or not isinstance(manifest, dict) or manifest.get("lineage_version") != 1
+            or manifest.get("kind") != details.get("output_kind")
+            or manifest.get("replacement") != details.get("replacement_evidence_id")
+            or manifest.get("object_id") != details.get("object_id")
             or not isinstance(digest, str) or fingerprint(manifest) != digest):
         raise ValueError("malformed recalculation input manifest")
     return details
@@ -736,14 +743,14 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
     latest = {}
     requests = []
     for row in rows:
+        review = _recalculation_review_details(row)
+        if review["action"] != "request_recalculation":
+            continue
         impact_records = bodies(conn, "evidence_impact", row["reference"])
         if len(impact_records) == 1 and impact_records[0].get("company") != brain.company:
             continue
         if len(impact_records) != 1:
             raise ValueError("recalculation request has missing or ambiguous company-scoped impact")
-        review = _recalculation_review_details(row)
-        if review["action"] != "request_recalculation":
-            continue
         details = _recalculation_request_details(row, review)
         if impact_records[0].get("correction_id") != row["reference"]:
             raise ValueError("recalculation request impact identity mismatch")
@@ -1063,14 +1070,14 @@ class Reconciliation:
             "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' ORDER BY sequence DESC"
         )
         for row in rows:
+            review = _recalculation_review_details(row)
+            if review["action"] != "request_recalculation":
+                continue
             impact_records = bodies(conn, "evidence_impact", row["reference"])
             if len(impact_records) == 1 and impact_records[0].get("company") != company:
                 continue
             if len(impact_records) != 1:
                 raise ValueError("recalculation request has missing or ambiguous company-scoped impact")
-            review = _recalculation_review_details(row)
-            if review["action"] != "request_recalculation":
-                continue
             details = _recalculation_request_details(row, review)
             if impact_records[0].get("correction_id") != row["reference"]:
                 raise ValueError("recalculation request impact identity mismatch")
