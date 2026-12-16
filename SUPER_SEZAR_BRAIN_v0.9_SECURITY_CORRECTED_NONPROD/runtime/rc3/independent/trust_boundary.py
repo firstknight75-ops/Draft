@@ -254,7 +254,7 @@ def attest_artifact_sequence(connection, from_schema):
     ).fetchone()
     if existing is not None:
         raise TrustBoundaryError("artifact sequence migration attestation already exists")
-    from .util import now_iso
+    from rc3.util import now_iso
     connection.execute(
         "INSERT INTO general_artifact_sequence_attestation "
         "(id,from_schema,artifact_count,artifact_digest,learning_digest,created_at) "
