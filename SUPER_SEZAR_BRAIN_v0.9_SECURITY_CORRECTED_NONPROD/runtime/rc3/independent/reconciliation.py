@@ -264,7 +264,7 @@ def calculation_scope(body, kind):
                     "moving-average-daily/v1", "linear-trend-daily/v1", "weekly-seasonal-naive/v1"
                 }
                 or type(window) is not int or not 1 <= window <= 90
-                or (publication is not None and not isinstance(publication, dict))
+                or (publication is not None and not ((isinstance(publication, str) and publication) or isinstance(publication, dict)))
                 or series_kind not in (None, "business_actual", "entity_observation")
                 or len(forecast) > 90):
             return None
