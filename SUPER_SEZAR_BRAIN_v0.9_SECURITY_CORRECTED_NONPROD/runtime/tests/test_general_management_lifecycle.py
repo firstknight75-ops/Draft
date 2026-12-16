@@ -991,7 +991,7 @@ class ManagementAcceptance(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "learning-concurrency.sqlite"
             first = sqlite3.connect(database, timeout=5, isolation_level=None)
-            second = sqlite3.connect(database, timeout=5, isolation_level=None)
+            second = sqlite3.connect(database, timeout=5, isolation_level=None, check_same_thread=False)
             first.row_factory = sqlite3.Row
             second.row_factory = sqlite3.Row
             self.addCleanup(first.close)
