@@ -1365,7 +1365,7 @@ class ManagementAcceptance(unittest.TestCase):
         from unittest.mock import patch
         from rc3.independent.store import Brain
         from rc3.independent.governance_queue import GovernanceQueue
-        from rc3.independent.execution_adapter import ExecutionOutbox, FileOutbox
+        from rc3.independent.execution_adapter import FileOutbox
 
         decision, _ = self.prepare("outbox-crash-recovery")
         self.apply("approver", "outbox-crash-recovery", "approve", 2,
@@ -1409,15 +1409,14 @@ class ManagementAcceptance(unittest.TestCase):
                 "UPDATE execution_outbox SET lease_expires_at='2000-01-01T00:00:00Z' "
                 "WHERE request_id=?", (request_id,))
 
-        recovered = ExecutionOutbox(brain).drain("auditor", request_id=request_id, limit=1)
+        recovered = self.call("auditor", "execution_outbox_drain",
+                              {"request_id": request_id, "limit": 1})
         self.assertEqual(recovered["items"][0]["state"], "PUBLISHED")
         self.assertEqual(len(list(self.outbox.glob("*.json"))), 1)
         self.assertEqual(published_file.read_bytes(), original_bytes)
-        status = ExecutionOutbox(brain).status("auditor", request_id)[0]
-        self.assertEqual(status["state"], "PUBLISHED")
-        self.assertEqual(status["attempts"], 2)
-        cli_status = self.call("auditor", "execution_outbox_status", {"request_id": request_id})
-        self.assertEqual(cli_status[0]["state"], "PUBLISHED")
+        status = self.call("auditor", "execution_outbox_status", {"request_id": request_id})
+        self.assertEqual(status[0]["state"], "PUBLISHED")
+        self.assertEqual(status[0]["attempts"], 2)
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             with self.assertRaises(sqlite3.IntegrityError):
                 conn.execute(
