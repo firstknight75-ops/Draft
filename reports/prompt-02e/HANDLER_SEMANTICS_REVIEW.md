@@ -1,0 +1,119 @@
+# 02E Handler Semantics Review — Source-Level Classification
+
+**Overall status: PARTIAL SOURCE REVIEW. This is not runtime acceptance.**
+
+This review distinguishes the shared CLI boundary, handler-level checks, durable
+state transitions, and effects that cross the SQLite transaction boundary.
+Only behavior directly visible in the current source is described. Unreviewed
+routes remain unresolved; no generated inventory field is promoted to PASS by
+this document.
+
+## 1. Shared CLI boundary
+
+The CLI entry point verifies the configured principal token, binds the principal
+to the deployment company, checks entitlements for non-governance operations,
+enforces configured MFA, opens the company-bound Brain, and verifies the local
+trust workspace before dispatch. Protected operations are blocked by
+`Governance.protected` unless invoked through the governed execution path.
+
+These are outer controls. They do not replace handler-level role checks,
+company checks, evidence eligibility, source authority, revision validation,
+or transaction semantics.
+
+## 2. Reviewed high-impact route families
+
+| Route family | Handler-level controls | Evidence / integrity | Transaction and state boundary | Classification |
+|---|---|---|---|---|
+| Recommendation | Operator role; company-bound Brain; current decision and policy dependencies. | Evidence scope, source authority where required, policy/current-object checks. Idempotent replay validates actor/scope/request fingerprint/decision checksum/journal receipt. | Decision, journal event and schema-18 idempotency receipt commit together. | SOURCE-REVIEWED |
+| Performance analysis | Operator, reviewer, auditor via `Intelligence._scope`. | Distinct evidence IDs, performance kind, company, eligibility and source authority. | Snapshot calculation and persistence in a DB transaction. | SOURCE-REVIEWED |
+| Forecast creation | Operator. | Forecast series kind, company, evidence/source authority, date continuity, model/window/horizon and publication selection. | Forecast persistence, event and recalculation attestation share a DB transaction. | SOURCE-REVIEWED |
+| Portfolio evaluation | Operator, reviewer, auditor via inherited intelligence scope. | Revalidates decision evidence, value/time contracts, resources, dependencies, current context and strategic-scenario provenance. | Evaluation and snapshot publication are transactional; allocation eligibility remains gated by policy approval and decision constraints. | SOURCE-REVIEWED |
+| Schedule evaluation | Operator, reviewer, auditor via inherited intelligence scope. | Revalidates initiative evidence; supplied portfolio must match company, context, initiative set and decision values/resources/evidence/dependencies. | Search and snapshot persistence are transactional. A schedule is not an execution authorization. | SOURCE-REVIEWED |
+| Evidence-impact review | Reviewer; company-bound audited storage at schema 9 or later. | Exact correction/object relationship, current replacement evidence, valid output fingerprint/kind, dependency edge, calculation scope and post-request generation receipt. | Review/idempotency journal events are transactional. This handler records review; it does not generate the replacement calculation. | SOURCE-REVIEWED |
+| Decision workflow | Role determined by transition; draft is operator-only, supersede reviewer-only. | Exact payload/revision, company-scoped current evidence, source authority; execution evidence is bound to decision checksum when required; outcome requires a closed measured case. | Public apply method wraps event, state transition and journal receipt in one DB transaction. Event replay is fingerprint-bound. | SOURCE-REVIEWED |
+| Management queue | Enqueue role is derived from the action registry; worker is auditor-only; action role is rechecked by Management.apply. | Company-bound queue, bounded payload, event digest, predecessor same-company/same-issue, issue/decision integrity, current dependencies and action-specific evidence. | Queue event, issue transition and journal event share SQLite transaction/savepoint boundaries, except filesystem publication described below. | SOURCE-REVIEWED WITH EXTERNAL-BOUNDARY QUALIFICATION |
+
+## 3. Management lifecycle action-by-action review
+
+The action registry defines the following roles and transitions:
+
+| Action | Required role | Handler-level guard / resulting effect |
+|---|---|---|
+| open | operator | Reads a company-bound analytical snapshot; validates classification, severity, dimensions, dates and evidence coverage; creates the issue. |
+| propose | operator | Requires a same-company strategic scenario, explicit inaction alternative, matching evidence and measurement contract; optional forecast and integrated conflict/portfolio/schedule lineage are checked. Creates an immutable decision proposal and revision. |
+| approve | reviewer | Reviewer must differ from proposer; decision hash must match; integrated strategy/conflict/portfolio/schedule must remain current and eligible; interest conflicts are screened when configured. |
+| reject | reviewer | Reviewer must differ from proposer; decision hash must match; records rejection and clears the active decision link. |
+| assign | reviewer | Requires an approved decision, unconflicted reviewer when configured, a valid operator owner, nonempty bounded responsibilities and deadline not preceding approval. |
+| request | operator (assigned owner) | Requires assigned owner, supported file-outbox adapter and unexpired assignment; persists immutable request and execution row. |
+| dispatch | auditor | Revalidates decision alternatives and interest declarations, checks deadline, publishes the immutable request file, then records dispatch time. |
+| acknowledge | operator (assigned owner) | Verifies signed executor receipt, request/decision binding, chronology, issuer authority and deadline. |
+| claim | operator (assigned owner) | Verifies signed executor claim, chronology and continuity of external reference. |
+| corroborate | operator (assigned owner) | Requires a distinct observer key and observation reference from both executor phases. |
+| measure | operator (assigned owner) | Requires the complete receipt chain, signed responsibility-level execution report and independent confirmation for the new lifecycle; checks actual evidence, period, subject, unit, external-factor evidence and portfolio lineage. |
+| close | reviewer | Requires current measured outcome and records the outcome review; interest screening applies when configured. |
+| learn | operator (assigned owner) | Requires the exact reviewed outcome, current outcome evidence and (for integrated decisions) a matching decision-quality input snapshot. Creates an advisory proposal, not an automatic policy change. |
+| approve_learning | reviewer | Must differ from proposer; validates exact outcome/review chain, quality snapshot integrity and outcome evidence. |
+| publish_learning | reviewer | Revalidates proposal, approval, evidence and prior active-lesson baseline before changing the active advisory lesson. |
+| rollback_learning | reviewer | Only rolls back the currently active proposal and restores its recorded predecessor or removes the active lesson. |
+
+## 4. Filesystem outbox: exact transaction semantics and remaining condition
+
+`FileOutbox.publish` writes a canonical request to a private directory using a
+temporary file, file `fsync`, atomic hard-link creation and directory `fsync`.
+The target filename is derived from the immutable request ID. If the file
+already exists, the implementation checks that its bytes exactly match the
+same canonical envelope and returns the original file timestamp. A conflicting
+file fails closed.
+
+The publication is a filesystem side effect and is **not rolled back by a
+SQLite rollback**. This is intentionally recoverable at the publisher boundary:
+if a worker is interrupted after the file is created but before the database
+transaction commits, a retry with the same request ID and exact envelope
+reuses the existing file rather than creating a second file.
+
+This is not a distributed atomic commit and does not prove exactly-once
+consumption by an external executor. The external consumer must deduplicate by
+request ID and reject a different payload for an already-seen ID. The current
+source review does not establish that a deployed consumer implements this
+contract, nor does it provide a crash-injection acceptance result. Therefore
+the external dispatch path remains **AT-LEAST-ONCE PUBLICATION WITH
+IDEMPOTENT REQUEST ID**, not an exactly-once execution guarantee.
+
+The queue retries dispatch `OSError` failures up to its configured attempt
+limit. Other validation/permission failures become terminal queue outcomes.
+A source-level test already exercises retry after an unavailable outbox
+directory, but no tests have been run in this workstream.
+
+## 5. CLI dispatch reconciliation boundary
+
+The public CLI contract contains 100 declared operation names. The entry point
+routes them through direct branches, operation maps, prefix-specific handler
+maps, or the generic operation map. The special `event_submit` route is a
+lambda branch and must be recognized as such by route analysis; a simplistic
+regular-expression scan of direct `if operation == ...` and dictionary entries
+will falsely report it missing. The `evidence_*` and `detection_*` families
+also require prefix-map inspection rather than direct-branch matching.
+
+This review does not claim a complete 100/100 handler audit. The route catalogue
+and generated inventory remain the authoritative discovery artefacts; each
+route's handler-level semantics must be separately classified before the
+remaining unresolved inventory fields can be closed.
+
+## 6. Remaining 02E gaps
+
+1. Complete the handler-level review for all declared CLI operations and all
+   dynamic registry routes, including read-only and mutating routes.
+2. Review management side effects with a crash point after durable file
+   publication and before SQLite commit; verify external consumer request-ID
+   deduplication and conflicting-payload rejection.
+3. Reconcile route declarations, direct dispatch, prefix dispatch and
+   operation-map targets against current source using the 02E/02G generator
+   after explicit authorization to execute it.
+4. Keep authority, evidence applicability, transaction and side-effect fields
+   unresolved where source evidence is insufficient. A route link alone is not
+   proof of handler behavior.
+5. Obtain current-source generated outputs and separately authorized tests,
+   negative-case runs and CI before acceptance.
+
+**Result: PARTIAL SOURCE REVIEW.** No test, generator, `--check`, CI, merge,
+or production action is represented as completed by this document.
