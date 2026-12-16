@@ -695,10 +695,17 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
     latest = {}
     requests = []
     for row in rows:
+        impact_records = bodies(conn, "evidence_impact", row["reference"])
+        if len(impact_records) == 1 and impact_records[0].get("company") != brain.company:
+            continue
+        if len(impact_records) != 1:
+            raise ValueError("recalculation request has missing or ambiguous company-scoped impact")
         review = _recalculation_review_details(row)
         if review["action"] != "request_recalculation":
             continue
         details = _recalculation_request_details(row, review)
+        if impact_records[0].get("correction_id") != row["reference"]:
+            raise ValueError("recalculation request impact identity mismatch")
         object_id = details["object_id"]
         if object_id not in latest:
             latest[object_id] = row["sequence"]
@@ -1005,15 +1012,22 @@ class Reconciliation:
         with self.brain.db.transaction() as conn:
             return self._impact(conn, correction_id)
 
-    def _latest_recalculation_request(self, conn, object_id):
+    def _latest_recalculation_request(self, conn, object_id, company):
         rows = conn.execute(
             "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' ORDER BY sequence DESC"
         )
         for row in rows:
+            impact_records = bodies(conn, "evidence_impact", row["reference"])
+            if len(impact_records) == 1 and impact_records[0].get("company") != company:
+                continue
+            if len(impact_records) != 1:
+                raise ValueError("recalculation request has missing or ambiguous company-scoped impact")
             review = _recalculation_review_details(row)
             if review["action"] != "request_recalculation":
                 continue
             details = _recalculation_request_details(row, review)
+            if impact_records[0].get("correction_id") != row["reference"]:
+                raise ValueError("recalculation request impact identity mismatch")
             if details["object_id"] == object_id:
                 return row
         return None
@@ -1044,7 +1058,7 @@ class Reconciliation:
                 replacement = impact["replacement_id"]
                 if not replacement:
                     raise ValueError("existing replacement evidence and recorded request required")
-                latest = self._latest_recalculation_request(conn, object_id)
+                latest = self._latest_recalculation_request(conn, object_id, self.brain.company)
                 if latest is None or latest["reference"] != correction_id:
                     raise ValueError("existing replacement evidence and recorded request required")
                 request = _recalculation_request_details(latest)
