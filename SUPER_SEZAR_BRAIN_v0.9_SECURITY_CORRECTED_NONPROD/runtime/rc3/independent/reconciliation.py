@@ -372,7 +372,34 @@ def _effective_lineage(conn, locations, company, pending_correction=None):
             event = json.loads(row["details"])
         except (TypeError, ValueError) as exc:
             raise ValueError("malformed evidence correction journal event") from exc
-        if (not isinstance(event, dict) or event.get("contract") != DOMAIN
+        if not isinstance(event, dict):
+            raise ValueError("malformed evidence correction journal event")
+
+        impacts = bodies(conn, "evidence_impact", row["reference"])
+        if not impacts and pending_correction is not None and row["reference"] == pending_correction["correction_id"]:
+            impact = pending_correction
+        elif len(impacts) == 1 and impacts[0].get("company") != company:
+            # An intact impact record gives authoritative tenant attribution;
+            # unrelated tenants' correction details are outside this traversal.
+            continue
+        elif len(impacts) == 0:
+            predecessors = event.get("predecessor_ids")
+            if not isinstance(predecessors, list) or not predecessors:
+                raise ValueError("unattributable malformed evidence correction event")
+            owners = {_lineage_evidence_any_company(conn, item)["data"]["company"]
+                      for item in predecessors if isinstance(item, str) and item}
+            if owners and owners == {company}:
+                raise ValueError("evidence correction has missing impact record")
+            if owners and company not in owners:
+                continue
+            raise ValueError("ambiguous cross-company correction predecessor set")
+        else:
+            owners = {item.get("company") for item in impacts}
+            if owners and owners == {next(iter(owners))} and company not in owners:
+                continue
+            raise ValueError("evidence correction has duplicate impact records")
+
+        if (event.get("contract") != DOMAIN
                 or not isinstance(row["reference"], str) or not row["reference"]
                 or not isinstance(event.get("predecessor_ids"), list)
                 or not event["predecessor_ids"]
@@ -390,24 +417,6 @@ def _effective_lineage(conn, locations, company, pending_correction=None):
         replacement = event.get("replacement_id")
         if replacement is not None and (not isinstance(replacement, str) or not replacement):
             raise ValueError("malformed evidence correction replacement")
-        impacts = bodies(conn, "evidence_impact", row["reference"])
-        if not impacts and pending_correction is not None and row["reference"] == pending_correction["correction_id"]:
-            impact = pending_correction
-        elif len(impacts) == 1 and impacts[0].get("company") != company:
-            # Other tenants' corrections are outside this resolution scope.
-            continue
-        else:
-            if len(impacts) != 1:
-                predecessor_companies = set()
-                for predecessor in event["predecessor_ids"]:
-                    record = _lineage_evidence_any_company(conn, predecessor)
-                    predecessor_companies.add(record["data"]["company"])
-                if predecessor_companies and predecessor_companies == {company}:
-                    raise ValueError("evidence correction has missing or duplicate impact record")
-                if company not in predecessor_companies:
-                    continue
-                raise ValueError("cross-company correction predecessor set")
-            impact = impacts[0]
         if (impact.get("correction_id") != row["reference"]
                 or impact.get("company") != company
                 or impact.get("original_evidence_ids") != event["predecessor_ids"]
@@ -583,8 +592,11 @@ def _manifest_matches(conn, company, details, kind, body, correction_id):
             and manifest.get("predecessors") == sorted(set(manifest["predecessors"]))
             and stable(_expected_inputs(manifest)) == stable(_calculation_inputs(body, kind))):
         return False
-    impact = next(iter(bodies(conn, "evidence_impact", correction_id)), None)
-    if not impact or impact["company"] != company or not any(
+    impacts = bodies(conn, "evidence_impact", correction_id)
+    if len(impacts) != 1:
+        return False
+    impact = impacts[0]
+    if impact.get("company") != company or not any(
         item["object_id"] == manifest["object_id"] and item["kind"] == kind
         and item["recalculation_required"] for item in impact["objects"]
     ):
