@@ -165,3 +165,47 @@ Added `test_nested_cleanup_failure_poisoning_prevents_reconnect_inside_outer_tra
 - Complete the end-to-end source review of request idempotency and receipt replay semantics, including same-key/different-payload and stale replay behavior.
 - Verify test discovery/import conventions by source inspection only; do not execute discovery or tests.
 - Independent review and authorized test execution remain outstanding.
+
+
+## 7. Idempotency, stale replay, and producer-path review
+
+**Status:** SOURCE REVIEW COMPLETE FOR THE CURRENT REQUEST/RECEIPT IMPLEMENTATION; REGRESSION AUTHORED — NOT RUN.
+
+### Idempotency findings
+
+- `_replay()` is called inside the same `BEGIN IMMEDIATE` transaction as the new operation. The journal lookup by request ID returns the saved result for an identical digest and rejects reuse of the same ID with a different digest.
+- Competing receipt attempts with distinct request IDs are serialized by the SQLite write transaction. The second writer re-reads the latest request and sees the already-recorded receipt for that request.
+- Replaying an earlier receipt key after a newer recalculation request returns the original saved result without appending a new review or idempotency event. This is stable idempotency replay, not a new authorization of the stale calculation.
+- A different payload under the same request ID is rejected before any journal mutation.
+- Request creation, receipt creation, and their idempotency records are each written atomically. The existing exact-input tests inject failures at both event-write points and at commit.
+
+### Historical compatibility findings
+
+- The source deliberately classifies requests without a manifest as legacy/unbound. It does not synthesize a manifest or promote those events into valid receipts.
+- The exact-input suite contains a legacy-request regression proving a historical unbound request cannot be used to record a recalculation receipt.
+- The lineage reader filters foreign-company review history using the associated impact's company attribution before parsing the review payload. Ambiguous or malformed ownership is rejected rather than guessed.
+- No production database or representative historical journal export was available in this source-only review. Compatibility with every deployed historical event shape is therefore **NOT PROVEN**.
+
+### Producer-path review
+
+- Snapshot generation in `intelligence.py` calls `attest_recalculation` before leaving the same database transaction that persists the snapshot and normal generation event.
+- Forecast generation in `forecast.py` follows the same transaction-bound attestation pattern for persisted forecast versions.
+- This establishes the inspected producer paths; it does not establish coverage for future or uninspected producers. Any new producer of recalculation-eligible output must use the same transaction and attestation contract.
+
+### Additional authored regression
+
+Added `test_receipt_replay_remains_idempotent_after_newer_request`, covering:
+1. same request ID with a changed payload is rejected without writes;
+2. replay of an already-recorded receipt after a newer request returns the saved result without adding history;
+3. the newer request can still be satisfied by a fresh output and a new receipt key.
+
+This test is authored only and **NOT RUN**.
+
+### Review disposition
+
+- Request/receipt idempotency: SOURCE REVIEWED; targeted test authored.
+- Concurrent duplicate receipt: SOURCE REVIEWED; existing regression authored, not run.
+- Stale receipt replay: behavior explicitly characterized as stable idempotency replay; targeted regression authored.
+- Historical event compatibility: PARTIAL — legacy behavior covered by authored test; deployed-history sampling unavailable.
+- Producer atomicity: SOURCE REVIEWED for snapshot and forecast producers.
+- Transaction manager: SOURCE PATCHED for nested cleanup poisoning; full behavioral verification remains pending authorized test execution.
