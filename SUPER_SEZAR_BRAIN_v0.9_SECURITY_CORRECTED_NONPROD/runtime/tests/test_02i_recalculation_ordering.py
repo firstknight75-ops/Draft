@@ -262,5 +262,35 @@ class RecalculationOrderingTests(unittest.TestCase):
                         "aud", "ACME", [replacement], ["site"])
                 self.assertEqual(checkpoint(self.brain, "aud"), before)
 
+    def test_generation_receipts_reject_missing_blank_and_non_integer_fields(self):
+        malformed_receipts = (
+            {"request_sequence": True, "correction_id": "c", "object_id": "o",
+             "replacement_evidence_id": "r"},
+            {"request_sequence": 0, "correction_id": "c", "object_id": "o",
+             "replacement_evidence_id": "r"},
+            {"request_sequence": 1, "correction_id": "c", "object_id": " ",
+             "replacement_evidence_id": "r"},
+            {"request_sequence": 1, "correction_id": "c", "object_id": "o",
+             "replacement_evidence_id": ""},
+            {"request_sequence": 1, "correction_id": "c", "object_id": "o"},
+            "{not-json",
+        )
+        for index, details in enumerate(malformed_receipts):
+            with self.subTest(index=index):
+                correction, replacement, original = self.corrected_evidence(f"EDGE-{index}")
+                candidate = Intelligence(self.brain).performance(
+                    "aud", "ACME", [replacement], ["site"])
+                self.service.review_impact("rev", correction, f"edge-request-{index}", original,
+                                           "request_recalculation", "AUTH-REQUEST")
+                self.brain.event(self.brain.db.connection, "aud", "recalculation_generated",
+                                 candidate["version"], details)
+                before = checkpoint(self.brain, "aud")
+                with self.assertRaisesRegex(
+                    ValueError, "malformed recalculation generation journal event"
+                ):
+                    Intelligence(self.brain).performance(
+                        "aud", "ACME", [replacement], ["site"])
+                self.assertEqual(checkpoint(self.brain, "aud"), before)
+
 if __name__ == "__main__":
     unittest.main()
