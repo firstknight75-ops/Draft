@@ -7,7 +7,7 @@
 
 ## 1. Current branch delta
 
-The branch is nine commits ahead of the migration base and contains four changed paths:
+The branch is thirteen commits ahead of the migration base and contains five changed paths:
 
 | File | Change | Purpose |
 |---|---|---|
