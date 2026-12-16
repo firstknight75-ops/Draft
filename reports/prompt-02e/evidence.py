@@ -61,20 +61,18 @@ for path, tree in trees.items():
 
 contract = json.loads(Path("contracts/brain.cli.v1.schema.json").read_text())
 dispatch_path = Path("runtime/rc3/independent/__main__.py")
-dispatch = next(n for n in trees[dispatch_path].body if isinstance(n, ast.FunctionDef) and n.name == "invoke")
-cli_literals = {n.value: n.lineno for n in ast.walk(dispatch)
-                if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+invoke_node = next(n for n in trees[dispatch_path].body if isinstance(n, ast.FunctionDef) and n.name == "invoke")
 operations = contract["$defs"]["request"]["properties"]["operation"]["enum"]
 if not operations:
     raise ValueError("CLI request enum not found")
 for op in operations:
-    dispatch = cli_route_fields(op, DISPATCH_INDEX)
+    route_fields = cli_route_fields(op, DISPATCH_INDEX)
     route = DISPATCH_INDEX.get(op)
     inventory.append(dict(
         id=f"cli:{op}",
-        source=(dispatch["dispatch_source"] or f"{dispatch_path}:{dispatch.lineno}"),
+        source=(route_fields["dispatch_source"] or f"{dispatch_path}:{invoke_node.lineno}"),
         classification="CLI_DECLARED",
-        **dispatch,
+        **route_fields,
         authority="UNRESOLVED", evidence_gate="UNRESOLVED", transaction="UNRESOLVED",
         side_effect="UNRESOLVED", invocation="brain.cli/v1",
         limitation=("Exact CLI dispatch cross-reference found; handler authorization/evidence/side-effect semantics remain separate"
