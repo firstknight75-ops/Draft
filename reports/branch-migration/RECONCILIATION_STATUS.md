@@ -352,3 +352,16 @@ The package SHA256SUMS entries were refreshed for the database connector, the ne
 - PR metadata reports 27 changed files. GitHub currently reports `mergeable=false`; the reason is not established by this read and must not be treated as a confirmed source conflict or as resolved.
 - Targeted SHA-256 comparisons for the SQLite connector, SQLite test module, SQLite deployment document, operations guide, and expanded 02I test module all match their current `SHA256SUMS` entries.
 - No tests, generators, `--check`, CI, merges, branch deletions, or archive operations were performed.
+
+
+## 28. Selected 02E handler-level source review — 2026-12-16
+
+A new manual source review was added at `reports/prompt-02e/HANDLER_SEMANTICS_REVIEW.md` and linked from the operational entry-point inventory. It classifies selected high-impact routes: recommendation, performance analysis, forecasting, portfolio evaluation, schedule evaluation, evidence-impact review, decision workflow, and management queue. The review records handler-level role checks, company/evidence/integrity gates, transaction boundaries, and action-specific limitations.
+
+The review deliberately does not change generated CLI classifications from `UNRESOLVED` to PASS. It does not claim complete 02E coverage; management side effects and the remaining CLI/dynamic routes still require per-action review. No generator, `--check`, test, or CI was run.
+
+### GitHub read-back before this report-only commit
+
+- PR #13 was OPEN / DRAFT / unmerged; GitHub reported `mergeable=true`.
+- The branch compared as 100 commits ahead and 0 behind `dev`; merge base remained `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- GitHub reported 27 changed files at that read-back. The report update itself is a further documentation-only commit, so refresh branch counts/head before any promotion decision.
