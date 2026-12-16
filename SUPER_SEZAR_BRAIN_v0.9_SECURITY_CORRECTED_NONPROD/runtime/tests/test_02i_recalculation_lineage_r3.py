@@ -819,6 +819,14 @@ class RecalculationOrderingTests(unittest.TestCase):
             )
         self.assertEqual(checkpoint(self.brain, "aud"), before_stale)
 
+        before_stale_request = checkpoint(self.brain, "aud")
+        with self.assertRaisesRegex(ValueError, "SUPERSEDED"):
+            self.service.review_impact(
+                "rev", correction1, "chain-stale-request", original,
+                "request_recalculation", "AUTH-STALE-REQUEST",
+            )
+        self.assertEqual(checkpoint(self.brain, "aud"), before_stale_request)
+
         self.service.review_impact(
             "rev", correction2["correction_id"], "chain-request-2", original,
             "request_recalculation", "AUTH-REQUEST-2",
