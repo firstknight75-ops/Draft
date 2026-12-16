@@ -125,6 +125,15 @@ class RecalculationScopeTests(unittest.TestCase):
                          ["request_recalculation", "record_recalculation"])
 
 
+    def test_forecast_scope_accepts_registered_publication_identifier(self):
+        body = {
+            "subject": ["ACME", "P"], "series_kind": None, "training_end": "2026-12-12",
+            "window": 7, "model": "moving-average-daily/v1",
+            "model_publication": "a" * 64,
+            "forecast": [{"day": "2026-12-13", "units": "10"}],
+        }
+        self.assertIsNotNone(calculation_scope(body, "forecast"))
+
     def test_calculation_scope_rejects_malformed_or_incomplete_forecast_bodies(self):
         valid = {
             "subject": ["ACME", "P"], "series_kind": None, "training_end": "2026-12-12",
