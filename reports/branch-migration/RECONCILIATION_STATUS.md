@@ -310,3 +310,10 @@ The 02H test module now includes authored cases for malformed forecast bodies, r
 The Brain package manifest entries for the changed reconciliation source and 02H test module were recalculated from their exact UTF-8 contents. No tests, generators, `--check`, CI, or merge were performed.
 
 **Status: SOURCE + TESTS AUTHORED — NOT RUN.**
+
+
+## 24. 02H forecast numeric-domain guard — 2026-12-16
+
+Forecast calculation-scope validation now also rejects nonnumeric and non-finite forecast quantities. The 02H malformed-body cases include `NaN` and nonnumeric text in forecast units. This prevents structurally plausible but numerically invalid forecast artifacts from receiving a valid recalculation scope.
+
+The reconciliation source and 02H test manifest entries were refreshed from exact UTF-8 content. The changes remain unexecuted source and test definitions.
