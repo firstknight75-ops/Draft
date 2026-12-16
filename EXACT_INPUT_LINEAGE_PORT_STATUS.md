@@ -721,3 +721,60 @@ This is not fixed by the current backup verifier. The safe architectural correct
 - The crash regression models the pre-commit interruption by raising inside the transaction and verifies rollback/replay; it is not an OS-level kill test.
 - No production backup was restored. These are source changes and authored regressions only, not operational recovery acceptance.
 
+
+
+## 20. Learning lifecycle integrity — long-chain ordering and stale lesson restoration
+
+**Review date:** 2026-12-16  
+**Status:** SOURCE REVIEW COMPLETE — NO TESTS RUN — ORDERING DEFECT CONFIRMED — SCHEMA-LEVEL CORRECTION REQUIRED.
+
+### Lifecycle path reviewed
+
+Reviewed `Management.apply`, `learn`, `approve_learning`, `publish_learning`, `rollback_learning`, `_learning_chain`, `_active`, the learning dependency registration and currentness traversal, and the database verification hook.
+
+The source currently enforces several important controls:
+- Learning proposal creation requires the latest measured outcome and a review bound to that exact outcome.
+- Approval revalidates the proposal's outcome chain, reviewer separation, quality-snapshot integrity, and outcome evidence.
+- Publication rechecks the proposal/outcome chain, exact approval-to-proposal binding, reviewer separation, evidence, and the captured predecessor baseline.
+- Publication and rollback update the active index and append their immutable lifecycle artifact in the same caller-owned transaction.
+- Rollback only considers the immediate predecessor. It checks predecessor identity, company, classification, current outcome/review chain, dependency currentness, evidence validity, and existence of a publication record. A predecessor that fails those checks is not reactivated; the rollback records an empty restored pointer and `PREVIOUS_LESSON_NOT_CURRENT`.
+- The active pointer is reconstructed from publication/rollback history and compared with the mutable `active_issue_lessons` index. Backup verification invokes that reconstruction.
+
+### Confirmed ordering defect
+
+The lifecycle reconstruction in `Management._active` orders publication/rollback artifacts by `general_artifacts.rowid`. The generic `Management._latest` selector also orders artifacts by `rowid DESC`; it selects the latest learning proposal, approval, outcome measurement and other artifact kinds.
+
+The schema uses a TEXT artifact identifier rather than an `INTEGER PRIMARY KEY` rowid alias (the artifact insert contract is `INSERT OR IGNORE INTO general_artifacts VALUES (?,?,?,?,?)`). SQLite does not guarantee preservation of an implicit rowid as a durable application-level sequence for tables without an INTEGER PRIMARY KEY. Operations such as `VACUUM` or a table rebuild may change rowids.
+
+Consequences:
+1. A valid multi-publication / multi-rollback chain may be replayed in a different order and falsely fail as a broken predecessor chain.
+2. More seriously, if the reordered events happen to satisfy the chain checks differently, the reconstructed active lesson can be wrong.
+3. `_latest` may select a different proposal, approval or outcome measurement after a rebuild, changing which learning artifact the lifecycle treats as current.
+4. The online SQLite backup path preserving rowids does not solve the independent VACUUM/rebuild ordering problem.
+
+This means the current backup verifier is useful for detecting index drift against the order it sees, but cannot prove that the implicit rowid order is the historically correct lifecycle order after a database rebuild.
+
+### Required correction before lifecycle acceptance
+
+Do not patch this by sorting on timestamps, artifact IDs, lexical hashes, or JSON fields; none is a proven total causal order.
+
+The durable correction requires an explicit immutable monotonic artifact sequence (or a dedicated lifecycle event sequence with an equivalent ordering guarantee), assigned transactionally at artifact creation and used by:
+- `Management._active` for publication/rollback replay;
+- `Management._latest` for selecting latest artifacts;
+- management artifact history presentation where chronological order is claimed;
+- backup/restore verification and any replay/rebuild tooling.
+
+A schema migration must backfill existing artifacts in a deterministic legacy order, validate every reconstructed learning chain and active pointer, and fail closed if the legacy database cannot establish an unambiguous order. New writes must allocate the sequence atomically under the existing transaction/locking contract. The migration and compatibility behavior need dedicated authored regressions before any test execution is requested.
+
+### Other lifecycle observations
+
+- No source path was found that reactivates an invalid immediate predecessor during rollback; invalid predecessors are intentionally left inactive.
+- Proposal publication uses compare-and-set semantics against the captured predecessor, so competing stale proposals are rejected when they reach the serialized transition.
+- The current code does not recursively restore an older ancestor if the immediate predecessor is stale. This is the safer behavior; silently skipping ancestors would invent a new learning baseline.
+- The stale-lesson checks are based on currentness of the predecessor proposal and its linked outcome/review plus evidence validation. This review did not establish an independent, complete semantic re-evaluation of whether the lesson's recommendation remains beneficial under every changed business context; that remains a separate policy/quality question, not a reason to weaken the current fail-closed rollback rule.
+
+### Verification boundary
+
+- Source review only. No tests, CI, migrations, generators, `--check`, VACUUM, database rebuild, or production database operation was run.
+- No schema migration was made in this pass because the current branch's additive RC3 database wrapper does not own the base schema bootstrap; a safe correction must be designed against the actual migration runner and existing deployed schema versions, not improvised in the application layer.
+- Learning lifecycle is **NOT ACCEPTED** until the explicit sequence migration, legacy backfill, replay validation, and authorized regression execution are completed.
