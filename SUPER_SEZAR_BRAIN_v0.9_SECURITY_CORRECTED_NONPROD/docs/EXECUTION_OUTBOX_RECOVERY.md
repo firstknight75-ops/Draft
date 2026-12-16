@@ -31,7 +31,11 @@ new governance work and immediately after a successful dispatch commit.
   explicit auditor retry is required after review.
 
 Transient filesystem errors return the item to `PENDING`. A process interruption
-leaves `PUBLISHING`; after lease expiry another worker reclaims it.
+leaves `PUBLISHING`; after lease expiry another worker reclaims it. Lease creation
+and expiry timestamps use fixed-width UTC microsecond precision because SQLite
+compares their ISO-8601 text values lexicographically. Every completion or failure
+release is conditional on the exact lease token; a worker that lost ownership
+must report `LEASE_LOST` and must not change the reclaimed row.
 
 ## Crash windows
 
@@ -47,6 +51,11 @@ leaves `PUBLISHING`; after lease expiry another worker reclaims it.
    `PUBLISHED` and `sent_at`.
 5. **After SQLite acknowledgement:** subsequent drains do not republish a
    `PUBLISHED` item.
+6. **A publisher resumes after its lease was reclaimed:** it may finish the
+   immutable file publication, but its database acknowledgement/failure update
+   is fenced by the old lease token. It cannot overwrite the newer owner's state;
+   the current owner verifies/reuses the same request bytes and records the
+   durable acknowledgement.
 
 Temporary staging files are not valid exchange messages: consumers must scan
 only final `<64-lowercase-hex-request-id>.json` files. Staging files older than
@@ -77,6 +86,12 @@ after the file is durably published but before SQLite records the publication
 receipt, then checks that recovery reuses the same file and completes the
 database acknowledgement.
 
+An additional authored regression checks that whole-second and fractional-second
+lease timestamps have equal width and preserve chronological lexical ordering.
+The source also fences failure reporting on the current lease token, so a stale
+publisher reports `LEASE_LOST` rather than claiming it reset a row it no longer
+owns.
+
 No tests, CI, migration execution, or filesystem crash simulation have been
 run. This document describes the implementation contract and authored
-regression only; it is not runtime acceptance or production-readiness evidence.
+regressions only; it is not runtime acceptance or production-readiness evidence.
