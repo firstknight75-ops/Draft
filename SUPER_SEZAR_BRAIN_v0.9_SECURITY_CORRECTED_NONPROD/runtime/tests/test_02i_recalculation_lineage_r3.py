@@ -511,6 +511,38 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertEqual(output["replacement_output_id"], new["version"])
 
 
+    def test_withdrawn_evidence_routes_affected_forecast_to_human_review(self):
+        forecasts = Forecasts(self.brain)
+        days = [f"2026-12-{index:02d}" for index in range(1, 6)]
+
+        def ingest(day, units, source):
+            row = {"company": "ACME", "product": "WD", "day": day, "units": units}
+            return self.brain.ingest(
+                "op", "demand_actual", source, [row], {key: key for key in row}, "2026-12-13"
+            )["records"][0]
+
+        originals = [ingest(day, "10", "withdraw-forecast-original")["id"] for day in days]
+        forecast = forecasts.create("op", originals, 2, 2)
+        conflict = ingest(days[2], "20", "withdraw-forecast-challenger")
+        conflict_id = conflict["conflict_id"]
+        self.service.transition("rev", conflict_id, "withdraw-forecast-review", "review",
+                                "Reviewed", "AUTH", 0)
+        correction = self.service.transition(
+            "aud", conflict_id, "withdraw-forecast-correction", "withdraw", "Evidence withdrawn",
+            "AUTH", 1, effective_at=days[2] + "T00:00:00Z",
+        )
+        affected = next(
+            item for item in self.service.impacts("aud", correction["correction_id"])["objects"]
+            if item["object_id"] == forecast["version"]
+        )
+        self.assertEqual(affected["classification"], "REVIEW_REQUIRED")
+        self.assertFalse(affected["recalculation_required"])
+        with self.assertRaisesRegex(ValueError, "outside the applicable review scope"):
+            self.service.review_impact(
+                "rev", correction["correction_id"], "withdraw-forecast-request",
+                forecast["version"], "request_recalculation", "AUTH",
+            )
+
     def test_withdrawn_evidence_routes_affected_snapshot_to_human_review(self):
         original = self.ingest()
         snapshot = Intelligence(self.brain).performance("aud", "ACME", [original["id"]], ["site"])
