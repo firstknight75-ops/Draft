@@ -65,6 +65,7 @@ class Brain:
             if initialize:
                 with self.db.transaction() as connection:
                     legacy_artifact_baseline = None
+                    schema21_applied = False
                     version = connection.execute("PRAGMA user_version").fetchone()[0]
                     migrations = {0: SCHEMA, 1: SCHEMA.with_name("schema_v2.sql"),
                                   2: SCHEMA.with_name("schema_v3.sql"),
@@ -108,6 +109,8 @@ class Brain:
                         if version == 8:
                             audit_integrity.initialize(connection)
                         version = connection.execute("PRAGMA user_version").fetchone()[0]
+                        if version == 21:
+                            schema21_applied = True
                         if version == 20 and legacy_artifact_baseline is not None:
                             migrated = artifact_sequence_snapshot(connection)
                             if migrated["artifact_digest"] != legacy_artifact_baseline:
@@ -122,9 +125,7 @@ class Brain:
                             ])
                             if migrated_active_baseline != legacy_active_baseline:
                                 raise ValueError("schema 20 migration changed active learning pointers")
-                    if version == 21 and connection.execute(
-                            "SELECT 1 FROM general_artifact_sequence_attestation WHERE id=1"
-                    ).fetchone() is None:
+                    if schema21_applied:
                         from_schema = 19 if legacy_artifact_baseline is not None else 20
                         attest_artifact_sequence(connection, from_schema)
             else:
