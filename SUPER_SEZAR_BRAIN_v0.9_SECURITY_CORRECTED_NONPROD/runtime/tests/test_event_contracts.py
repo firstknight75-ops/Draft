@@ -897,20 +897,25 @@ class TypedEventContractTests(unittest.TestCase):
     def test_causal_recovery_preserves_terminal_explicit_dependency_conflict(self):
         from unittest.mock import patch
         from rc3.independent.typed_handlers import TypedEventHandlers
-        parent=self.envelope(event_id="mixed-parent",event_type="DataRequired",idempotency_key="mixed-parent-key",
+        parent=self.envelope(event_id="mixed-parent",event_type="DataRequired",idempotency_key="mixed-parent-key",priority=1,
             payload={"requirement_id":"REQ-MIXED-PARENT","entity_type":"product","entity_id":"P-MIXED-PARENT","evidence_kind":"demand_actual","details":{}})
-        child=self.envelope(event_id="mixed-child",event_type="DataRequired",idempotency_key="mixed-child-key",causation_id="mixed-parent",
+        child=self.envelope(event_id="mixed-child",event_type="DataRequired",idempotency_key="mixed-child-key",causation_id="mixed-parent",priority=2,
             payload={"requirement_id":"REQ-MIXED-CHILD","entity_type":"product","entity_id":"P-MIXED-CHILD","evidence_kind":"demand_actual","details":{}})
-        other=self.envelope(event_id="mixed-other",event_type="DataRequired",idempotency_key="mixed-other-key",
+        other=self.envelope(event_id="mixed-other",event_type="DataRequired",idempotency_key="mixed-other-key",priority=3,
             payload={"requirement_id":"REQ-MIXED-OTHER","entity_type":"product","entity_id":"P-MIXED-OTHER","evidence_kind":"demand_actual","details":{}})
         for event in (parent,child,other):self.inbox.enqueue_typed("operator",event)
-        with patch.object(TypedEventHandlers,"execute",side_effect=ValueError("forced other failure")):
-            self.assertEqual(self.inbox.step("auditor")["state"],"FAILED")
         edge=self.envelope(event_id="mixed-edge",event_type="DependencyChanged",idempotency_key="mixed-edge-key",actor_id="reviewer",priority=0,
             payload={"dependency_id":"mixed-other","dependent_event_id":"mixed-child","status":"COMPLETED"})
-        self.inbox.enqueue_typed("reviewer",edge);self.assertEqual(self.inbox.step("auditor")["state"],"COMPLETED")
-        child_state=self.inbox.status("auditor","mixed-child")
-        self.assertEqual(child_state["state"],"BLOCKED");self.assertEqual(child_state["reason"],"DEPENDENCY_TERMINAL_MISMATCH")
+        self.inbox.enqueue_typed("reviewer",edge)
+        self.assertEqual(self.inbox.step("auditor")["state"],"COMPLETED")
+        self.assertEqual(self.inbox.status("auditor","mixed-child")["state"],"WAITING_FOR_DEPENDENCY")
+        with patch.object(TypedEventHandlers,"execute",side_effect=ValueError("forced prerequisite failure")):
+            failed_parent=self.inbox.step("auditor")
+        self.assertEqual(failed_parent["event_id"],"mixed-parent");self.assertEqual(failed_parent["state"],"FAILED")
+        self.assertEqual(self.inbox.status("auditor","mixed-child")["reason"],"PREDECESSOR_FAILED")
+        with patch.object(TypedEventHandlers,"execute",side_effect=ValueError("forced explicit dependency failure")):
+            failed_other=self.inbox.step("auditor")
+        self.assertEqual(failed_other["event_id"],"mixed-other");self.assertEqual(failed_other["state"],"FAILED")
         self.assertEqual(self.inbox.retry("auditor","mixed-parent")["state"],"QUEUED")
         claim=self.inbox.worker_claim("auditor","mixed-parent-recovery",30);self.assertEqual(claim["event_id"],"mixed-parent")
         completed=self.inbox.worker_process("auditor",claim["event_id"],claim["worker_id"],claim["lease_token"])
