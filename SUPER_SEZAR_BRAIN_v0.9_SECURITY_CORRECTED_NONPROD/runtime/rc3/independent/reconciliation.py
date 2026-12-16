@@ -934,8 +934,12 @@ class Reconciliation:
                 })
         return {**report, "review_history": history, "calculation_transitions": transitions}
 
-    @staticmethod
-    def _latest_recalculation_request(conn, object_id):
+    def impacts(self, actor, correction_id):
+        self._scope(actor, "operator", "reviewer", "auditor")
+        with self.brain.db.transaction() as conn:
+            return self._impact(conn, correction_id)
+
+    def _latest_recalculation_request(self, conn, object_id):
         rows = conn.execute(
             "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' ORDER BY sequence DESC"
         )
@@ -947,28 +951,6 @@ class Reconciliation:
             if details["object_id"] == object_id:
                 return row
         return None
-
-    def impacts(self, actor, correction_id):
-        self._scope(actor, "operator", "reviewer", "auditor")
-        with self.brain.db.transaction() as conn:
-            return self._impact(conn, correction_id)
-
-    @staticmethod
-    def _latest_recalculation_request(conn, correction_id, object_id):
-        rows = conn.execute(
-            "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' "
-            "AND reference=? ORDER BY sequence DESC",
-            (correction_id,),
-        )
-        latest = None
-        for row in rows:
-            review = _recalculation_review_details(row)
-            if review["action"] != "request_recalculation":
-                continue
-            details = _recalculation_request_details(row, review)
-            if details["object_id"] == object_id and latest is None:
-                latest = row
-        return latest
 
     def review_impact(self, actor, correction_id, request_id, object_id, action, authorization_reference,
                       replacement_output_id=None):
