@@ -611,3 +611,46 @@ The earlier `test_rollback_does_not_reactivate_superseded_learning_basis` remain
 - The new ledger reconstruction is source-reviewed; persisted historical databases and older artifact variants have not been runtime-replayed.
 - The ordering contract currently relies on SQLite insertion order (`rowid`) for immutable `general_artifacts` records. If the schema later changes to a storage model without stable insertion order, the ledger needs an explicit monotonic lifecycle sequence.
 - This is not independent acceptance of the learning subsystem or production readiness.
+
+
+## 18. Learning publication/rollback concurrency and serialization
+
+**Review date:** 2026-12-16  
+**Status:** SOURCE REVIEW COMPLETE — NO ADDITIONAL SOURCE DEFECT CONFIRMED — CONCURRENCY REGRESSION AUTHORED — TESTS NOT RUN.
+
+### Execution path traced
+
+Traced the production command path:
+`management_step` → `GovernanceQueue.step` → `Rc3Database.transaction` → `GovernanceQueue._process` → `Management.apply` → `publish_learning` / `rollback_learning`.
+
+The governance queue selects the next queued event and processes it inside one database transaction. The same transaction includes issue revision validation, active lesson ledger validation, pointer mutation, lifecycle artifact insertion, and governance event completion.
+
+### Concurrency controls confirmed in source
+
+1. The outer transaction begins with SQLite `BEGIN IMMEDIATE`. This obtains the write reservation before queue selection and lifecycle processing, serializing competing writers across database connections/processes.
+2. A second queue worker cannot select/process against the pre-commit state while the first writer is processing. After the first commit, the next worker reads the committed lifecycle ledger and active index.
+3. `Management.apply` checks the issue stage and expected revision before executing a lifecycle transition. Duplicate or stale commands for the same issue cannot advance the same revision twice.
+4. Governance event identifiers are idempotent: the same identifier and digest return the existing event; reuse with a different digest is rejected.
+5. Publication performs a compare against the proposal's captured predecessor through `_active`. A competing proposal based on an older predecessor is rejected after the winner commits.
+6. Rollback verifies that the lesson being rolled back is still the active lesson. A concurrent publication that wins first makes the rollback stale; a rollback that wins first makes a competing proposal based on the displaced lesson stale.
+7. Lifecycle pointer updates and publication/rollback artifacts are part of the same transaction. A failure before commit rolls back both, avoiding a committed index-only or ledger-only transition.
+8. A lifecycle conflict is returned through the governance processor as a terminal validation failure (`DEAD`), not silently retried against a different baseline. A database lock/busy failure is not converted into a successful transition; transaction cleanup is delegated to the database transaction manager.
+
+### Regression authored
+
+Added `test_competing_learning_publications_serialize_and_reject_stale_baseline`:
+- uses two independent SQLite connections to the same temporary database;
+- holds a first `BEGIN IMMEDIATE` writer while a competing publisher attempts its transaction;
+- commits the first publication;
+- verifies the second transaction observes the newly active lesson and cannot use its stale captured predecessor;
+- then repeats the schedule with a rollback holding the write transaction while a competing successor publication waits;
+- verifies the successor observes the restored predecessor and cannot publish against the displaced lesson.
+
+This is a deterministic concurrency schedule, not a stress/load test. It is authored only and **NOT RUN**.
+
+### Review limits
+
+- No tests, CI, migrations, generators, `--check`, stress tests, or production database replay were run.
+- This confirms serialization through the governed queue path. Direct callers that bypass `GovernanceQueue` and invoke `Management.apply` with an unmanaged connection are outside the production command path reviewed here and must preserve the caller-owned transaction contract.
+- Cross-process lock timeout behavior and retry policy should be validated in the later authorized test phase on the supported deployment filesystem/database configuration.
+- No additional source change was required in this review.
