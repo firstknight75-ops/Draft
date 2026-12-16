@@ -8,7 +8,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 from rc3.independent.audit_integrity import checkpoint
-from rc3.independent.intelligence import Intelligence
+from rc3.independent.intelligence import Intelligence, require_current_snapshot
 from rc3.independent.data import fingerprint, stable
 from rc3.independent.forecast import Forecasts
 from rc3.independent.reconciliation import Reconciliation, _calculation_company, _effective_lineage, _evidence_locations, _expected_inputs, _recalculation_eligible, _recalculation_generation_event, _recalculation_request_details, _snapshot_recalculation_supported
@@ -771,6 +771,14 @@ class RecalculationOrderingTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "ambiguous merged evidence"):
             _expected_inputs(manifest)
+
+    def test_current_snapshot_guard_rejects_transitive_ineligible_evidence(self):
+        correction_id, replacement_id, original_snapshot = self.corrected_evidence()
+        self.assertTrue(correction_id)
+        self.assertTrue(replacement_id)
+        with self.brain.db.transaction() as conn:
+            with self.assertRaisesRegex(ValueError, "current operation depends on ineligible evidence"):
+                require_current_snapshot(conn, original_snapshot)
 
     def test_recalculation_requires_direct_lineage_and_no_affected_snapshot_parent(self):
         direct = {"portfolio": {"lineage_references": [{"path": ["inputs", "decisions", "D", "evidence_ids", 0]}]}}
