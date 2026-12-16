@@ -213,3 +213,81 @@ method-by-method classification and negative-case evidence.
 No tests, generators, `--check`, or CI were run. The source correction and
 regression test are not considered verified until execution is separately
 authorized and the results are reviewed.
+
+
+## 8. Evidence reconciliation and typed-event handler review
+
+### Evidence reconciliation routes
+
+All reconciliation methods require a company-bound deployment and schema 9+
+audited storage. Read/list/eligibility/impact routes permit operator, reviewer
+or auditor roles. Precedence-policy registration is auditor-only and verifies
+that every issuer is registered for the company and evidence kind. Conflict
+review is reviewer-only; disposition actions are auditor-only. A submitter
+cannot adjudicate its own conflict, and disposition requires a separate actor
+from the reviewer who reviewed the current submission set. Revision checks
+and request-ID fingerprints make transitions stale-safe and idempotent.
+
+Retain requires selection of the single original. Supersede requires a
+validated submitted replacement, current identity consistency, effective-time
+checks, source-authority validation and preservation of signed-evidence
+requirements. Corrections and impact records are journaled in the same
+transaction. Affected derived snapshots/forecasts are classified for
+recalculation; decision and execution descendants are retained for
+reconsideration/review rather than silently rewritten.
+
+### Typed event envelope and handler routes
+
+The typed envelope contract binds event ID, type, schema version, company,
+authenticated actor, idempotency key and payload. It validates the event type's
+registered role and required/optional payload fields, company/actor identity,
+timestamps, causation, priority and entity revision. Typed enqueue persists the
+canonical envelope and digest before execution. The inbox worker revalidates
+the envelope against immutable inbox columns and the stored digest before
+calling the handler.
+
+Reviewed handler behavior:
+
+- `ForecastRequested`: calls the existing forecast engine within the worker
+  transaction; forecast evidence and model validations remain in the engine.
+- `CaseSubmitted`: uses the existing case-creation path and its decision,
+  current-dependency and owner checks.
+- `PolicyConflictDetected` / `EvidenceConflictDetected`: read an existing
+  open company-scoped conflict; they do not adjudicate it.
+- `DataRequired`: creates a company-scoped requirement and can place a
+  pending same-company dependent event into `WAITING_FOR_EVIDENCE`.
+- `DataArrived`: checks current evidence integrity, company, kind and entity
+  identity before fulfilling the requirement and waking linked events. It does
+  not itself call the source-authority verifier; downstream decision/forecast
+  handlers must still perform their own authority gate. Requirement fulfillment
+  must not be interpreted as an independent source-authority attestation.
+- `ContextVersionChanged`: records a contiguous context revision notification
+  and invalidates queued work explicitly bound to a different entity revision.
+  When the active context pointer does not already show the supplied revision,
+  the handler's fallback records the next revision notification without
+  independently proving a published context snapshot. This notification path
+  remains a review item; active context use must continue to rely on the
+  separately approved/published context store.
+- `DependencyChanged`: restricts terminal dependency states, checks
+  same-company event identities and rejects self/cyclic dependencies before
+  updating the dependency edge.
+- `OutcomeRecorded`: delegates to the existing case measurement path, which
+  validates case/decision linkage and outcome evidence authority.
+- Decision lifecycle typed events delegate to `DecisionWorkflow.apply_event`,
+  preserving its role, revision, current-evidence and transition guards.
+
+The worker's event-effect ledger is company/event keyed and commits with the
+effect and inbox completion, enabling replay of a committed receipt without
+re-running the handler.
+
+### Explicit follow-up items
+
+1. Decide whether `DataArrived` should require source authority at fulfillment
+   time or whether its current role is intentionally limited to recording
+   evidence presence; document the policy boundary and add a negative test.
+2. Tighten or explicitly constrain the `ContextVersionChanged` fallback so
+   that an unbacked notification cannot be mistaken for an approved active
+   context revision. Add tests for missing, stale, unapproved and cross-company
+   context records.
+3. Complete method-by-method review of the remaining typed handler branches
+   and all dynamic/internal action registries.
