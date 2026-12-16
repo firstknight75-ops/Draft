@@ -431,3 +431,28 @@ Source review and test authoring only. No tests, CI, migrations, generators, or 
 
 
 **Consumer call-site completion:** `Scheduling.evaluate` now explicitly applies the strengthened current-snapshot guard to its consumed portfolio snapshot before reading its allocation; its existing guard on the linked conflict snapshot also inherits transitive evidence validation. `Portfolio.evaluate` already applies the guard to its strategy and conflict snapshots. These are source-level call-site changes only; no runtime test was run.
+
+
+## 14. Portfolio, schedule, and downstream decision lineage review
+
+**Status:** SOURCE REVIEW COMPLETED FOR THE INSPECTED PATHS; NO SOURCE DEFECT CONFIRMED; ADDITIONAL REGRESSION AUTHORED — NOT RUN.
+
+### Reviewed propagation path
+
+Evidence correction impact is expanded through exact persisted references. The dependency traversal parses structured JSON references and follows the resulting graph; it does not rely on substring matches. Portfolio snapshots retain their decision evidence collections and explicit strategy/conflict snapshot references. Period schedule snapshots retain initiative evidence collections and explicit portfolio and prior-schedule references. Decision, execution, case, workflow, outcome, and related records are separately typed in the dependency inventory.
+
+### Recalculation boundary
+
+Automatic recalculation eligibility requires direct typed evidence lineage. For snapshots, it is also denied when any consumed upstream snapshot identifier appears in the affected snapshot set. This prevents a schedule from being automatically recalculated while its consumed portfolio, conflict, strategy, or prior-schedule parent remains affected. A directly affected downstream snapshot without an affected parent can remain eligible, subject to the exact-input manifest and generation/receipt checks. Downstream decisions are classified for human reconsideration; execution history is retained rather than silently rewritten.
+
+### Exact-input and producer checks
+
+Portfolio evaluation requires current strategy/conflict snapshots when those inputs are supplied. Scheduling with a portfolio requires a current eligible portfolio and current conflict snapshot, validates the same company/context, and checks initiative alignment with allocated decisions before saving the schedule. Snapshot persistence and recalculation attestation are performed in the producer transaction for the reviewed snapshot producers. The exact manifest then verifies the reconstructed full calculation inputs, while the dependency check confirms the generated output is linked to each terminal replacement evidence record.
+
+### Additional regression authored (not run)
+
+Expanded test_recalculation_requires_direct_lineage_and_no_affected_snapshot_parent to cover a multi-hop affected parent set (strategy, conflict, portfolio, and schedule) and the contrasting case where the schedule's upstream parents are not affected. This is source-level regression coverage only; no tests were executed.
+
+### Remaining boundary
+
+This review does not establish that every possible management workflow producer or deployment-specific historical record has been exercised. Historical database compatibility still requires representative journal/database fixtures or a controlled exported dataset. Tests, CI, migrations, generators, and --check remain unrun.
