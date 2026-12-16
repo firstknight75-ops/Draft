@@ -35,7 +35,7 @@ No schema file or migration was changed. Schema 18 and schema 19 remain untouche
 - Added persisted calculation-owner checks for snapshots and forecasts before an affected calculation is included.
 - Authored explicit typed-path coverage for performance, market intelligence, strategic scenario, portfolio and period schedule input contracts; `portfolio_outcome/v1` and learning/context snapshots are not treated as automatically recalculable evidence-input calculations.
 - Made the set of automatically recalculable snapshot contracts explicit. Unsupported snapshots remain visible as review-required objects across later correction chains rather than being silently omitted or labeled as automatically recalculable.
-- Corrected a tenant-attribution branch in `_effective_lineage`: a single valid impact record for the current company is now accepted; malformed company attribution fails closed, while a valid foreign-company record is skipped.
+- Corrected a tenant-attribution branch in `_effective_lineage`: a single valid impact record for the current company is now accepted; malformed company attribution fails closed, while a valid foreign-company record is skipped. Added an integration regression case for the previously rejected single-impact path.
 - Bound forecast subject company to the correction company.
 - Bound request output kind, manifest kind, replacement and object identity before treating a request as a current manifest-bearing request.
 - Scoped latest-request selection to recalculation requests before validating the associated company impact.
@@ -79,7 +79,7 @@ These are copied/adapted from the preserved historical branch snapshots. They ar
 
 This is a first source port, not final acceptance. Before requesting test authorization or treating the code as complete, review:
 
-1. Correction-event compatibility: whether every retained historical `evidence_correction` row satisfies the new contract/impact requirements, including older journal versions.
+1. Correction-event compatibility: source-level comparison against the migration-base and `dev` implementations confirms the historical correction writer already emitted `contract`, `conflict_id`, `predecessor_ids`, `replacement_id`, `effective_at`, `recorded_at`, and `disposition`, and its impact writer emitted the company/correction/predecessor/replacement fields consumed here. This is not a substitute for inspecting the actual retained journal rows; older deployed databases and malformed historical rows remain unverified.
 2. Tenant filtering: whether malformed correction events can be safely attributed to a company without allowing a cross-tenant record to poison unrelated operations.
 3. Correction disposition semantics: confirm RESOLVED/SUPERSEDED/withdrawn/rejected behavior against every transition and historical state.
 4. Typed path coverage: currently enumerated contracts must be reconciled with every snapshot-producing engine and its exact persisted input schema. Unknown contracts fail closed; do not assume this list is complete.
@@ -94,9 +94,9 @@ This is a first source port, not final acceptance. Before requesting test author
 13. Calculation-owner enforcement is now explicit for snapshots and forecasts, but it has not been exercised against the full production-shaped dependency graph. The new test is authored only.
 14. The supported snapshot contract list now includes `market_intelligence/v1`. `decision_quality/v1`, `decision_learning_input/v1`, `enterprise_context_completeness/v1`, and `portfolio_outcome/v1` remain review-only pending a separate, explicit recalculation contract and owner-approved policy.
 15. Unsupported snapshots are retained in impact review across correction chains without `lineage_references`; they cannot receive an automatic recalculation receipt under this contract. Verify that impact consumers display this distinction clearly.
-16. Typed evidence-path tests now cover performance, market intelligence, strategic scenario, portfolio and period schedule structures. Confirm these structures against all active producers and persisted historical versions; `portfolio_outcome/v1` remains intentionally outside the manifest contract pending a decision about whether it should be recalculated or human-reviewed.
-17. Forecast subject structure and legacy forecast versions must be checked against every retained model/series contract before declaring company attribution complete.
-18. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
+17. Typed evidence-path tests now cover performance, market intelligence, strategic scenario, portfolio and period schedule structures. Confirm these structures against all active producers and persisted historical versions; `portfolio_outcome/v1` remains intentionally outside the manifest contract pending a decision about whether it should be recalculated or human-reviewed.
+18. Forecast subject structure and legacy forecast versions must be checked against every retained model/series contract before declaring company attribution complete.
+19. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
 
 ## 5. Safety status
 
