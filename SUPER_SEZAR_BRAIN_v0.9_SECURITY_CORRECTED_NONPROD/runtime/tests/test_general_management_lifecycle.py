@@ -1361,6 +1361,20 @@ class ManagementAcceptance(unittest.TestCase):
         self.call("auditor", "management_read", {"issue_id": subject}, error="ValueError")
 
 
+    def test_execution_outbox_lease_timestamps_have_fixed_lexical_precision(self):
+        if str(RUNTIME) not in sys.path:
+            sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.execution_adapter import lease_timestamp
+
+        whole_second = datetime(2026, 12, 16, 9, 0, 0, tzinfo=timezone.utc)
+        fractional = whole_second.replace(microsecond=123456)
+        whole_text = lease_timestamp(whole_second)
+        fractional_text = lease_timestamp(fractional)
+        self.assertEqual(len(whole_text), len(fractional_text))
+        self.assertLess(whole_text, fractional_text)
+        self.assertEqual(whole_text, "2026-12-16T09:00:00.000000Z")
+        self.assertEqual(fractional_text, "2026-12-16T09:00:00.123456Z")
+
     def test_execution_outbox_recovers_after_publish_before_database_ack(self):
         from unittest.mock import patch
         if str(RUNTIME) not in sys.path:
