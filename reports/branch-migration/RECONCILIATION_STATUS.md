@@ -275,3 +275,14 @@ The package manifest entries for the modified source and test module were recalc
 The prior request lookup filtered journal rows through SQLite `json_extract` before validating their payloads. That could cause malformed or non-object review rows to be silently excluded or rejected by SQLite before the intended domain-level validation. Both the attestation scan and latest-request lookup now read the bounded review-event stream first, parse each event in application code, reject malformed review records, and then select request actions. This ensures request selection and generation attestation share the same fail-closed parsing contract.
 
 The Brain source manifest entry for `runtime/rc3/independent/reconciliation.py` was refreshed from the exact UTF-8 source content. This remains source/hash maintenance only; no project checks or tests were run.
+
+
+## 21. 02I malformed request and multi-object regression design — 2026-12-16
+
+The 02I test module now includes a malformed request receipt case and a two-correction/two-object interleaving case. The latter uses two distinct product identities and their respective original snapshots, issues independent recalculation requests, recalculates both replacement evidence records together into one deterministic performance snapshot, and asserts that two distinct generation receipts bind to the correct correction/object/replacement triples. It then records the same output independently against both impact records. The test is authored only and has not been executed.
+
+Dependency traversal now parses JSON-bearing object fields defensively: invalid JSON and scalar JSON values are rejected with a stable domain error rather than reaching dictionary-only operations or being treated as reference collections. Dictionary and list reference traversal remains supported.
+
+The package manifest entries for the reconciliation source and 02I test module were recalculated from their exact UTF-8 contents. No project test, generator, `--check`, CI, or merge was performed.
+
+**Status: SOURCE + TESTS AUTHORED — NOT RUN.**
