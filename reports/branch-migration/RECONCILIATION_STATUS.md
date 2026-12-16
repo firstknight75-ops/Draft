@@ -244,3 +244,14 @@ SQLite JSON1 is already a runtime dependency of the reconciliation implementatio
 Remaining source/test-design gaps: malformed or structurally incomplete historical `recalculation_generated` journal details are not covered by a focused regression; multi-correction/multi-object request interleavings are not covered beyond the existing same-object newer-request race; and no runtime test has been executed. These remain open rather than being treated as accepted.
 
 **Execution status:** no tests, generators, `--check` commands, or CI were run in this review pass.
+
+
+## 18. 02I malformed generation-receipt fail-closed guard — 2026-12-16
+
+A source-level defect was identified in the generation attestation lookup: it decoded each matching `recalculation_generated` journal row and indexed `request_sequence` without validating JSON shape or required fields. A malformed or incomplete historical receipt could therefore escape as an incidental `JSONDecodeError` / `KeyError`, rather than a deliberate integrity rejection.
+
+The working branch now validates every matching generation receipt before using it as proof. JSON decoding errors, non-object payloads, missing/invalid positive integer request sequences (including booleans), or missing/blank correction/object/replacement identifiers raise the stable error `malformed recalculation generation journal event`. A receipt counts only when all four identity fields match the pending request. The validation remains inside the existing output-generation transaction, so an invalid receipt prevents the attempted output write from committing.
+
+Two focused regression tests were authored: missing `request_sequence`, and boolean `request_sequence`. Both assert rejection and unchanged output count/audit checkpoint. The Brain package manifest entries for the modified runtime source and test file were recalculated from their exact UTF-8 contents.
+
+**Status: SOURCE + TESTS AUTHORED — NOT RUN.** No test, generator, `--check`, CI, or merge was performed. Multi-correction/multi-object interleavings remain an open source-review item.
