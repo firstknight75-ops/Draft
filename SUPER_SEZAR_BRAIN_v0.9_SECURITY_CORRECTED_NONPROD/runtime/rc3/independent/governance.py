@@ -568,7 +568,7 @@ class Governance:
                 raise ValueError("request is already terminal")
             state = "CANCELLED" if actor == row["actor"] else "REVOKED"
             self._event(conn, actor, "REQUEST", request_id, state, {"reason": reason})
-            return {"request_id": request_id, "status": "REVOKED"}
+            return {"request_id": request_id, "status": state}
 
     def policy_revoke(self, actor, policy_id, version, reason):
         self.brain.require(actor, "auditor")
