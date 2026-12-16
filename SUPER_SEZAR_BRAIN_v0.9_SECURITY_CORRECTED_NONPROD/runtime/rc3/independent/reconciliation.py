@@ -1,5 +1,5 @@
 """Governed evidence events using the existing instance-local audited journal."""
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 import json
 
 from .data import entity_fields, fingerprint, stable
@@ -236,21 +236,57 @@ def _without_evidence_references(value):
 
 
 def calculation_scope(body, kind):
-    """Return immutable calculation inputs while excluding replaceable evidence identities."""
+    """Return validated immutable calculation inputs, excluding replaceable evidence identities."""
+    if not isinstance(body, dict):
+        return None
     if kind == "snapshot":
         inputs = body.get("inputs")
-        if not isinstance(inputs, dict):
+        if (not isinstance(inputs, dict)
+                or not isinstance(body.get("company"), str) or not body["company"]
+                or not isinstance(body.get("kind"), str) or not body["kind"]):
             return None
-        return {"company": body.get("company"), "kind": body.get("kind"),
+        return {"company": body["company"], "kind": body["kind"],
                 "inputs": _without_evidence_references(inputs)}
     if kind == "forecast":
         forecast = body.get("forecast")
-        if not isinstance(forecast, list) or any(not isinstance(row, dict) or not isinstance(row.get("day"), str)
-                                                 for row in forecast):
+        subject = body.get("subject")
+        training_end = body.get("training_end")
+        model = body.get("model")
+        window = body.get("window")
+        publication = body.get("model_publication")
+        series_kind = body.get("series_kind")
+        if (not isinstance(forecast, list) or not forecast
+                or not isinstance(subject, list) or not subject
+                or any(not isinstance(item, str) or not item for item in subject)
+                or not isinstance(training_end, str)
+                or not isinstance(model, str) or model not in {
+                    "moving-average-daily/v1", "linear-trend-daily/v1", "weekly-seasonal-naive/v1"
+                }
+                or type(window) is not int or not 1 <= window <= 90
+                or (publication is not None and not isinstance(publication, dict))
+                or series_kind not in {None, "business_actual", "entity_observation"}):
+            return None
+        try:
+            end = date.fromisoformat(training_end)
+            if end.isoformat() != training_end:
+                return None
+            forecast_days = []
+            for row in forecast:
+                if (not isinstance(row, dict) or not isinstance(row.get("day"), str)
+                        or not isinstance(row.get("units"), str) or not row["units"]):
+                    return None
+                day = date.fromisoformat(row["day"])
+                if day.isoformat() != row["day"]:
+                    return None
+                forecast_days.append(day)
+        except ValueError:
+            return None
+        expected_days = [end + timedelta(days=offset) for offset in range(1, len(forecast) + 1)]
+        if forecast_days != expected_days:
             return None
         return {key: body.get(key) for key in (
             "subject", "series_kind", "training_end", "window", "model", "model_publication"
-        )} | {"forecast_days": [row["day"] for row in forecast]}
+        )} | {"forecast_days": [day.isoformat() for day in forecast_days]}
     return None
 
 
@@ -653,8 +689,13 @@ class Reconciliation:
                 ):
                     raise ValueError("new version must use the replacement evidence")
                 table = {"snapshot": "intelligence_snapshots", "forecast": "forecast_versions"}[obj["kind"]]
-                prior, newer = [json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (key,)).fetchone()[0])
-                                for key in (object_id, replacement_output_id)]
+                saved = [conn.execute(f"SELECT body FROM {table} WHERE id=?", (key,)).fetchone()
+                         for key in (object_id, replacement_output_id)]
+                if any(row is None for row in saved):
+                    raise ValueError("recalculation output is missing")
+                prior, newer = [json.loads(row["body"]) for row in saved]
+                if fingerprint(prior) != object_id or fingerprint(newer) != replacement_output_id:
+                    raise ValueError("recalculation output integrity check failed")
                 prior_scope = calculation_scope(prior, obj["kind"])
                 newer_scope = calculation_scope(newer, obj["kind"])
                 if prior_scope is None or prior_scope != newer_scope:
