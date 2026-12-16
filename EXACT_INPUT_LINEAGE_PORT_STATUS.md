@@ -308,7 +308,7 @@ Impact classification now marks a forecast or supported snapshot as `RECALCULATI
 
 ### Authored regression case (not run)
 
-Added `test_withdrawn_evidence_routes_affected_snapshot_to_human_review` to `test_02i_recalculation_lineage_r3.py`. It exercises the public transition path, verifies the affected snapshot is human-review-only, verifies a recalculation request is refused as outside scope, and verifies explicit acknowledgement remains available.
+Added `test_withdrawn_evidence_routes_affected_snapshot_to_human_review` and `test_withdrawn_evidence_routes_affected_forecast_to_human_review` to `test_02i_recalculation_lineage_r3.py`. They exercise public withdrawal transitions for both output kinds, verify human-review-only classification and refusal of automatic recalculation requests; the snapshot case also verifies explicit acknowledgement remains available.
 
 ### Current readiness
 
