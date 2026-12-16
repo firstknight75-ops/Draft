@@ -11,7 +11,7 @@ from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
 from rc3.independent.data import fingerprint, stable
 from rc3.independent.forecast import Forecasts
-from rc3.independent.reconciliation import Reconciliation, _calculation_company, _effective_lineage, _evidence_locations, _recalculation_generation_event, _recalculation_request_details, _snapshot_recalculation_supported
+from rc3.independent.reconciliation import Reconciliation, _calculation_company, _effective_lineage, _evidence_locations, _expected_inputs, _recalculation_generation_event, _recalculation_request_details, _snapshot_recalculation_supported
 from rc3.independent.store import Brain
 
 
@@ -718,6 +718,59 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertTrue(_snapshot_recalculation_supported("market_intelligence/v1"))
         self.assertFalse(_snapshot_recalculation_supported("decision_learning_input/v1"))
         self.assertFalse(_snapshot_recalculation_supported("portfolio_outcome/v1"))
+
+    def test_multi_predecessor_aliases_coalesce_within_every_typed_evidence_set(self):
+        cases = {
+            "performance/v1": {"evidence_ids": ["old-a", "old-b"]},
+            "market_intelligence/v1": {"evidence_ids": ["old-a", "old-b"]},
+            "strategic_scenario/v1": {"alternatives": {"A": {"evidence_ids": ["old-a", "old-b"]}}},
+            "portfolio/v1": {"decisions": {"D": {"evidence_ids": ["old-a", "old-b"]}}},
+            "period_schedule/v1": {"initiatives": {"I": {"evidence_ids": ["old-a", "old-b"]}}},
+        }
+        for kind, inputs in cases.items():
+            with self.subTest(kind=kind):
+                path = {
+                    "performance/v1": ["inputs", "evidence_ids"],
+                    "market_intelligence/v1": ["inputs", "evidence_ids"],
+                    "strategic_scenario/v1": ["inputs", "alternatives", "A", "evidence_ids"],
+                    "portfolio/v1": ["inputs", "decisions", "D", "evidence_ids"],
+                    "period_schedule/v1": ["inputs", "initiatives", "I", "evidence_ids"],
+                }[kind]
+                lineage = [{
+                    "correction_id": "same-correction", "predecessor": old,
+                    "replacement": "replacement", "disposition": "RESOLVED",
+                } for old in ("old-a", "old-b")]
+                manifest = {
+                    "kind": "snapshot", "inputs": {"kind": kind, "company": "ACME", "inputs": inputs},
+                    "substitutions": [
+                        {"path": [*path, index], "original": old, "replacement": "replacement",
+                         "lineage": [lineage[index]]}
+                        for index, old in enumerate(("old-a", "old-b"))
+                    ],
+                }
+                expected = _expected_inputs(manifest)
+                target = expected["inputs"]
+                for segment in path[1:]:
+                    target = target[segment]
+                self.assertEqual(target, ["replacement"])
+
+        # A shared terminal reached through different correction edges is not a
+        # legitimate coalescence and must remain fail-closed.
+        manifest = {
+            "kind": "snapshot",
+            "inputs": {"kind": "performance/v1", "company": "ACME",
+                       "inputs": {"evidence_ids": ["old-a", "old-b"]}},
+            "substitutions": [
+                {"path": ["inputs", "evidence_ids", 0], "original": "old-a",
+                 "replacement": "replacement", "lineage": [{"correction_id": "corr-a",
+                 "predecessor": "old-a", "replacement": "replacement"}]},
+                {"path": ["inputs", "evidence_ids", 1], "original": "old-b",
+                 "replacement": "replacement", "lineage": [{"correction_id": "corr-b",
+                 "predecessor": "old-b", "replacement": "replacement"}]},
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "ambiguous merged evidence"):
+            _expected_inputs(manifest)
 
     def test_calculation_owner_and_request_kind_are_bound_to_persisted_identity(self):
         connection = sqlite3.connect(":memory:")
