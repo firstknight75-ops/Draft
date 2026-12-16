@@ -1,5 +1,18 @@
 BEGIN IMMEDIATE;
 
+CREATE TRIGGER general_artifact_sequence_no_replace
+BEFORE INSERT ON general_artifact_sequence
+WHEN EXISTS (
+    SELECT 1 FROM general_artifact_sequence WHERE artifact_id=NEW.artifact_id
+) OR (
+    NEW.sequence > 0 AND EXISTS (
+        SELECT 1 FROM general_artifact_sequence WHERE sequence=NEW.sequence
+    )
+)
+BEGIN
+    SELECT RAISE(ABORT, 'general artifact sequence cannot be replaced');
+END;
+
 CREATE TABLE general_artifact_sequence_attestation (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     from_schema INTEGER NOT NULL CHECK (from_schema IN (19,20)),
