@@ -570,3 +570,44 @@ Added `test_rollback_does_not_reactivate_superseded_learning_basis` to `runtime/
 - The new regression covers the stale-predecessor rollback branch; successful predecessor restoration remains covered by the existing lifecycle scenario but has not been executed in this work.
 - The learning dependency graph is source-reviewed. Runtime proof that every historical producer and every old persisted artifact shape is represented remains outstanding.
 - Learning proposal, approval, publication and rollback are not an independent acceptance of the full learning subsystem.
+
+
+## 17. Active learning pointer versus immutable publication/rollback ledger
+
+**Review date:** 2026-12-16  
+**Status:** SOURCE DEFECT IDENTIFIED AND PATCHED — LONG-CHAIN REGRESSIONS AUTHORED — TESTS NOT RUN.
+
+### Review scope
+
+Reviewed the active lesson index `active_issue_lessons`, proposal predecessor links, publication and rollback artifacts, correction dependency traversal, and the transition sequence for successive lessons and repeated rollback across different issue records.
+
+### Findings
+
+1. Publication and rollback update the active index and append immutable lifecycle artifacts in the same caller transaction. The normal transition path therefore has atomic write semantics.
+2. Publication uses the proposal's captured predecessor as a compare-and-set baseline. A competing proposal based on an earlier active lesson cannot overwrite a later publication.
+3. A successor rollback may restore its predecessor only after the predecessor's exact outcome/review chain, evidence eligibility, company/classification and publication existence are revalidated. If correction has invalidated that predecessor, rollback clears the active pointer instead.
+4. A remaining integrity gap existed: `_active` trusted the mutable index row without reconstructing the expected state from immutable publication/rollback artifacts. A drifted or manually inconsistent pointer could therefore be accepted as the baseline for a later proposal, or used as the comparison target during publication/rollback.
+
+### Source correction
+
+`Management._active` now reconstructs the expected pointer in artifact row order for the requested company and classification:
+- every publication must extend the currently reconstructed predecessor;
+- every rollback must target the currently reconstructed active proposal;
+- rollback targets must be the proposal's declared predecessor or null;
+- restoration status must agree with the restored pointer;
+- referenced proposals must exist, belong to the same company, and use the supported advisory track.
+
+The reconstructed pointer is compared with `active_issue_lessons`. Any mismatch or malformed lifecycle link fails closed with a `ValueError`; the code does not silently repair or rewrite history. Since proposal creation, publication and rollback all use `_active`, the consistency check applies at each transition boundary.
+
+### Regression authored
+
+Added `test_active_learning_index_matches_long_publication_rollback_ledger`. It constructs a three-lesson chain, publishes all three, rolls back twice, and checks the resulting pointer. It also injects (in the isolated test fixture) an index mismatch and a rollback event that points to a non-predecessor; both must be rejected. The test is authored only and **NOT RUN**.
+
+The earlier `test_rollback_does_not_reactivate_superseded_learning_basis` remains in place for the correction-interleaved stale-predecessor case.
+
+### Remaining limits
+
+- No tests, CI, migrations, generators, or `--check` were run.
+- The new ledger reconstruction is source-reviewed; persisted historical databases and older artifact variants have not been runtime-replayed.
+- The ordering contract currently relies on SQLite insertion order (`rowid`) for immutable `general_artifacts` records. If the schema later changes to a storage model without stable insertion order, the ledger needs an explicit monotonic lifecycle sequence.
+- This is not independent acceptance of the learning subsystem or production readiness.
