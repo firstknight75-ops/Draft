@@ -104,11 +104,27 @@ class ExecutionOutbox:
     def enqueue(conn, *, company, issue_id, request_id, envelope):
         if conn.execute("PRAGMA user_version").fetchone()[0] < 19:
             raise RuntimeError("upgrade the independent database to schema 19 before dispatch")
-        if (not isinstance(envelope, dict) or envelope.get("id") != request_id
+        if (not isinstance(request_id, str) or len(request_id) != 64
+                or any(character not in "0123456789abcdef" for character in request_id)
+                or not isinstance(company, str) or not company.strip()
+                or not isinstance(issue_id, str) or not issue_id.strip()
+                or not isinstance(envelope, dict) or envelope.get("id") != request_id
                 or not isinstance(envelope.get("body"), dict)
                 or envelope["body"].get("contract") != "ExecutionRequest/v1"
                 or envelope["body"].get("company") != company):
             raise ValueError("invalid execution outbox request")
+        artifact = conn.execute(
+            "SELECT me.issue_id,mi.company,ga.decision_id,ga.kind,ga.body "
+            "FROM management_execution me JOIN management_issues mi ON mi.id=me.issue_id "
+            "JOIN general_artifacts ga ON ga.id=me.request_id WHERE me.request_id=?",
+            (request_id,)).fetchone()
+        if (artifact is None or artifact["issue_id"] != issue_id or artifact["company"] != company
+                or artifact["kind"] != "ExecutionRequest/v1"):
+            raise ValueError("execution outbox request is not bound to the management execution")
+        artifact_body = json.loads(artifact["body"])
+        if (fingerprint([issue_id, artifact["decision_id"], artifact["kind"], artifact_body]) != request_id
+                or stable(envelope) != stable({"id": request_id, "body": artifact_body})):
+            raise ValueError("execution outbox envelope differs from its immutable request artifact")
         encoded = stable(envelope)
         digest = fingerprint(envelope)
         existing = conn.execute(
