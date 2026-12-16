@@ -304,7 +304,55 @@ def artifact_sequence_snapshot(connection, *, through_sequence=None):
             "last_sequence": ordered[-1][0] if ordered else 0}
 
 
+def verify_artifact_sequence_structure(connection):
+    table = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='general_artifact_sequence'"
+    ).fetchone()
+    ddl = " ".join(table["sql"].lower().split()) if table else ""
+    if ("sequence integer primary key autoincrement" not in ddl
+            or "artifact_id text not null unique" not in ddl):
+        raise TrustBoundaryError("durable artifact sequence table definition changed")
+    expected = {
+        "general_artifact_sequence_append": (
+            "after insert on general_artifacts",
+            "insert into general_artifact_sequence (artifact_id) values (new.id)",
+        ),
+        "general_artifact_sequence_no_replace": (
+            "before insert on general_artifact_sequence",
+            "raise(abort, 'general artifact sequence cannot be replaced')",
+        ),
+        "general_artifact_sequence_no_update": (
+            "before update on general_artifact_sequence",
+            "raise(abort, 'general artifact sequence is immutable')",
+        ),
+        "general_artifact_sequence_no_delete": (
+            "before delete on general_artifact_sequence",
+            "raise(abort, 'general artifact sequence is immutable')",
+        ),
+        "general_artifact_sequence_attestation_no_update": (
+            "before update on general_artifact_sequence_attestation",
+            "raise(abort, 'artifact sequence attestation is immutable')",
+        ),
+        "general_artifact_sequence_attestation_no_delete": (
+            "before delete on general_artifact_sequence_attestation",
+            "raise(abort, 'artifact sequence attestation is immutable')",
+        ),
+    }
+    names = ",".join("'" + name + "'" for name in expected)
+    rows = connection.execute(
+        "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (" + names + ")"
+    ).fetchall()
+    actual = {row["name"]: " ".join(row["sql"].lower().split()) for row in rows}
+    if set(actual) != set(expected) or any(
+        not all(fragment in actual[name] for fragment in fragments)
+        for name, fragments in expected.items()
+    ):
+        raise TrustBoundaryError("artifact sequence protection trigger definition changed")
+    return True
+
+
 def attest_artifact_sequence(connection, from_schema):
+    verify_artifact_sequence_structure(connection)
     state = artifact_sequence_snapshot(connection)
     existing = connection.execute(
         "SELECT id FROM general_artifact_sequence_attestation WHERE id=1"
