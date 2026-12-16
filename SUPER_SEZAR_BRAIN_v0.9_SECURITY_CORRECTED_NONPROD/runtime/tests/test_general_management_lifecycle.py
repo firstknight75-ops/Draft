@@ -1976,6 +1976,7 @@ class ManagementAcceptance(unittest.TestCase):
             END;
             PRAGMA user_version=20;
         """)
+        connection.execute("DROP TRIGGER general_artifact_sequence_append")
         for index, ordinal in enumerate((17, 29)):
             issue_id = "issue-" + str(index)
             artifact_id = "existing-" + str(index)
@@ -1985,9 +1986,13 @@ class ManagementAcceptance(unittest.TestCase):
                 (artifact_id, issue_id, None, "Fixture/v1", '{"ordinal":' + str(index) + '}')
             )
             connection.execute(
-                "UPDATE general_artifact_sequence SET sequence=? WHERE artifact_id=?",
+                "INSERT INTO general_artifact_sequence (sequence,artifact_id) VALUES (?,?)",
                 (ordinal, artifact_id)
             )
+        connection.execute(
+            "CREATE TRIGGER general_artifact_sequence_append AFTER INSERT ON general_artifacts "
+            "BEGIN INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id); END"
+        )
         before = [tuple(row) for row in connection.execute(
             "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
         ).fetchall()]
