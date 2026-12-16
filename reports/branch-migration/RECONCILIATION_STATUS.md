@@ -392,3 +392,29 @@ Expanded `HANDLER_SEMANTICS_REVIEW.md` to cover all 16 management lifecycle acti
 - Compare against `dev`: 107 ahead / 0 behind; merge base remains `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
 - Changed files: 29.
 - No changes to `dev`, `verify`, or `main`; no branch deletion/archive.
+
+
+## 30. Governance cancellation response correction and expanded route review — 2026-12-16
+
+### Governance response defect corrected
+
+Source review found that `Governance.revoke` correctly persisted `CANCELLED` when the original requester cancelled their own pending request, but always returned response status `REVOKED`. The method now returns the actual persisted state. Added a regression test covering both owner cancellation and auditor revocation, including the stored latest event state.
+
+Affected files:
+- `runtime/rc3/independent/governance.py`
+- `runtime/tests/test_governance.py`
+
+The corresponding `SHA256SUMS` entries were refreshed. The new test has not been executed.
+
+### Additional source review
+
+Expanded `reports/prompt-02e/HANDLER_SEMANTICS_REVIEW.md` to include:
+- Governance policy, grant, request, four-eyes approval, execution revalidation and hash-linked audit.
+- Detection policy configuration, auditor processing and reviewer-confirmed issue creation.
+- Enterprise context create/approve/publish separation and active-revision compare-and-swap.
+- Typed event envelope and worker effect-ledger behavior.
+- Evidence conflict transitions, precedence policy and correction impact semantics.
+- Decision-quality and conflict-of-interest controls.
+- Explicit typed-event limitations: DataArrived verifies evidence integrity/current company/entity binding but does not itself attest source authority; ContextVersionChanged has a notification path separate from active context publication and requires a clarified policy boundary.
+
+**Execution boundary:** source and test changes authored only; no tests, generators, `--check`, or CI were run.
