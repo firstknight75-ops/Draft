@@ -122,3 +122,14 @@ class ApprovalTransactions(TestCase):
 
     def test_approval_output_commits_first(self):
         self.exercise_race(False)
+
+
+    def test_file_outbox_rejects_request_ids_that_are_not_sha256_filenames(self):
+        from rc3.independent.execution_adapter import FileOutbox
+
+        outbox = FileOutbox(self.brain)
+        for request_id in ("", "../escape", "../../outside", "a" * 63,
+                           "g" * 64, "A" * 64, "/tmp/escape"):
+            with self.subTest(request_id=request_id):
+                with self.assertRaisesRegex(ValueError, "invalid execution request identifier"):
+                    outbox.publish(request_id, {"contract": "ExecutionRequest/v1"})

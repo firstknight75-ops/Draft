@@ -1,5 +1,6 @@
 """Governed evidence events using the existing instance-local audited journal."""
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 import json
 
 from .data import entity_fields, fingerprint, stable
@@ -139,12 +140,17 @@ def dependencies(conn, roots):
                 if not isinstance(value, str):
                     continue
                 if value.startswith(("{", "[")):
-                    parsed = json.loads(value)
-                    if kind == "issue" and parsed.get("evidence_ids"):
+                    try:
+                        parsed = json.loads(value)
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("malformed JSON dependency reference") from exc
+                    if not isinstance(parsed, (dict, list)):
+                        raise ValueError("malformed JSON dependency reference")
+                    if kind == "issue" and isinstance(parsed, dict) and parsed.get("evidence_ids"):
                         parsed = {k: parsed[k] for k in ("evidence_ids", "advisory_lesson") if k in parsed}
-                    if kind == "snapshot" and parsed.get("kind") == "data_conflict/v1":
+                    if kind == "snapshot" and isinstance(parsed, dict) and parsed.get("kind") == "data_conflict/v1":
                         kinds[key] = "conflict_snapshot"
-                    if kind == "artifact":
+                    if kind == "artifact" and isinstance(parsed, dict):
                         kinds[key] = ARTIFACT_KINDS.get(parsed.get("contract"), kind)
                     refs.update(strings(parsed))
                 else:
@@ -219,6 +225,170 @@ def stage(brain, conn, actor, kind, record, originals, identity, receipt, retire
 def require_text(*values):
     if any(not isinstance(v, str) or not v.strip() or len(v) > 2048 for v in values):
         raise ValueError("nonempty bounded text required")
+
+
+def _without_evidence_references(value):
+    if isinstance(value, dict):
+        return {key: _without_evidence_references(item) for key, item in value.items()
+                if key not in {"evidence_id", "evidence_ids"}}
+    if isinstance(value, list):
+        return [_without_evidence_references(item) for item in value]
+    return value
+
+
+def calculation_scope(body, kind):
+    """Return validated immutable calculation inputs, excluding replaceable evidence identities."""
+    if not isinstance(body, dict):
+        return None
+    if kind == "snapshot":
+        inputs = body.get("inputs")
+        if (not isinstance(inputs, dict)
+                or not isinstance(body.get("company"), str) or not body["company"]
+                or not isinstance(body.get("kind"), str) or not body["kind"]):
+            return None
+        return {"company": body["company"], "kind": body["kind"],
+                "inputs": _without_evidence_references(inputs)}
+    if kind == "forecast":
+        forecast = body.get("forecast")
+        subject = body.get("subject")
+        training_end = body.get("training_end")
+        model = body.get("model")
+        window = body.get("window")
+        publication = body.get("model_publication")
+        series_kind = body.get("series_kind")
+        if (not isinstance(forecast, list) or not forecast
+                or not isinstance(subject, list) or not subject
+                or any(not isinstance(item, str) or not item for item in subject)
+                or not isinstance(training_end, str)
+                or not isinstance(model, str) or model not in {
+                    "moving-average-daily/v1", "linear-trend-daily/v1", "weekly-seasonal-naive/v1"
+                }
+                or type(window) is not int or not 1 <= window <= 90
+                or (publication is not None and not ((isinstance(publication, str) and publication) or isinstance(publication, dict)))
+                or series_kind not in (None, "business_actual", "entity_observation")
+                or len(forecast) > 90):
+            return None
+        try:
+            end = date.fromisoformat(training_end)
+            if end.isoformat() != training_end:
+                return None
+            forecast_days = []
+            for row in forecast:
+                if (not isinstance(row, dict) or not isinstance(row.get("day"), str)
+                        or not isinstance(row.get("units"), str) or not row["units"]):
+                    return None
+                day = date.fromisoformat(row["day"])
+                if day.isoformat() != row["day"]:
+                    return None
+                try:
+                    quantity = Decimal(row["units"])
+                except InvalidOperation:
+                    return None
+                if not quantity.is_finite():
+                    return None
+                forecast_days.append(day)
+        except ValueError:
+            return None
+        try:
+            expected_days = [end + timedelta(days=offset) for offset in range(1, len(forecast) + 1)]
+        except OverflowError:
+            return None
+        if forecast_days != expected_days:
+            return None
+        return {key: body.get(key) for key in (
+            "subject", "series_kind", "training_end", "window", "model", "model_publication"
+        )} | {"forecast_days": [day.isoformat() for day in forecast_days]}
+    return None
+
+
+def _recalculation_review_details(row):
+    """Parse a review event before deciding whether it is a recalculation request."""
+    try:
+        details = json.loads(row["details"])
+    except (TypeError, ValueError) as exc:
+        raise ValueError("malformed recalculation review journal event") from exc
+    if (not isinstance(details, dict)
+            or details.get("action") not in {"request_recalculation", "record_recalculation", "acknowledge"}
+            or not isinstance(details.get("object_id"), str) or not details["object_id"]
+            or type(row["sequence"]) is not int or row["sequence"] < 1
+            or not isinstance(row["reference"], str) or not row["reference"]):
+        raise ValueError("malformed recalculation review journal event")
+    return details
+
+
+def _recalculation_request_details(row, details=None):
+    """Validate request-specific fields before using a persisted request."""
+    details = _recalculation_review_details(row) if details is None else details
+    if (details.get("action") != "request_recalculation"
+            or any(not isinstance(details.get(field), str) or not details[field]
+                   for field in ("object_id", "replacement_evidence_id"))
+            or details.get("output_kind") not in {"snapshot", "forecast"}
+            or not isinstance(details.get("scope"), dict)
+            or not details["scope"]):
+        raise ValueError("malformed recalculation request journal event")
+    return details
+
+
+def _recalculation_generation_event(conn, version, request_sequence, correction_id, object_id, replacement):
+    """Return only a structurally valid, identity-matched post-request generation receipt."""
+    for event in events(conn, "recalculation_generated", version):
+        try:
+            details = json.loads(event["details"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("malformed recalculation generation journal event") from exc
+        if (not isinstance(details, dict)
+                or type(details.get("request_sequence")) is not int
+                or details["request_sequence"] < 1
+                or any(not isinstance(details.get(field), str) or not details[field]
+                       for field in ("correction_id", "object_id", "replacement_evidence_id"))):
+            raise ValueError("malformed recalculation generation journal event")
+        if (event["sequence"] > request_sequence
+                and details["request_sequence"] == request_sequence
+                and details["correction_id"] == correction_id
+                and details["object_id"] == object_id
+                and details["replacement_evidence_id"] == replacement):
+            return event
+    return None
+
+
+def _has_recalculation_generation(conn, version, request_sequence, correction_id, object_id, replacement):
+    return _recalculation_generation_event(
+        conn, version, request_sequence, correction_id, object_id, replacement
+    ) is not None
+
+
+def attest_recalculation(brain, conn, actor, kind, version, body):
+    """Record actual calculation against pending requests without changing content IDs."""
+    requests = conn.execute(
+        "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' "
+        "ORDER BY sequence DESC"
+    )
+    seen = set()
+    scope = calculation_scope(body, kind)
+    if scope is None:
+        return
+    for row in requests:
+        review = _recalculation_review_details(row)
+        if review["action"] != "request_recalculation":
+            continue
+        details = _recalculation_request_details(row, review)
+        key = row["reference"], details["object_id"]
+        if key in seen:
+            continue
+        seen.add(key)
+        replacement = details["replacement_evidence_id"]
+        if details["output_kind"] != kind or details["scope"] != scope:
+            continue
+        if not any(item["object_id"] == version and item["kind"] == kind
+                   for item in dependencies(conn, [replacement])):
+            continue
+        request_sequence = row["sequence"]
+        if not _has_recalculation_generation(
+                conn, version, request_sequence, key[0], key[1], replacement):
+            brain.event(conn, actor, "recalculation_generated", version, {
+                "request_sequence": request_sequence, "correction_id": key[0], "object_id": key[1],
+                "replacement_evidence_id": replacement,
+            })
 
 
 class Reconciliation:
@@ -467,12 +637,32 @@ class Reconciliation:
             raise ValueError("unknown impact")
         report = records[0]
         self.brain.check_company(report["company"])
-        return {**report, "review_history": bodies(conn, "evidence_impact_review", correction_id)}
+        history = [{key: value for key, value in item.items() if key not in {
+            "replacement_evidence_id", "output_kind", "scope", "request_sequence", "generation_sequence"
+        }} for item in bodies(conn, "evidence_impact_review", correction_id)]
+        return {**report, "review_history": history}
 
     def impacts(self, actor, correction_id):
         self._scope(actor, "operator", "reviewer", "auditor")
         with self.brain.db.transaction() as conn:
             return self._impact(conn, correction_id)
+
+    @staticmethod
+    def _latest_recalculation_request(conn, correction_id, object_id):
+        rows = conn.execute(
+            "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' "
+            "AND reference=? ORDER BY sequence DESC",
+            (correction_id,),
+        )
+        latest = None
+        for row in rows:
+            review = _recalculation_review_details(row)
+            if review["action"] != "request_recalculation":
+                continue
+            details = _recalculation_request_details(row, review)
+            if details["object_id"] == object_id and latest is None:
+                latest = row
+        return latest
 
     def review_impact(self, actor, correction_id, request_id, object_id, action, authorization_reference,
                       replacement_output_id=None):
@@ -492,11 +682,15 @@ class Reconciliation:
             obj = next((x for x in impact["objects"] if x["object_id"] == object_id), None)
             if obj is None or (action != "acknowledge" and not obj["recalculation_required"]):
                 raise ValueError("object is outside the applicable review scope")
+            latest = None
+            generated = None
             if replacement_output_id is not None:
                 require_text(replacement_output_id)
                 replacement = impact["replacement_id"]
-                if not replacement or not any(x["object_id"] == object_id and x["action"] == "request_recalculation"
-                                              for x in impact["review_history"]):
+                if not replacement:
+                    raise ValueError("existing replacement evidence and recorded request required")
+                latest = self._latest_recalculation_request(conn, correction_id, object_id)
+                if latest is None:
                     raise ValueError("existing replacement evidence and recorded request required")
                 require_current(conn, replacement)
                 require_objects_current(conn, replacement_output_id)
@@ -506,20 +700,37 @@ class Reconciliation:
                 ):
                     raise ValueError("new version must use the replacement evidence")
                 table = {"snapshot": "intelligence_snapshots", "forecast": "forecast_versions"}[obj["kind"]]
-                prior, newer = [json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (key,)).fetchone()[0])
-                                for key in (object_id, replacement_output_id)]
-                fields = ("company", "kind") if obj["kind"] == "snapshot" else (
-                    "subject", "series_kind", "training_end", "window", "model")
-                scope_matches = all(prior.get(k) == newer.get(k) for k in fields)
-                if obj["kind"] == "forecast":
-                    prior_days = [day["day"] for day in prior["forecast"]]
-                    newer_days = [day["day"] for day in newer["forecast"]]
-                    scope_matches = scope_matches and prior_days == newer_days
-                if not scope_matches:
+                saved = [conn.execute(f"SELECT body FROM {table} WHERE id=?", (key,)).fetchone()
+                         for key in (object_id, replacement_output_id)]
+                if any(row is None for row in saved):
+                    raise ValueError("recalculation output is missing")
+                prior, newer = [json.loads(row["body"]) for row in saved]
+                if fingerprint(prior) != object_id or fingerprint(newer) != replacement_output_id:
+                    raise ValueError("recalculation output integrity check failed")
+                prior_scope = calculation_scope(prior, obj["kind"])
+                newer_scope = calculation_scope(newer, obj["kind"])
+                if prior_scope is None or prior_scope != newer_scope:
                     raise ValueError("replacement output must match calculation scope")
+                generated = _recalculation_generation_event(
+                    conn, replacement_output_id, latest["sequence"], correction_id, object_id, replacement
+                )
+                if generated is None:
+                    raise ValueError("replacement output must be generated after the latest recalculation request")
+                if any(item.get("request_sequence") == latest["sequence"]
+                       for item in bodies(conn, "evidence_impact_review", correction_id)
+                       if item["action"] == "record_recalculation"):
+                    raise ValueError("latest recalculation request already recorded")
             result = {"object_id": object_id, "action": action, "actor": actor,
                       "authorization_reference": authorization_reference, "recorded_at": clock(),
                       "replacement_output_id": replacement_output_id}
-            self.brain.event(conn, actor, "evidence_impact_review", correction_id, result)
+            details = dict(result)
+            if action == "request_recalculation":
+                table = {"snapshot": "intelligence_snapshots", "forecast": "forecast_versions"}[obj["kind"]]
+                body = json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (object_id,)).fetchone()[0])
+                details.update(replacement_evidence_id=impact["replacement_id"], output_kind=obj["kind"],
+                               scope=calculation_scope(body, obj["kind"]))
+            elif action == "record_recalculation":
+                details.update(request_sequence=latest["sequence"], generation_sequence=generated["sequence"])
+            self.brain.event(conn, actor, "evidence_impact_review", correction_id, details)
             self.brain.event(conn, actor, "evidence_request", request_id, {"digest": digest, "result": result})
             return result

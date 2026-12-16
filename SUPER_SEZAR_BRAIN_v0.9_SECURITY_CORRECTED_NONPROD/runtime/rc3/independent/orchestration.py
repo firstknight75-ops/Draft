@@ -108,33 +108,131 @@ class WorkflowInbox:
             ).fetchone())
 
     @staticmethod
-    def _wake_dependents(conn, completed_event_id):
+    def _resolve_dependents(conn, dependency_event_id):
+        # A terminal dependency can satisfy, or permanently contradict, the
+        # required state. Resolve only after considering the complete edge set.
         conn.execute(
-            "UPDATE workflow_inbox SET state='QUEUED',reason=NULL WHERE state='WAITING_FOR_DEPENDENCY' "
-            "AND reason='DEPENDENCY_NOT_SATISFIED' AND event_id IN "
-            "(SELECT event_id FROM event_dependencies WHERE dependency_id=?) "
-            "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+            "UPDATE workflow_inbox SET state='BLOCKED',reason='DEPENDENCY_TERMINAL_MISMATCH' "
+            "WHERE state IN ('QUEUED','WAITING_FOR_DEPENDENCY') " "AND (reason IS NULL OR reason='DEPENDENCY_NOT_SATISFIED') "
+            "AND event_id IN (SELECT event_id FROM event_dependencies "
+            "WHERE dependency_id=? AND company=workflow_inbox.company) "
+            "AND EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
             "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+            "AND d.company=workflow_inbox.company AND dep.company=d.company "
+            "AND dep.state IN ('COMPLETED','FAILED','CANCELLED') "
             "AND dep.state!=d.required_state)",
-            (completed_event_id,))
+            (dependency_event_id,))
+        conn.execute(
+            "UPDATE workflow_inbox SET state='QUEUED',reason=NULL "
+            "WHERE state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED' "
+            "AND event_id IN (SELECT event_id FROM event_dependencies "
+            "WHERE dependency_id=? AND company=workflow_inbox.company) "
+            "AND NOT EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+            "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+            "AND d.company=workflow_inbox.company "
+            "AND (dep.event_id IS NULL OR dep.company!=d.company OR dep.state!=d.required_state))",
+            (dependency_event_id,))
+
+    @staticmethod
+    def _resolve_causal_dependents(conn, predecessor_event_id):
+        """Reconcile causal children atomically with their predecessor transition."""
+        parent = conn.execute(
+            "SELECT company,state FROM workflow_inbox WHERE event_id=?",
+            (predecessor_event_id,)).fetchone()
+        if parent is None:
+            return
+        company, state = parent["company"], parent["state"]
+        if state in ("FAILED", "CANCELLED", "BLOCKED"):
+            conn.execute(
+                "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_FAILED' "
+                "WHERE company=? AND predecessor_id=? "
+                "AND state IN ('QUEUED','WAITING_FOR_DEPENDENCY') "
+                "AND (reason IS NULL OR reason='DEPENDENCY_NOT_SATISFIED')",
+                (company, predecessor_event_id))
+        elif state == "COMPLETED":
+            conn.execute(
+                "UPDATE workflow_inbox SET "
+                "state=CASE "
+                "WHEN EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+                "AND (d.company!=workflow_inbox.company OR dep.event_id IS NULL OR dep.company!=d.company)) "
+                "THEN 'BLOCKED' "
+                "WHEN EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+                "AND d.company=workflow_inbox.company AND dep.state IN ('COMPLETED','FAILED','CANCELLED') "
+                "AND dep.state!=d.required_state) THEN 'BLOCKED' "
+                "WHEN EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+                "AND d.company=workflow_inbox.company "
+                "AND (dep.event_id IS NULL OR dep.company!=d.company OR dep.state!=d.required_state)) "
+                "THEN 'WAITING_FOR_DEPENDENCY' ELSE 'QUEUED' END, "
+                "reason=CASE "
+                "WHEN EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+                "AND (d.company!=workflow_inbox.company OR dep.event_id IS NULL OR dep.company!=d.company)) "
+                "THEN 'DEPENDENCY_REFERENCE_INVALID' "
+                "WHEN EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+                "AND d.company=workflow_inbox.company AND dep.state IN ('COMPLETED','FAILED','CANCELLED') "
+                "AND dep.state!=d.required_state) THEN 'DEPENDENCY_TERMINAL_MISMATCH' "
+                "WHEN EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+                "AND d.company=workflow_inbox.company "
+                "AND (dep.event_id IS NULL OR dep.company!=d.company OR dep.state!=d.required_state)) "
+                "THEN 'DEPENDENCY_NOT_SATISFIED' ELSE NULL END "
+                "WHERE company=? AND predecessor_id=? AND state='BLOCKED' "
+                "AND reason='PREDECESSOR_FAILED'",
+                (company, predecessor_event_id))
+
+    @staticmethod
+    def _block_invalid_prerequisites(conn, company):
+        """Fail closed on missing or cross-company prerequisite references."""
+        conn.execute(
+            "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_UNAVAILABLE' "
+            "WHERE company=? AND state IN ('QUEUED','WAITING_FOR_DEPENDENCY') AND predecessor_id IS NOT NULL "
+            "AND NOT EXISTS (SELECT 1 FROM workflow_inbox p "
+            "WHERE p.event_id=workflow_inbox.predecessor_id AND p.company=workflow_inbox.company)",
+            (company,))
+        conn.execute(
+            "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_FAILED' "
+            "WHERE company=? AND state IN ('QUEUED','WAITING_FOR_DEPENDENCY') AND predecessor_id IN "
+            "(SELECT event_id FROM workflow_inbox WHERE company=? "
+            "AND state IN ('FAILED','BLOCKED','CANCELLED'))",
+            (company, company))
+        conn.execute(
+            "UPDATE workflow_inbox SET state='BLOCKED',reason='DEPENDENCY_REFERENCE_INVALID' "
+            "WHERE company=? AND (state='QUEUED' OR "
+            "(state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED')) "
+            "AND EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+            "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+            "AND d.company=workflow_inbox.company "
+            "AND (d.company!=workflow_inbox.company OR dep.event_id IS NULL OR dep.company!=d.company))",
+            (company,))
 
     def step(self, actor):
         self.brain.require(actor, "auditor")
         if self.brain.company is None:
             raise PermissionError("the inbox requires company-bound deployment")
         with self.brain.db.transaction() as conn:
-            conn.execute("UPDATE workflow_inbox SET state='FAILED',reason='RETRY_LIMIT_EXHAUSTED' "
-                         "WHERE company=? AND state='QUEUED' AND attempts>=max_attempts",
-                         (self.brain.company,))
+            self._block_invalid_prerequisites(conn, self.brain.company)
+            exhausted = conn.execute(
+                "SELECT event_id FROM workflow_inbox WHERE company=? AND state='QUEUED' "
+                "AND attempts>=max_attempts", (self.brain.company,)).fetchall()
+            for item in exhausted:
+                conn.execute("UPDATE workflow_inbox SET state='FAILED',reason='RETRY_LIMIT_EXHAUSTED' "
+                             "WHERE event_id=? AND company=?", (item["event_id"], self.brain.company))
+                self._resolve_dependents(conn, item["event_id"])
+                self._resolve_causal_dependents(conn, item["event_id"])
             row = conn.execute(
                 "SELECT entry.*, parent.state AS prior_state FROM workflow_inbox AS entry"
                 " LEFT JOIN workflow_inbox AS parent ON entry.predecessor_id=parent.event_id"
                 " WHERE entry.company=? AND entry.state='QUEUED' AND entry.attempts<entry.max_attempts"
-                " AND (entry.predecessor_id IS NULL OR parent.state NOT IN "
-                "('QUEUED','RUNNING','WAITING_FOR_EVIDENCE','WAITING_FOR_DEPENDENCY'))"
-                " AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                " AND (entry.predecessor_id IS NULL OR "
+                "(parent.company=entry.company AND parent.state='COMPLETED'))"
+                " AND NOT EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=entry.event_id "
-                "AND (dep.company!=entry.company OR dep.state!=d.required_state))"
+                "AND d.company=entry.company "
+                "AND (dep.event_id IS NULL OR dep.company!=entry.company OR dep.state!=d.required_state))"
                 " ORDER BY entry.priority,entry.sequence LIMIT 1", (self.brain.company,)).fetchone()
             if row is None:
                 return {"state": "IDLE"}
@@ -188,8 +286,9 @@ class WorkflowInbox:
             conn.execute("UPDATE workflow_inbox SET state=?,receipt=?,reason=?,attempts=attempts+1,"
                          "started_at=?,processed_at=? WHERE event_id=?",
                          (state, stable(receipt) if receipt else None, reason, now_iso(), now_iso(), row["event_id"]))
-            if state == "COMPLETED":
-                self._wake_dependents(conn, row["event_id"])
+            if state in ("COMPLETED", "FAILED", "CANCELLED"):
+                self._resolve_dependents(conn, row["event_id"])
+                self._resolve_causal_dependents(conn, row["event_id"])
             self.brain.event(conn, actor, "inbox_processed", row["event_id"],
                              {"sequence": row["sequence"], "state": state})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (row["event_id"],)).fetchone())
@@ -207,12 +306,13 @@ class WorkflowInbox:
         now_text = now.isoformat().replace("+00:00", "Z")
         expires = (now + timedelta(seconds=lease_seconds)).isoformat().replace("+00:00", "Z")
         with self.brain.db.transaction() as conn:
+            self._block_invalid_prerequisites(conn, self.brain.company)
             conn.execute(
                 "UPDATE workflow_inbox SET state='QUEUED',reason=NULL WHERE company=? "
                 "AND state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED' "
-                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
-                "AND (dep.company!=workflow_inbox.company OR dep.state!=d.required_state))",
+                "AND (d.company!=workflow_inbox.company OR dep.event_id IS NULL OR dep.company!=workflow_inbox.company OR dep.state!=d.required_state))",
                 (self.brain.company,))
             conn.execute(
                 "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_FAILED' WHERE company=? "
@@ -228,14 +328,17 @@ class WorkflowInbox:
                 conn.execute("UPDATE workflow_inbox SET state=?,worker_id=NULL,attempt_id=NULL,"
                              "lease_token=NULL,lease_expires_at=NULL,reason=? WHERE event_id=?",
                              (next_state, "LEASE_EXPIRED_RECOVERED", item["event_id"]))
+                if next_state == "FAILED":
+                    self._resolve_dependents(conn, item["event_id"])
+                    self._resolve_causal_dependents(conn, item["event_id"])
             row = conn.execute(
                 "SELECT e.* FROM workflow_inbox e LEFT JOIN workflow_inbox p "
                 "ON e.predecessor_id=p.event_id WHERE e.company=? AND e.state='QUEUED' "
                 "AND e.attempts<e.max_attempts "
                 "AND (e.predecessor_id IS NULL OR (p.company=e.company AND p.state='COMPLETED')) "
-                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "AND NOT EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
                 "ON dep.event_id=d.dependency_id WHERE d.event_id=e.event_id "
-                "AND (dep.company!=e.company OR dep.state!=d.required_state)) "
+                "AND (d.company!=e.company OR dep.event_id IS NULL OR dep.company!=e.company OR dep.state!=d.required_state)) "
                 "ORDER BY e.priority,e.sequence LIMIT 1", (self.brain.company,)).fetchone()
             if row is None:
                 return {"state": "IDLE"}
@@ -285,6 +388,8 @@ class WorkflowInbox:
                              "lease_expires_at=NULL,execution_key=? WHERE event_id=?",
                              (saved["receipt"], now.isoformat().replace("+00:00", "Z"),
                               execution_key, event_id))
+                self._resolve_dependents(conn, event_id)
+                self._resolve_causal_dependents(conn, event_id)
                 return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?",
                                                   (event_id,)).fetchone())
             body = json.loads(row["request"])
@@ -323,6 +428,8 @@ class WorkflowInbox:
                              "WHERE event_id=?", (str(exc), now_iso(), event_id))
                 self.brain.event(conn, actor, "inbox_worker_failed", event_id,
                                  {"worker_id": worker_id, "attempt_id": row["attempt_id"]})
+                self._resolve_dependents(conn, event_id)
+                self._resolve_causal_dependents(conn, event_id)
                 return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?",
                                                   (event_id,)).fetchone())
             conn.execute("RELEASE worker_effect")
@@ -330,7 +437,8 @@ class WorkflowInbox:
                          "processed_at=?,worker_id=NULL,attempt_id=NULL,lease_token=NULL,"
                          "lease_expires_at=NULL,execution_key=? WHERE event_id=?",
                          (encoded, now_iso(), execution_key, event_id))
-            self._wake_dependents(conn, event_id)
+            self._resolve_dependents(conn, event_id)
+            self._resolve_causal_dependents(conn, event_id)
             self.brain.event(conn, actor, "inbox_worker_completed", event_id,
                              {"worker_id": worker_id, "attempt_id": row["attempt_id"],
                               "execution_key": execution_key})
@@ -354,6 +462,9 @@ class WorkflowInbox:
                 conn.execute("UPDATE workflow_inbox SET state=?,reason='LEASE_EXPIRED_RECOVERED',"
                              "worker_id=NULL,attempt_id=NULL,lease_token=NULL,lease_expires_at=NULL "
                              "WHERE event_id=?", (state, row["event_id"]))
+                if state == "FAILED":
+                    self._resolve_dependents(conn, row["event_id"])
+                    self._resolve_causal_dependents(conn, row["event_id"])
                 recovered.append({"event_id": row["event_id"], "state": state})
             if recovered:
                 self.brain.event(conn, actor, "inbox_worker_recovery", self.brain.company,
@@ -432,8 +543,37 @@ class WorkflowInbox:
                                       (row["predecessor_id"],)).fetchone()
                 if parent is None or parent["company"] != self.brain.company or parent["state"] != "COMPLETED":
                     raise ValueError("causal predecessor must be completed before retry")
-            conn.execute("UPDATE workflow_inbox SET state='QUEUED',receipt=NULL,reason=NULL,"
+            invalid_dependency = conn.execute(
+                "SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=? "
+                "AND (d.company!=? OR dep.event_id IS NULL OR dep.company!=d.company) LIMIT 1",
+                (event_id, self.brain.company)).fetchone()
+            if invalid_dependency:
+                raise ValueError("explicit dependency reference is missing or cross-company")
+            terminal_mismatch = conn.execute(
+                "SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=? AND d.company=? "
+                "AND dep.state IN ('COMPLETED','FAILED','CANCELLED') "
+                "AND dep.state!=d.required_state LIMIT 1",
+                (event_id, self.brain.company)).fetchone()
+            if terminal_mismatch:
+                raise ValueError("a terminal explicit dependency cannot satisfy the required state")
+            unsatisfied_dependency = conn.execute(
+                "SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+                "ON dep.event_id=d.dependency_id WHERE d.event_id=? AND d.company=? "
+                "AND (dep.event_id IS NULL OR dep.company!=d.company OR dep.state!=d.required_state) LIMIT 1",
+                (event_id, self.brain.company)).fetchone()
+            conn.execute("UPDATE workflow_inbox SET state=?,receipt=NULL,reason=?,"
                          "worker_id=NULL,attempt_id=NULL,lease_token=NULL,lease_expires_at=NULL WHERE event_id=?",
+                         ("WAITING_FOR_DEPENDENCY" if unsatisfied_dependency else "QUEUED",
+                          "DEPENDENCY_NOT_SATISFIED" if unsatisfied_dependency else None, event_id))
+            # A retried prerequisite is no longer terminal; dependent events
+            # blocked solely by its prior terminal mismatch must wait again.
+            conn.execute("UPDATE workflow_inbox SET state='WAITING_FOR_DEPENDENCY',"
+                         "reason='DEPENDENCY_NOT_SATISFIED' WHERE state='BLOCKED' "
+                         "AND reason='DEPENDENCY_TERMINAL_MISMATCH' AND event_id IN "
+                         "(SELECT event_id FROM event_dependencies WHERE dependency_id=? "
+                         "AND company=workflow_inbox.company)",
                          (event_id,))
             self.brain.event(conn, actor, "inbox_retry", event_id, {"previous_state": row["state"]})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
@@ -448,6 +588,8 @@ class WorkflowInbox:
                 raise ValueError("event is not cancellable in its current state")
             conn.execute("UPDATE workflow_inbox SET state='CANCELLED',reason='CANCELLED_BY_AUDITOR' WHERE event_id=?",
                          (event_id,))
+            self._resolve_dependents(conn, event_id)
+            self._resolve_causal_dependents(conn, event_id)
             self.brain.event(conn, actor, "inbox_cancel", event_id, {"previous_state": row["state"]})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
 

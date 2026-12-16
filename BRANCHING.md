@@ -96,7 +96,7 @@ The new `dev` and `verify` branches were created from the same commit:
 
 That commit is the head of `engineering/uia02-uia03-acceptance` and is 518 commits ahead of `main`. It is 230 commits ahead of `engineering/baseline-v16-repair`.
 
-**Important migration exception:** the open Prompt 02F–02I chain is on a separate, diverged line. PRs #6–#10 are open and stacked; the latest Prompt 02I branch is not an ancestor of this baseline. Those changes have not been silently merged into `dev` and remain preserved on their original branches. They must be reconciled in a separately reviewed migration sequence before legacy cleanup.
+**Important migration exception:** the open Prompt 02F–02I chain is on a separate, diverged line. PRs #6–#10 are open and stacked; the latest Prompt 02I branch is not an ancestor of this baseline. Those changes have not been silently merged into `dev` and remain preserved on their original branches. Their selected feature-level reconciliation is being handled separately in Draft PR #13 (`migration/02e-02i-reconciliation` → `dev`). PR #13 is a port onto the current UIA base, not a merge of the legacy stacked history; it remains unmerged and unaccepted. Prompt 02E generated artifacts and the old 02E workflow are not yet reconciled. No legacy cleanup is authorized.
 
 At adoption time:
 - `main` remains unchanged.
@@ -108,3 +108,12 @@ At adoption time:
 ## 9. Change to this policy
 
 Changes to branch roles, promotion direction, acceptance criteria, or release authority require explicit owner approval and a recorded policy revision. Operational details may be clarified without weakening these controls.
+
+
+## 10. Current migration work (2026-12-16)
+
+- Draft PR #13: `migration/02e-02i-reconciliation` → `dev`; current head `2ded29d1ce89db6df33002bcea9ef3e42c760c75`.
+- The PR ports selected 02F, 02G, 02H and 02I source-level work onto the current `dev` base. It does not import the legacy branch ancestry.
+- 02E source generator and historical evidence remain subject to current-source reconciliation; no regenerated current-source CSV output is claimed.
+- PR #13 is OPEN / DRAFT. Its source is 25 commits ahead and 0 behind `dev` at `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273` at the latest read-back.
+- Tests and CI remain NOT RUN. The owner’s explicit test-execution restriction remains in force.

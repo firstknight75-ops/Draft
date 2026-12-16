@@ -7,7 +7,7 @@ from .reconciliation import require_objects_current
 from .authority import require_authority
 from .data import fingerprint, stable
 from .entitlement import utc
-from .execution_adapter import FileOutbox, check_receipt, new_timestamp, verify_historical_receipt
+from .execution_adapter import ExecutionOutbox, FileOutbox, check_receipt, new_timestamp, verify_historical_receipt
 from .intelligence import Intelligence, number
 from .measurement import PLAN_FIELDS, collect, validate_plan, validate_evidence
 from .interests import DecisionInterests
@@ -460,14 +460,17 @@ class Management:
         if utc(new_timestamp()) > utc(request["body"]["deadline"]):
             raise ValueError("execution authorization expired before dispatch")
         try:
-            sent = FileOutbox(self.brain).publish(
-                request["id"], {"id": request["id"], "body": request["body"]})
+            # Fail before committing the lifecycle transition when the exchange
+            # is not provisioned. Actual publication happens only after the
+            # database transaction commits, through the durable outbox worker.
+            FileOutbox(self.brain).ensure_ready()
         except PermissionError as exc:
             raise OSError("execution outbox is temporarily unavailable") from exc
-        if utc(sent) < utc(request["body"]["released_at"]):
-            raise ValueError("outbox receipt timestamp precedes the authorized release")
-        conn.execute("UPDATE management_execution SET sent_at=? WHERE request_id=?", (sent, request["id"]))
-        return {"id": request["id"], "sent_at": sent, "status": "OUTBOX_PUBLISHED"}
+        envelope = {"id": request["id"], "body": request["body"]}
+        ExecutionOutbox.enqueue(
+            conn, company=issue["company"], issue_id=issue["id"],
+            request_id=request["id"], envelope=envelope)
+        return {"id": request["id"], "status": "OUTBOX_QUEUED"}
 
     def acknowledge(self, conn, actor, issue, decision, data):
         return self._receive(conn, actor, issue, data, "acknowledgement", "acknowledgement_id")

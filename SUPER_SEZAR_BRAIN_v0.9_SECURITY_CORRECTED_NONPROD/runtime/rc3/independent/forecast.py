@@ -4,7 +4,7 @@ from decimal import Decimal, localcontext
 import json
 
 from rc3.util import now_iso
-from .reconciliation import require_objects_current
+from .reconciliation import attest_recalculation, require_objects_current
 from .data import fingerprint, stable
 from .authority import require_authority
 
@@ -105,6 +105,7 @@ class Forecasts:
                                         (version, stable(forecast), now_iso()))
             if stored.rowcount:
                 self.brain.event(connection, actor, "forecast_create", version, {"horizon": horizon})
+            attest_recalculation(self.brain, connection, actor, "forecast", version, forecast)
         return {"version": version, **forecast}
 
     def read(self, actor, version):

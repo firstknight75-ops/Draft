@@ -72,7 +72,7 @@ class ManagementAcceptance(unittest.TestCase):
                                  "public_key_file": name + ".pem", "public_key_sha256": sha256(public).hexdigest()}
         authorities["alias-observer"] = {**authorities["external-executor"], "role": "observer"}
         self.write(self.data / "execution_issuers.json", authorities)
-        self.assertEqual(self.call("auditor", "health", flags=["--initialize"])["schema"], 16)
+        self.assertEqual(self.call("auditor", "health", flags=["--initialize"])["schema"], 19)
         self.sequence = 0
         self.today = datetime.now(timezone.utc).date().isoformat()
         self.yesterday = (date.fromisoformat(self.today) - timedelta(days=1)).isoformat()
@@ -1360,3 +1360,85 @@ class ManagementAcceptance(unittest.TestCase):
             )
         self.call("auditor", "management_read", {"issue_id": subject}, error="ValueError")
 
+
+    def test_execution_outbox_lease_timestamps_have_fixed_lexical_precision(self):
+        if str(RUNTIME) not in sys.path:
+            sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.execution_adapter import lease_timestamp
+
+        whole_second = datetime(2026, 12, 16, 9, 0, 0, tzinfo=timezone.utc)
+        fractional = whole_second.replace(microsecond=123456)
+        whole_text = lease_timestamp(whole_second)
+        fractional_text = lease_timestamp(fractional)
+        self.assertEqual(len(whole_text), len(fractional_text))
+        self.assertLess(whole_text, fractional_text)
+        self.assertEqual(whole_text, "2026-12-16T09:00:00.000000Z")
+        self.assertEqual(fractional_text, "2026-12-16T09:00:00.123456Z")
+
+    def test_execution_outbox_recovers_after_publish_before_database_ack(self):
+        from unittest.mock import patch
+        if str(RUNTIME) not in sys.path:
+            sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.store import Brain
+        from rc3.independent.governance_queue import GovernanceQueue
+        from rc3.independent.execution_adapter import FileOutbox
+
+        decision, _ = self.prepare("outbox-crash-recovery")
+        self.apply("approver", "outbox-crash-recovery", "approve", 2,
+                   {"decision_hash": decision["decision_hash"]})
+        self.apply("approver", "outbox-crash-recovery", "assign", 3,
+                   {"owner": "owner", "responsibilities": ["execute"], "deadline": stamp(300)})
+        self.apply("owner", "outbox-crash-recovery", "request", 4, {"adapter": "file-outbox/v1"})
+        self.outbox.mkdir(mode=0o700)
+        self.enqueue("auditor", "outbox-crash-recovery", "dispatch", 5)
+
+        brain = Brain(self.data, self.roles, company="ACME")
+        self.addCleanup(brain.db.close)
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            request_id = conn.execute(
+                "SELECT request_id FROM management_execution WHERE issue_id=?",
+                ("outbox-crash-recovery",)).fetchone()[0]
+
+        original_publish = FileOutbox.publish
+
+        def publish_then_interrupt(adapter, identifier, envelope):
+            original_publish(adapter, identifier, envelope)
+            raise SystemExit("simulated interruption after durable file publication")
+
+        with patch.object(FileOutbox, "publish", new=publish_then_interrupt):
+            with self.assertRaisesRegex(SystemExit, "simulated interruption"):
+                GovernanceQueue(brain).step("auditor")
+
+        published_file = self.outbox / (request_id + ".json")
+        self.assertTrue(published_file.is_file())
+        original_bytes = published_file.read_bytes()
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            row = conn.execute(
+                "SELECT state,attempts FROM execution_outbox WHERE request_id=?",
+                (request_id,)).fetchone()
+            self.assertEqual(row, ("PUBLISHING", 1))
+            sent_at = conn.execute(
+                "SELECT sent_at FROM management_execution WHERE request_id=?",
+                (request_id,)).fetchone()[0]
+            self.assertIsNone(sent_at)
+            conn.execute(
+                "UPDATE execution_outbox SET lease_expires_at='2000-01-01T00:00:00Z' "
+                "WHERE request_id=?", (request_id,))
+
+        recovered = self.call("auditor", "execution_outbox_drain",
+                              {"request_id": request_id, "limit": 1})
+        self.assertEqual(recovered["items"][0]["state"], "PUBLISHED")
+        self.assertEqual(len(list(self.outbox.glob("*.json"))), 1)
+        self.assertEqual(published_file.read_bytes(), original_bytes)
+        status = self.call("auditor", "execution_outbox_status", {"request_id": request_id})
+        self.assertEqual(status[0]["state"], "PUBLISHED")
+        self.assertEqual(status[0]["attempts"], 2)
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute(
+                    "UPDATE execution_outbox SET state='PENDING' WHERE request_id=?",
+                    (request_id,))
+            sent_at = conn.execute(
+                "SELECT sent_at FROM management_execution WHERE request_id=?",
+                (request_id,)).fetchone()[0]
+        self.assertTrue(sent_at)

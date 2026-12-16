@@ -86,7 +86,8 @@ def validate_envelope(envelope, company, actor, role):
     for field in ("workflow_id", "evidence_id", "kind", "owner", "department",
                   "requirement_id", "entity_type", "entity_id", "evidence_kind",
                   "decision_id", "case_id", "outcome_id", "replacement_id",
-                  "execution_ref", "conflict_id", "dimension", "reason"):
+                  "execution_ref", "conflict_id", "dimension", "reason",
+                  "dependency_id", "dependent_event_id"):
         value = payload.get(field)
         if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 512):
             raise ValueError("invalid typed event payload identifier")
@@ -101,4 +102,16 @@ def validate_envelope(envelope, company, actor, role):
                 or type(payload["window"]) is not int or payload["window"] < 1
                 or type(payload["horizon"]) is not int or payload["horizon"] < 1):
             raise ValueError("invalid forecast request payload")
+    if envelope["event_type"] == "ContextVersionChanged":
+        dimension = payload["dimension"]
+        if dimension not in {
+                "company", "organization", "role", "product", "customer", "supplier",
+                "branch", "warehouse", "budget", "plan", "objective", "kpi", "policy"}:
+            raise ValueError("unsupported context dimension")
+        if type(payload["revision"]) is not int or payload["revision"] < 1:
+            raise ValueError("context revision must be a positive integer")
+        has_entity_type = "entity_type" in payload
+        has_entity_id = "entity_id" in payload
+        if has_entity_type != has_entity_id:
+            raise ValueError("context entity type and identifier must be supplied together")
     return fingerprint(envelope)

@@ -20,6 +20,21 @@ class Rc3Database:
         self._local = threading.local()
         self._lock = threading.RLock()
 
+    @staticmethod
+    def _validate_runtime(connection: sqlite3.Connection) -> None:
+        """Fail closed when SQLite lacks the security and JSON features used by RC3."""
+        if sqlite3.sqlite_version_info < (3, 31, 0):
+            raise RuntimeError("SQLite 3.31.0 or newer is required for trusted_schema enforcement")
+        try:
+            row = connection.execute(
+                "SELECT json_valid('{}'), json_extract('[1]', '$[0]'), "
+                "(SELECT value FROM json_each('[1]'))"
+            ).fetchone()
+        except sqlite3.DatabaseError as exc:
+            raise RuntimeError("SQLite JSON1 support (json_valid, json_extract, json_each) is required") from exc
+        if row is None or tuple(row) != (1, 1, 1):
+            raise RuntimeError("SQLite JSON1 feature probe returned an unexpected result")
+
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path, timeout=15.0, isolation_level=None)
         connection.row_factory = sqlite3.Row
@@ -28,6 +43,11 @@ class Rc3Database:
         connection.execute("PRAGMA trusted_schema = OFF")
         connection.execute("PRAGMA secure_delete = ON")
         connection.execute("PRAGMA temp_store = MEMORY")
+        try:
+            self._validate_runtime(connection)
+        except BaseException:
+            connection.close()
+            raise
         return connection
 
     @property

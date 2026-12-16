@@ -167,6 +167,32 @@ class GovernanceCompletionTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.governance.execute("operator", request["request_id"], lambda op, payload: {"ok": True})
 
+    def test_request_owner_cancellation_and_auditor_revocation_report_exact_state(self):
+        self.policy(approvals=0)
+        owner_request = self.request()
+        cancelled = self.governance.revoke(
+            "operator", owner_request["request_id"], "request owner cancelled before execution"
+        )
+        self.assertEqual(cancelled["status"], "CANCELLED")
+        self.assertEqual(
+            self.governance._latest_state(
+                self.brain.db.connection, "REQUEST", owner_request["request_id"]
+            ),
+            "CANCELLED",
+        )
+
+        auditor_request = self.request()
+        revoked = self.governance.revoke(
+            "auditor_a", auditor_request["request_id"], "auditor revoked pending request"
+        )
+        self.assertEqual(revoked["status"], "REVOKED")
+        self.assertEqual(
+            self.governance._latest_state(
+                self.brain.db.connection, "REQUEST", auditor_request["request_id"]
+            ),
+            "REVOKED",
+        )
+
     def test_expired_request_is_marked_and_not_executed(self):
         self.policy(approvals=0)
         request = self.request()

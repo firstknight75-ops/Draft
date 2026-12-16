@@ -13,6 +13,13 @@ spec = importlib.util.spec_from_file_location("baseline", BASE / "matrix.py")
 baseline = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(baseline)
 CHECK = "--check" in sys.argv
+from route_linkage import build_route_indexes, cli_route_fields
+
+DISPATCH_INDEX, REGISTRY_INDEX, DISPATCH_SUMMARY = build_route_indexes(REPORT.parents[1], ROOT)
+ROUTE_DEFAULTS = {
+    "dispatch_status": "NOT_APPLICABLE", "dispatch_handler": "", "dispatch_mechanism": "",
+    "dispatch_source": "", "dispatch_transaction_boundary": "NOT_CLASSIFIED",
+}
 
 
 def emit(name, content):
@@ -46,6 +53,7 @@ for path, tree in trees.items():
             inventory.append(dict(
                 id=f"{path}:{owner}{node.name}", source=f"{path}:{node.lineno}",
                 classification="INTERNAL_CANDIDATE" if private else "PUBLIC_NAMED_CANDIDATE",
+                **ROUTE_DEFAULTS,
                 authority="UNRESOLVED", evidence_gate="UNRESOLVED",
                 transaction="UNRESOLVED", side_effect="UNRESOLVED", invocation="UNRESOLVED",
                 limitation="Candidate only; operational status and caller require review.",
@@ -53,20 +61,27 @@ for path, tree in trees.items():
 
 contract = json.loads(Path("contracts/brain.cli.v1.schema.json").read_text())
 dispatch_path = Path("runtime/rc3/independent/__main__.py")
-dispatch = next(n for n in trees[dispatch_path].body if isinstance(n, ast.FunctionDef) and n.name == "invoke")
-cli_literals = {n.value: n.lineno for n in ast.walk(dispatch)
-                if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+invoke_node = next(n for n in trees[dispatch_path].body if isinstance(n, ast.FunctionDef) and n.name == "invoke")
 operations = contract["$defs"]["request"]["properties"]["operation"]["enum"]
 if not operations:
     raise ValueError("CLI request enum not found")
 for op in operations:
-    inventory.append(dict(id=f"cli:{op}", source=f"{dispatch_path}:{cli_literals.get(op, dispatch.lineno)}",
-                          classification="CLI_DECLARED", authority="UNRESOLVED",
-                          evidence_gate="UNRESOLVED", transaction="UNRESOLVED",
-                          side_effect="UNRESOLVED", invocation="brain.cli/v1",
-                          limitation="Runtime literal located" if op in cli_literals else "Dynamic dispatch unresolved"))
+    route_fields = cli_route_fields(op, DISPATCH_INDEX)
+    route = DISPATCH_INDEX.get(op)
+    inventory.append(dict(
+        id=f"cli:{op}",
+        source=(route_fields["dispatch_source"] or f"{dispatch_path}:{invoke_node.lineno}"),
+        classification="CLI_DECLARED",
+        **route_fields,
+        authority="UNRESOLVED", evidence_gate="UNRESOLVED", transaction="UNRESOLVED",
+        side_effect="UNRESOLVED", invocation="brain.cli/v1",
+        limitation=("Exact CLI dispatch cross-reference found; handler authorization/evidence/side-effect semantics remain separate"
+                    if route else "CLI declaration has no exact 02G dispatch mapping"),
+    ))
 
 registries = {"management.py": "STEPS", "workflow.py": "TRANSITIONS", "reconciliation.py": "TRANSITIONS"}
+REGISTRY_ROUTE_LINKED = set()
+REGISTRY_ROUTE_UNRESOLVED = set()
 for file, name in registries.items():
     path = Path("runtime/rc3/independent") / file
     node = next(n for n in trees[path].body if isinstance(n, ast.Assign)
@@ -76,11 +91,35 @@ for file, name in registries.items():
         actions = value if isinstance(value, dict) else {action: value}
         for key, transition in actions.items():
             identity = f"{file}:{name}:{action}/{key}" if isinstance(value, dict) else f"{file}:{name}:{action}"
-            inventory.append(dict(id=identity, source=f"{path}:{node.lineno}", classification="DYNAMIC_ACTION",
-                                  authority=transition[2] if isinstance(transition, tuple) else "See transition actor guard",
-                                  evidence_gate="UNRESOLVED", transaction="Caller action boundary",
-                                  side_effect=str(transition), invocation=name,
-                                  limitation="Registry verified; route-specific applicability incomplete"))
+            route_id = (f"reconciliation:{action}/{key}" if file == "reconciliation.py"
+                        else f"{'management' if file == 'management.py' else 'workflow'}:{key if isinstance(value, dict) else action}")
+            route = REGISTRY_INDEX.get(route_id)
+            if route is None:
+                REGISTRY_ROUTE_UNRESOLVED.add(route_id)
+                route_fields = dict(ROUTE_DEFAULTS)
+                authority, evidence_gate, transaction = "UNRESOLVED", "UNRESOLVED", "UNRESOLVED"
+                side_effect = str(transition)
+                limitation = "No exact 02G dynamic-action route; classification remains unresolved."
+            else:
+                REGISTRY_ROUTE_LINKED.add(route_id)
+                route_fields = {
+                    "dispatch_status": "RESOLVED",
+                    "dispatch_handler": route["route_handler"],
+                    "dispatch_mechanism": route["route_mechanism"],
+                    "dispatch_source": route["source_reference"],
+                    "dispatch_transaction_boundary": route["transaction_boundary"],
+                }
+                authority, evidence_gate = route["authority"], route["evidence_gate"]
+                transaction = route["transaction_boundary"]
+                side_effect = "STATE_TRANSITION_ONLY; OTHER_SIDE_EFFECTS_UNCLASSIFIED"
+                limitation = route["limitation"]
+            inventory.append(dict(
+                id=identity, source=f"{path}:{node.lineno}", classification="DYNAMIC_ACTION",
+                **route_fields, authority=authority, evidence_gate=evidence_gate,
+                transaction=transaction, side_effect=side_effect,
+                invocation=route["public_operation"] if route else name,
+                limitation=limitation,
+            ))
 
 if len({row["id"] for row in inventory}) != len(inventory):
     raise ValueError("duplicate inventory identity")
@@ -88,8 +127,15 @@ csv_file("OPERATIONAL_ENTRYPOINT_INVENTORY.csv", inventory)
 counts = Counter(row["classification"] for row in inventory)
 json_file("ENTRYPOINT_INVENTORY_VALIDATION.json", {
     "status": "PARTIAL", "runtime_files_scanned": len(files), "inventory_records": len(inventory),
-    "counts": dict(counts), "unresolved_cli_dispatch": sorted(set(operations) - cli_literals.keys()),
-    "limitation": "Candidates and aliases do not prove operational roles, entry-point completeness or action coverage.",
+    "counts": dict(counts),
+    "dispatch_catalog_status": DISPATCH_SUMMARY["status"],
+    "cli_dispatch_resolved": len(DISPATCH_INDEX),
+    "cli_dispatch_unresolved": sorted(set(operations) - set(DISPATCH_INDEX)),
+    "dynamic_registry_routes_available": len(REGISTRY_INDEX),
+    "dynamic_registry_routes_linked": sorted(REGISTRY_ROUTE_LINKED),
+    "dynamic_registry_routes_unresolved": sorted(REGISTRY_ROUTE_UNRESOLVED),
+    "dispatch_catalog_limitation": DISPATCH_SUMMARY["limitation"],
+    "limitation": "Candidates and aliases do not prove operational roles, entry-point completeness, handler authorization, evidence applicability or action coverage.",
 })
 
 old = baseline.read(BASE / "CONSUMER_ELIGIBILITY_MATRIX.csv")
