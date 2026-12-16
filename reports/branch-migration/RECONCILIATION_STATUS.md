@@ -479,3 +479,27 @@ A deeper source review identified and corrected two Outbox lease concerns on the
 - Updated EXECUTION_OUTBOX_RECOVERY.md and HANDLER_SEMANTICS_REVIEW.md section 43.
 
 This does not establish multi-process concurrency correctness or filesystem crash durability. No tests, CI, generators, --check commands, or migrations were run. External consumer persistent request-ID deduplication and durable retry of premature signed receipts remain consumer-side requirements, not implemented behavior in this repository.
+
+
+## 34. Outbox lease hardening and pre-report GitHub read-back — 2026-12-16
+
+### Source changes
+
+- execution_adapter.py now formats lease comparison timestamps as fixed-width UTC microseconds and fences the exception/release result on the exact lease token. A stale worker reports LEASE_LOST when its conditional update affects no row.
+- test_general_management_lifecycle.py contains an authored whole-second/fractional-second lexical-order regression.
+- EXECUTION_OUTBOX_RECOVERY.md and HANDLER_SEMANTICS_REVIEW.md section 43 document the changes and their limits.
+- SHA256SUMS was refreshed for the two changed package files. A targeted read-back confirmed both manifest entries match the SHA-256 values calculated from the exact current source contents; the standard abc known vector also matched.
+
+### Explicit verification boundary
+
+The new regression is NOT RUN. No tests, CI, generators, --check commands, schema migrations, or filesystem crash simulations were run. This is not independent acceptance. Consumer-side persistent request-ID deduplication and retry of early signed receipts remain external integration obligations.
+
+### GitHub read-back immediately before this report update
+
+- PR #13: OPEN / DRAFT / unmerged; GitHub mergeable=false.
+- Head before this report commit: a98d61461752ae2be132815a61fa627f5d28a32f.
+- Target: dev; compare: 226 commits ahead, 0 behind; merge base 8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273.
+- Changed files: 45.
+- dev, verify and main were not modified. No merge, rebase, branch deletion, or archival was performed.
+
+These are pre-report-update values; the report update itself advances the migration branch. The PR remains a draft and must not be merged on the basis of this source review.
