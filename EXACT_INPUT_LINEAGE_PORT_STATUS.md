@@ -117,3 +117,51 @@ This is a first source port, not final acceptance. Before requesting test author
 - Independent acceptance: **NOT PERFORMED**.
 
 The implementation branch is a review candidate only. PR #16 is OPEN / DRAFT / unmerged and targets the migration branch; it is stacked on PR #13 and must not be merged independently. Do not merge it into the migration branch until the unresolved review items are closed and the user explicitly authorizes the required test execution and acceptance process.
+
+
+## 6. Follow-up source review — request/receipt lifecycle and transaction manager
+
+**Review date:** 2026-12-16  
+**Status:** SOURCE REVIEW UPDATED — TESTS NOT RUN — NOT ACCEPTED.
+
+### Request / generation / receipt lifecycle
+
+Source review confirms the intended atomic boundaries:
+
+- A recalculation request writes the manifest-bearing `evidence_impact_review` event and idempotency `evidence_request` event in one `Rc3Database.transaction()`.
+- Snapshot and forecast generation call `attest_recalculation` from their existing calculation transaction. The calculation row, normal generation event, and `recalculation_generated` attestation therefore share the same SQLite transaction.
+- Recording the recalculation receipt validates the latest request, manifest digest, exact reconstructed inputs, persisted output identity, and generation event, then writes the review receipt and idempotency event in one transaction.
+- `BEGIN IMMEDIATE` serializes writers across separate SQLite connections. A newer request committed after a calculation makes that calculation ineligible for receipt because latest-request selection is repeated when recording.
+- Historical requests without manifests remain unbound and cannot be used as a current receipt.
+
+### Transaction manager finding and correction
+
+The review found a failure-path gap: if a nested savepoint rollback failed and the caller caught the nested exception inside the outer transaction, the connection could be discarded while the outer scope remained active. A later access through the wrapper could then create a new connection, silently breaking the original transaction boundary.
+
+The manager now marks the thread-local transaction as broken when a connection is discarded, refuses to reconnect while transaction depth is nonzero, prevents further nested transactions in that state, and makes the outer scope abort rather than attempting COMMIT or a second cleanup on a discarded handle. The original exception remains primary when cleanup itself fails.
+
+### Transaction path review
+
+| Path | Source disposition |
+|---|---|
+| Outer BEGIN failure | Occurs before transaction depth is incremented; no body has run |
+| Outer body exception | One rollback attempt; discard on rollback failure |
+| Outer COMMIT failure | Guarded cleanup; rollback if still in transaction, otherwise retain connection |
+| Nested SAVEPOINT body exception | Roll back to savepoint and release it |
+| Nested RELEASE failure | Attempt rollback/release cleanup; discard and poison enclosing transaction if cleanup fails |
+| Rollback failure | Discard connection; preserve original exception and attach cleanup diagnostics |
+| Wrapper close failure | Detach thread-local handle and attempt direct sqlite handle close |
+| Caught nested cleanup failure | Explicitly poison outer transaction; reconnect is blocked until outer scope exits |
+| Concurrent writers | Serialized by SQLite write transaction plus wrapper lock; no test execution performed |
+
+### Additional authored regression
+
+Added `test_nested_cleanup_failure_poisoning_prevents_reconnect_inside_outer_transaction` to exercise the caught-inner-failure case and assert that neither outer nor inner journal writes survive. This test is authored only and **NOT RUN**.
+
+### Remaining pre-test review items
+
+- Review all active snapshot producers against the supported typed-path registry and historical persisted versions.
+- Inspect historical journal event samples/fixtures for legacy request and correction shapes; source writers alone do not prove retained database compatibility.
+- Complete the end-to-end source review of request idempotency and receipt replay semantics, including same-key/different-payload and stale replay behavior.
+- Verify test discovery/import conventions by source inspection only; do not execute discovery or tests.
+- Independent review and authorized test execution remain outstanding.
