@@ -183,3 +183,21 @@ Tests must assert both the ordered artifact stream and semantic lifecycle projec
 8. Independent acceptance must verify the migration attestation, source query inventory, lifecycle replay, backup/restore, and post-`VACUUM` behavior.
 
 Until these gates pass, learning lifecycle ordering remains **NOT ACCEPTED**. No schema change, migration, test, `VACUUM`, database rebuild, or production database operation is authorized by this design document.
+
+
+## 10. Implementation amendment — schema 21 migration-prefix attestation
+
+Implementation work has clarified one important runtime requirement: a migration attestation must not compare the migration-time digest with the entire live artifact table forever, because normal operation appends new artifacts.
+
+Schema 21 therefore records `last_sequence` in the immutable attestation. The attested artifact count and digest cover the exact sequence prefix through that ordinal. Runtime verification recomputes that prefix and confirms it is unchanged; later artifacts are permitted only as append-only rows with larger sequence values. Current learning publication/rollback chains and active pointers are independently replayed and validated on every database verification. The migration-time learning digest is retained as historical evidence, not incorrectly compared with the changing live learning state.
+
+Implemented source changes on the working branch:
+- Added `schema_v21.sql` with immutable migration-attestation storage and triggers.
+- Added the Python migration path 20 → 21 and a one-time 19 → 20 legacy stream comparison.
+- Legacy comparison hashes the complete ordered artifact identity/content stream and separately compares the active learning index before and after the schema-20 backfill.
+- Existing schema-20 sequence values are adopted, not regenerated.
+- Runtime verification checks sequence/artifact bijection, the immutable migration prefix, trigger presence/definitions, and current learning ledger/index consistency.
+- Management history, latest-artifact selection, execution-result selection, and learning ledger replay now join to `general_artifact_sequence`.
+- Added authored regression cases for legacy backfill equivalence, physical table rebuild with reversed rowid order, VACUUM, backup/restore, append-after-attestation, sequence/attestation immutability, and missing-trigger detection.
+
+**Execution boundary:** implementation and test authoring only. No tests, CI, schema migration against an existing database, VACUUM, or restore operation has been executed. All authored regressions remain unrun.
