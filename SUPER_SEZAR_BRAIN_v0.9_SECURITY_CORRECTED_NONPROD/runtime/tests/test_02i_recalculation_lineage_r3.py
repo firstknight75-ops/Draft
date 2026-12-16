@@ -11,7 +11,7 @@ from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
 from rc3.independent.data import fingerprint, stable
 from rc3.independent.forecast import Forecasts
-from rc3.independent.reconciliation import Reconciliation
+from rc3.independent.reconciliation import Reconciliation, _calculation_company, _recalculation_request_details
 from rc3.independent.store import Brain
 
 
@@ -364,6 +364,61 @@ class RecalculationOrderingTests(unittest.TestCase):
         output = self.service.review_impact("rev", correction, "record", original,
                                             "record_recalculation", "AUTH-RECORD", new["version"])
         self.assertEqual(output["replacement_output_id"], new["version"])
+
+
+    def test_calculation_owner_and_request_kind_are_bound_to_persisted_identity(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.execute(
+            "CREATE TABLE intelligence_snapshots(id TEXT PRIMARY KEY, company TEXT, kind TEXT, body TEXT)"
+        )
+        connection.execute(
+            "CREATE TABLE forecast_versions(id TEXT PRIMARY KEY, body TEXT, created_at TEXT)"
+        )
+
+        foreign_snapshot = {
+            "kind": "performance/v1", "company": "OTHER",
+            "inputs": {"evidence_ids": ["evidence-from-ACME"]}, "result": {},
+        }
+        snapshot_id = fingerprint(foreign_snapshot)
+        connection.execute(
+            "INSERT INTO intelligence_snapshots VALUES (?,?,?,?)",
+            (snapshot_id, "OTHER", "performance/v1", stable(foreign_snapshot)),
+        )
+        self.assertEqual(_calculation_company(connection, snapshot_id, "snapshot"), "OTHER")
+
+        foreign_forecast = {
+            "subject": ["OTHER", "PRODUCT"], "training_end": "2026-12-12",
+            "history": ["evidence-from-ACME"], "forecast": [],
+        }
+        forecast_id = fingerprint(foreign_forecast)
+        connection.execute(
+            "INSERT INTO forecast_versions VALUES (?,?,?)",
+            (forecast_id, stable(foreign_forecast), "2026-12-13T00:00:00Z"),
+        )
+        self.assertEqual(_calculation_company(connection, forecast_id, "forecast"), "OTHER")
+
+        tampered_id = fingerprint(foreign_snapshot)
+        connection.execute(
+            "INSERT INTO intelligence_snapshots VALUES (?,?,?,?)",
+            (tampered_id + "-tampered", "ACME", "performance/v1", stable(foreign_snapshot)),
+        )
+        with self.assertRaisesRegex(ValueError, "identity or company mismatch"):
+            _calculation_company(connection, tampered_id + "-tampered", "snapshot")
+
+        manifest = {
+            "lineage_version": 1, "kind": "forecast", "replacement": "replacement",
+            "object_id": "calculation",
+        }
+        request = {
+            "action": "request_recalculation", "object_id": "calculation",
+            "replacement_evidence_id": "replacement", "output_kind": "snapshot",
+            "input_manifest": manifest, "input_manifest_sha256": fingerprint(manifest),
+        }
+        row = {"details": stable(request), "sequence": 1, "reference": "correction"}
+        with self.assertRaisesRegex(ValueError, "malformed recalculation input manifest"):
+            _recalculation_request_details(row)
 
 
 if __name__ == "__main__":
