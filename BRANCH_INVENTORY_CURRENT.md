@@ -1,6 +1,6 @@
 # Current Git Branch & Pull Request Inventory
 
-**Snapshot:** 2026-12-16  
+**Snapshot:** 2026-12-16 (refreshed after opening PR #14)  
 **Repository:** `firstknight75-ops/Draft`  
 **Purpose:** Exact point-in-time preservation record. This file supplements the historical `LEGACY_BRANCH_INVENTORY.md`; it does not authorize deletion.
 
@@ -35,6 +35,7 @@
 | `fix/02e-csv-evidence-persistence` | `f82fa133fa4a6b1e090862e58ac6f384632a219f` | no | PRESERVE — PR #6 open; root of stacked chain |
 | `main` | `d8e8cfbc2ae3a4de7f2c94dffb02df65cf7a0905` | no | PERMANENT — accepted stable baseline only |
 | `migration/02e-02i-reconciliation` | `b045d08780070133908d655fce27548813abb3ec` | no | ACTIVE MIGRATION — PR #13 to dev |
+| `governance/repository-operating-model-v1-1` | `f504b54d4cfbf17c82afac0f8f8bff66fefb1e38` | no | GOVERNANCE PROPOSAL — PR #14 to dev |
 | `reports/sezar-brain-v0.9` | `e4eba85fac4f7c5812d2805a95ad1133a0fc64c6` | no | PRESERVE — compare report/artifact provenance |
 | `verify` | `fd4db1b72f8c6d5e09ccf21466d6285145255705` | no | PERMANENT — independent verification |
 
@@ -42,6 +43,7 @@
 
 | PR | Head → Base | State | Disposition |
 |---:|---|---|---|
+| #14 | `governance/repository-operating-model-v1-1 → dev` | OPEN / DRAFT | Governance v1.1 proposal; pending review |
 | #13 | `migration/02e-02i-reconciliation → dev` | OPEN / DRAFT | Active migration candidate; do not merge without review/authorization |
 | #12 | `dev → verify` | MERGED | Governance v1.0 documents promoted to verify; not a product release |
 | #11 | `brain-only/completion → main` | CLOSED / UNMERGED | Preserve branch and review unique work |
@@ -57,12 +59,13 @@
 
 ## Safety findings
 
-- 28 branch refs were returned by GitHub in this snapshot.
+- 29 branch refs were returned by GitHub after PR #14's governance branch was created (the initial pre-PR snapshot contained 28).
 - `dev`, `verify`, and `main` all reported `protected=false`. Branch protection/rulesets are therefore not established by this read.
 - PR #6–#10 are still an open stacked dependency chain. The separate PR #13 migration branch contains a reconciliation attempt but remains draft/unmerged.
 - Branch names alone do not establish redundancy. Some branches have merged PRs and later commits; others are open PR heads or have unique design/evidence work.
 - GitHub has no per-branch archive state. Do not delete a branch until its exact head is preserved by a verified immutable backup tag/ref and all unique content has a recorded disposition.
 - No branch deletion, force-update, rename, tag creation, or archive operation was performed for this snapshot.
+- PR #14's API metadata currently reports OPEN / DRAFT / merged=false. A non-null `merge_commit_sha` was also returned despite `merged=false` and `merged_at=null`; this field is treated as anomalous metadata and not as evidence of a merge.
 
 ## Required reconciliation matrix
 
