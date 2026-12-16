@@ -94,7 +94,7 @@ class Management:
         self.brain.require(actor, "operator", "reviewer", "auditor")
         with self.brain.db.transaction() as conn:
             issue = self.issue(conn, issue_id)
-            records = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? ORDER BY rowid",
+            records = conn.execute("SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? ORDER BY s.sequence",
                                    (issue_id,)).fetchall()
             revisions = conn.execute("SELECT id,issue_revision,proposer FROM general_decision_revisions"
                                      " WHERE issue_id=? ORDER BY issue_revision", (issue_id,)).fetchall()
@@ -137,7 +137,7 @@ class Management:
         return {"id": identifier, "body": body}
 
     def _latest(self, conn, issue, kind):
-        row = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind=? ORDER BY rowid DESC LIMIT 1",
+        row = conn.execute("SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? AND a.kind=? ORDER BY s.sequence DESC LIMIT 1",
                            (issue["id"], kind)).fetchone()
         if row is None:
             raise ValueError("required artifact not recorded")
@@ -564,11 +564,11 @@ class Management:
         corroboration_artifact = self.artifact(conn, execution["corroboration_id"])
         corroboration = corroboration_artifact["body"]
         after = corroboration["receipt"]["occurred_at"]
-        result_row = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultReport/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
+        result_row = conn.execute("SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? AND a.kind='ExecutionResultReport/v1' ORDER BY s.sequence DESC LIMIT 1",(issue["id"],)).fetchone()
         result_assessment={"report_status":"NOT_REPORTED","verification_status":"NOT_VERIFIED","result_id":None,"verification_id":None,"execution_failure_assessment":"NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"}
         if result_row is not None:
             result_body=self.artifact(conn,result_row["id"])["body"]
-            verification_row=conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultVerification/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
+            verification_row=conn.execute("SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? AND a.kind='ExecutionResultVerification/v1' ORDER BY s.sequence DESC LIMIT 1",(issue["id"],)).fetchone()
             result_assessment.update({"report_status":result_body["status"],"result_id":result_row["id"]})
             if verification_row is not None:
                 verification_body=self.artifact(conn,verification_row["id"])["body"]
@@ -691,8 +691,9 @@ class Management:
         events = conn.execute(
             "SELECT a.id,a.issue_id,a.kind,a.body FROM general_artifacts a "
             "JOIN management_issues i ON i.id=a.issue_id "
+            "JOIN general_artifact_sequence s ON s.artifact_id=a.id "
             "WHERE i.company=? AND a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
-            "ORDER BY a.rowid",
+            "ORDER BY s.sequence",
             (company,),
         ).fetchall()
         for event in events:
