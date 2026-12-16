@@ -111,7 +111,7 @@ for file, name in registries.items():
                 }
                 authority, evidence_gate = route["authority"], route["evidence_gate"]
                 transaction = route["transaction_boundary"]
-                side_effect = f"{route['state']} -> {route['target_state']}"
+                side_effect = "STATE_TRANSITION_ONLY; OTHER_SIDE_EFFECTS_UNCLASSIFIED"
                 limitation = route["limitation"]
             inventory.append(dict(
                 id=identity, source=f"{path}:{node.lineno}", classification="DYNAMIC_ACTION",
