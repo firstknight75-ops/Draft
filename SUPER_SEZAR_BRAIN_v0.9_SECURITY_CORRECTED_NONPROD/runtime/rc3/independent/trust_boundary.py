@@ -118,6 +118,13 @@ def verify_database(connection):
                     or attestation["last_sequence"] != baseline["last_sequence"]
                     or len(attestation["learning_digest"]) != 64):
                 raise ValueError("artifact sequence migration attestation mismatch")
+            sequence_table = connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='general_artifact_sequence'"
+            ).fetchone()
+            sequence_ddl = " ".join(sequence_table["sql"].lower().split()) if sequence_table else ""
+            if ("sequence integer primary key autoincrement" not in sequence_ddl
+                    or "artifact_id text not null unique" not in sequence_ddl):
+                raise ValueError("durable artifact sequence table definition changed")
             required_triggers = {
                 "general_artifact_sequence_append",
                 "general_artifact_sequence_no_replace",
