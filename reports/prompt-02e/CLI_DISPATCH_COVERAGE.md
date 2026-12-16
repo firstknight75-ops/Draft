@@ -1,10 +1,10 @@
 # CLI Dispatch Coverage — brain.cli/v1
 
-**Scope:** static reconciliation of the 100 operation names declared in
+**Scope:** static reconciliation of the 103 operation names declared in
 `contracts/brain.cli.v1.schema.json` against the dispatch code in
 `runtime/rc3/independent/__main__.py`.
 
-**Result:** 100/100 declared operations have an identified dispatch target in the current source. This is dispatch-surface coverage only; it does not prove handler authorization, evidence applicability, transaction behavior, side effects, negative-case behavior, or runtime success.
+**Result:** 103/103 declared operations have an identified dispatch target in the current source. This is dispatch-surface coverage only; it does not prove handler authorization, evidence applicability, transaction behavior, side effects, negative-case behavior, or runtime success.
 
 | Public operation | Current dispatch target | Dispatch classification |
 |---|---|---|
@@ -108,6 +108,9 @@
 | `governance_revoke` | direct branch | DISPATCH TARGET IDENTIFIED |
 | `governance_audit_read` | direct branch | DISPATCH TARGET IDENTIFIED |
 | `confidence_assess` | Confidence(brain).assess | DISPATCH TARGET IDENTIFIED |
+| `execution_outbox_drain` | ExecutionOutbox(brain).drain | DISPATCH TARGET IDENTIFIED |
+| `execution_outbox_status` | ExecutionOutbox(brain).status | DISPATCH TARGET IDENTIFIED |
+| `execution_outbox_retry` | ExecutionOutbox(brain).retry_failed | DISPATCH TARGET IDENTIFIED |
 
 ## Interpretation and limits
 
@@ -123,7 +126,7 @@
 - `event_history`, `event_status`, `event_retry`, `event_cancel`,
   `event_replay`, worker operations and pending-intelligence reads are
   distinct public operations even where they share one WorkflowInbox class.
-- This document was authored from source text; no route generator, test,
+- This document was extended for the three schema-19 execution outbox operations. Their dispatch targets are identified; this does not prove their recovery semantics or consumer-side deduplication. No route generator, test,
   `--check`, or CI command was run.
 
 ## Remaining work
