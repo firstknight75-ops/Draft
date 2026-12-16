@@ -10,6 +10,15 @@ SQLite **3.31.0 or newer** is required. The database layer sets
 `PRAGMA trusted_schema = OFF`; this setting is part of the runtime security
 baseline and must not be silently ignored by an older SQLite library.
 
+## Durable execution outbox
+
+Schema 19 introduces a database-backed execution outbox. The approved request
+intent is committed in SQLite before the immutable exchange file is published.
+The publisher uses a bounded lease and retries expired claims; publication is
+idempotent by request ID and exact file bytes. External consumers must still
+deduplicate side effects by request ID because a crash can occur after the
+file becomes visible but before SQLite records the publication receipt.
+
 ## Required JSON functions
 
 The runtime requires the JSON1 functions `json_valid`, `json_extract`, and
