@@ -23,6 +23,15 @@ CREATE TABLE general_artifact_sequence_attestation (
     created_at TEXT NOT NULL
 );
 
+CREATE TRIGGER general_artifact_sequence_attestation_no_replace
+BEFORE INSERT ON general_artifact_sequence_attestation
+WHEN EXISTS (
+    SELECT 1 FROM general_artifact_sequence_attestation WHERE id=NEW.id
+)
+BEGIN
+    SELECT RAISE(ABORT, 'artifact sequence attestation cannot be replaced');
+END;
+
 CREATE TRIGGER general_artifact_sequence_attestation_no_update
 BEFORE UPDATE ON general_artifact_sequence_attestation
 BEGIN
