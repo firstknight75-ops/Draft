@@ -179,12 +179,19 @@ class TypedEventHandlers:
                     raise ValueError("dependent event must be pending before dependency changes")
                 if dependent_id == dependency_id:
                     raise ValueError("dependency cycle")
+                # Dependency edges and causal predecessor links are both
+                # prerequisite relationships. Detect cycles across their union;
+                # checking event_dependencies alone misses mixed-edge deadlocks.
                 cycle = conn.execute(
-                    "WITH RECURSIVE reach(id) AS (SELECT dependency_id FROM event_dependencies "
-                    "WHERE event_id=? UNION SELECT d.dependency_id FROM event_dependencies d "
-                    "JOIN reach r ON d.event_id=r.id WHERE d.company=?) "
+                    "WITH RECURSIVE prerequisite_edges(event_id,prerequisite_id) AS ("
+                    "SELECT event_id,dependency_id FROM event_dependencies WHERE company=? "
+                    "UNION ALL SELECT event_id,predecessor_id FROM workflow_inbox "
+                    "WHERE company=? AND predecessor_id IS NOT NULL), "
+                    "reach(id) AS (SELECT prerequisite_id FROM prerequisite_edges WHERE event_id=? "
+                    "UNION SELECT e.prerequisite_id FROM prerequisite_edges e "
+                    "JOIN reach r ON e.event_id=r.id) "
                     "SELECT 1 FROM reach WHERE id=? LIMIT 1",
-                    (dependency_id, row["company"], dependent_id)).fetchone()
+                    (row["company"], row["company"], dependency_id, dependent_id)).fetchone()
                 if cycle:
                     raise ValueError("dependency cycle")
                 conn.execute(
