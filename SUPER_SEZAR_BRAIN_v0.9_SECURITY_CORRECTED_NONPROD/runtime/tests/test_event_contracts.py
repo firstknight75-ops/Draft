@@ -1507,6 +1507,46 @@ class TypedEventContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "integrity"):
             self.inbox.step("auditor")
 
+    def test_worker_and_step_block_cross_company_predecessor_reference(self):
+        parent = self.envelope(
+            event_id="foreign-company-parent", idempotency_key="foreign-company-parent-key")
+        child = self.envelope(
+            event_id="foreign-company-child", idempotency_key="foreign-company-child-key",
+            causation_id="foreign-company-parent")
+        self.inbox.enqueue_typed("operator", parent)
+        self.inbox.enqueue_typed("operator", child)
+        with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE workflow_inbox SET company='B' WHERE event_id=?",
+                         ("foreign-company-parent",))
+        claimed = self.inbox.worker_claim("auditor", "foreign-company-worker", 30)
+        self.assertEqual(claimed["state"], "IDLE")
+        blocked = self.inbox.status("auditor", "foreign-company-child")
+        self.assertEqual(blocked["state"], "BLOCKED")
+        self.assertEqual(blocked["reason"], "PREDECESSOR_UNAVAILABLE")
+        self.assertEqual(self.inbox.step("auditor")["state"], "IDLE")
+
+    def test_worker_and_step_block_orphaned_explicit_dependency(self):
+        dependent = self.envelope(
+            event_id="orphan-dependency-child", idempotency_key="orphan-dependency-child-key")
+        self.inbox.enqueue_typed("operator", dependent)
+        connection = self.brain.db.connection
+        connection.execute("PRAGMA foreign_keys=OFF")
+        try:
+            with self.brain.db.transaction() as conn:
+                conn.execute(
+                    "INSERT INTO event_dependencies(event_id,dependency_id,company,required_state,created_at) "
+                    "VALUES(?,?,?,?,?)",
+                    ("orphan-dependency-child", "missing-prerequisite", "A", "COMPLETED",
+                     "2026-12-16T00:00:00Z"))
+        finally:
+            connection.execute("PRAGMA foreign_keys=ON")
+        claimed = self.inbox.worker_claim("auditor", "orphan-dependency-worker", 30)
+        self.assertEqual(claimed["state"], "IDLE")
+        blocked = self.inbox.status("auditor", "orphan-dependency-child")
+        self.assertEqual(blocked["state"], "BLOCKED")
+        self.assertEqual(blocked["reason"], "DEPENDENCY_REFERENCE_INVALID")
+        self.assertEqual(self.inbox.step("auditor")["state"], "IDLE")
+
     def test_typed_event_security_columns_cannot_be_rebound(self):
         self.inbox.enqueue_typed("operator", self.envelope())
         for column, value in (("company", "B"), ("actor", "reviewer"),
