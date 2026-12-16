@@ -347,7 +347,7 @@ def _lineage_evidence(conn, identifier, company):
     return record
 
 
-def _effective_lineage(conn, locations, company):
+def _effective_lineage(conn, locations, company, pending_correction=None):
     now = utc(clock())
     edges = {}
     for row in events(conn, "evidence_correction"):
@@ -374,9 +374,12 @@ def _effective_lineage(conn, locations, company):
         if replacement is not None and (not isinstance(replacement, str) or not replacement):
             raise ValueError("malformed evidence correction replacement")
         impacts = bodies(conn, "evidence_impact", row["reference"])
-        if len(impacts) != 1:
-            raise ValueError("evidence correction has missing or duplicate impact record")
-        impact = impacts[0]
+        if not impacts and pending_correction is not None and row["reference"] == pending_correction["correction_id"]:
+            impact = pending_correction
+        else:
+            if len(impacts) != 1:
+                raise ValueError("evidence correction has missing or duplicate impact record")
+            impact = impacts[0]
         if (impact.get("correction_id") != row["reference"]
                 or impact.get("company") != company
                 or impact.get("original_evidence_ids") != event["predecessor_ids"]
@@ -415,7 +418,7 @@ def _effective_lineage(conn, locations, company):
     return [resolve(identifier) for _, identifier in locations]
 
 
-def _affected_calculations(conn, predecessors, company):
+def _affected_calculations(conn, predecessors, company, pending_correction=None):
     """Find historical calculation versions through typed evidence references."""
     ancestors = set(predecessors)
     for row in reversed(list(events(conn, "evidence_correction"))):
@@ -423,7 +426,7 @@ def _affected_calculations(conn, predecessors, company):
         if edge["replacement_id"] in ancestors:
             ancestors.update(edge["predecessor_ids"])
     locations = [((), identifier) for identifier in sorted(ancestors)]
-    resolutions = _effective_lineage(conn, locations, company)
+    resolutions = _effective_lineage(conn, locations, company, pending_correction)
     relevant = {identifier: chain for (_, identifier), (_, chain) in zip(locations, resolutions)
                 if any(edge["predecessor"] in predecessors for edge in chain)}
     calculations = {}
@@ -488,32 +491,43 @@ def _expected_inputs(manifest):
     result = json.loads(stable(manifest["inputs"]))
     seen = set()
     replacements = {}
+    snapshot_kind = manifest["inputs"].get("kind") if manifest["kind"] == "snapshot" else None
     for item in manifest["substitutions"]:
         path = tuple(item["path"])
-        if not path or path in seen:
+        if not path or path in seen or not isinstance(item.get("lineage"), list) or not item["lineage"]:
             raise ValueError("ambiguous recalculation substitution path")
         seen.add(path)
         parent = result
-        for segment in path[:-1]:
-            parent = parent[segment]
-        if parent[path[-1]] != item["original"] or item["replacement"] != item["lineage"][-1]["replacement"]:
-            raise ValueError("invalid recalculation substitution")
+        try:
+            for segment in path[:-1]:
+                parent = parent[segment]
+            if parent[path[-1]] != item["original"]:
+                raise ValueError("invalid recalculation substitution")
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ValueError("invalid recalculation substitution path") from exc
+        terminal_edge = item["lineage"][-1]
+        if (not isinstance(terminal_edge, dict)
+                or item["replacement"] != terminal_edge.get("replacement")
+                or not isinstance(terminal_edge.get("correction_id"), str)
+                or not terminal_edge["correction_id"]):
+            raise ValueError("invalid recalculation lineage terminal")
         parent[path[-1]] = item["replacement"]
         replacements.setdefault(path[:-1], []).append((parent, path[-1], item))
     for members in replacements.values():
         aliases = {}
-        removals = []
+        removals_by_parent = {}
         for parent, index, item in members:
             terminal = item["replacement"]
             edge = item["lineage"][-1]["correction_id"]
             if terminal in aliases:
-                if edge != aliases[terminal]:
+                if edge != aliases[terminal] or snapshot_kind != "strategic_scenario/v1":
                     raise ValueError("ambiguous merged evidence reference")
-                removals.append(index)
+                removals_by_parent.setdefault(id(parent), (parent, []))[1].append(index)
             else:
                 aliases[terminal] = edge
-        for index in sorted(removals, reverse=True):
-            del parent[index]
+        for parent, indices in removals_by_parent.values():
+            for index in sorted(indices, reverse=True):
+                del parent[index]
     if manifest["kind"] == "snapshot":
         inputs = result["inputs"]
         if result["kind"] == "performance/v1":
@@ -527,9 +541,15 @@ def _expected_inputs(manifest):
 
 def _manifest_matches(conn, company, details, kind, body, correction_id):
     manifest = details.get("input_manifest")
-    if not (isinstance(manifest, dict) and manifest.get("lineage_version") == 1 and fingerprint(manifest) == details.get("input_manifest_sha256")
-            and manifest["correction_id"] == correction_id and manifest["object_id"] == details["object_id"]
-            and manifest["kind"] == kind and manifest["replacement"] == details["replacement_evidence_id"]
+    if not (isinstance(manifest, dict) and manifest.get("lineage_version") == 1
+            and fingerprint(manifest) == details.get("input_manifest_sha256")
+            and manifest.get("company") == company
+            and manifest.get("correction_id") == correction_id
+            and manifest.get("object_id") == details.get("object_id")
+            and manifest.get("kind") == kind
+            and manifest.get("replacement") == details.get("replacement_evidence_id")
+            and isinstance(manifest.get("predecessors"), list)
+            and manifest.get("predecessors") == sorted(set(manifest["predecessors"]))
             and stable(_expected_inputs(manifest)) == stable(_calculation_inputs(body, kind))):
         return False
     impact = next(iter(bodies(conn, "evidence_impact", correction_id)), None)
@@ -896,7 +916,10 @@ class Reconciliation:
         self.brain.event(conn, actor, "evidence_correction", correction, detail)
         affected = {obj["object_id"]: obj for obj in dependencies(conn, old)}
         if new and old:
-            affected.update(_affected_calculations(conn, set(old), item["company"]))
+            affected.update(_affected_calculations(conn, set(old), item["company"], {
+                "correction_id": correction, "company": item["company"],
+                "original_evidence_ids": old, "replacement_id": new,
+            }))
         objects = []
         for _, obj in sorted(affected.items()):
             kind = obj["kind"]
