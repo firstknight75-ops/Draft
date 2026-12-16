@@ -243,6 +243,8 @@ class WorkflowInbox:
                 conn.execute("UPDATE workflow_inbox SET state=?,worker_id=NULL,attempt_id=NULL,"
                              "lease_token=NULL,lease_expires_at=NULL,reason=? WHERE event_id=?",
                              (next_state, "LEASE_EXPIRED_RECOVERED", item["event_id"]))
+                if next_state == "FAILED":
+                    self._resolve_dependents(conn, item["event_id"])
             row = conn.execute(
                 "SELECT e.* FROM workflow_inbox e LEFT JOIN workflow_inbox p "
                 "ON e.predecessor_id=p.event_id WHERE e.company=? AND e.state='QUEUED' "
@@ -339,6 +341,7 @@ class WorkflowInbox:
                              "WHERE event_id=?", (str(exc), now_iso(), event_id))
                 self.brain.event(conn, actor, "inbox_worker_failed", event_id,
                                  {"worker_id": worker_id, "attempt_id": row["attempt_id"]})
+                self._resolve_dependents(conn, event_id)
                 return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?",
                                                   (event_id,)).fetchone())
             conn.execute("RELEASE worker_effect")
