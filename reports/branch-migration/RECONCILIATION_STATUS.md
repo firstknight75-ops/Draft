@@ -255,3 +255,16 @@ The working branch now validates every matching generation receipt before using 
 Two focused regression tests were authored: missing `request_sequence`, and boolean `request_sequence`. Both assert rejection and unchanged output count/audit checkpoint. The Brain package manifest entries for the modified runtime source and test file were recalculated from their exact UTF-8 contents.
 
 **Status: SOURCE + TESTS AUTHORED — NOT RUN.** No test, generator, `--check`, CI, or merge was performed. Multi-correction/multi-object interleavings remain an open source-review item.
+
+
+## 19. 02I request integrity and multi-correction interleaving — 2026-12-16
+
+The recalculation review was extended beyond generation receipts. A request parser now rejects malformed request JSON, non-object payloads, missing/blank object or replacement evidence IDs, unsupported output kinds, empty/non-object calculation scopes, invalid sequence values, and blank correction references with the stable error `malformed recalculation request journal event`. This prevents incomplete historical requests from being silently skipped or being treated as a valid target.
+
+Generation lookup is now centralized and requires a structurally valid receipt, exact correction/object/replacement identity, matching request sequence, and a journal sequence strictly later than the request. The record-recalculation path uses the same validator rather than indexing raw JSON fields directly. Dependency JSON parsing now rejects malformed JSON and scalar JSON values before type-specific reference extraction, while retaining dictionary/list traversal.
+
+Two additional regression tests were authored: malformed request receipt rejection with unchanged output/audit checkpoint, and two independent corrections affecting two distinct original snapshot objects whose replacement evidence is recalculated together into one content-addressed output. The latter asserts two separately bound generation receipts and successful independent recording against each correction/object pair.
+
+The package manifest entries for the modified source and test module were recalculated from their exact UTF-8 content. SHA-256 calculation self-check was compared with the standard digest of `abc`; no project test or manifest verification command was run.
+
+**Status: SOURCE + TESTS AUTHORED — NOT RUN.** The multi-correction scenario is a test definition only and has not been executed. No tests, generators, `--check`, CI, or merge were performed.
