@@ -7,7 +7,7 @@
 
 ## 1. Current branch delta
 
-The branch is thirteen commits ahead of the migration base and contains five changed paths:
+The branch is seventeen commits ahead of the migration base and contains five changed paths:
 
 | File | Change | Purpose |
 |---|---|---|
@@ -32,6 +32,10 @@ No schema file or migration was changed. Schema 18 and schema 19 remain untouche
 - Added generation-event binding to the manifest fingerprint.
 - Added global latest-request lookup per calculation object and receipt checks against the latest request.
 - Added exact dependency verification for every manifest terminal.
+- Added persisted calculation-owner checks for snapshots and forecasts before an affected calculation is included.
+- Bound forecast subject company to the correction company.
+- Bound request output kind, manifest kind, replacement and object identity before treating a request as a current manifest-bearing request.
+- Scoped latest-request selection to recalculation requests before validating the associated company impact.
 
 ### Transaction handling
 - Preserved SQLite minimum-version and JSON1 probes.
@@ -52,11 +56,12 @@ The Exact Input suite adds eight cases (copied from the historical branch; curre
 - competing manifests and identical content under concurrent writers;
 - exact-comparison failure and retry-key availability.
 
-The R3 lineage suite adds nine cases (copied from the historical branch; current-line compatibility is not yet established):
+The R3 lineage suite adds ten cases (nine preserved historical cases plus one new tenant/manifest binding case; current-line compatibility is not yet established):
 - three successive corrections and preserved intermediate identities;
 - controlled multi-predecessor coalescence;
 - multiple forecast corrections with calendar inputs preserved;
 - fresh complete manifest requirement;
+- foreign-company calculation ownership and mismatched request/manifest kind rejection;
 - connection-close fallback;
 - commit/rollback failure recovery;
 - precomputed output rejection;
@@ -78,7 +83,9 @@ This is a first source port, not final acceptance. Before requesting test author
 7. Latest request semantics: confirm all legacy and current request event shapes and ensure malformed newer requests cannot be bypassed.
 8. Generation and receipt lifecycle: ensure generation events are transactionally emitted after output persistence and that each receipt is bound to the same latest request and manifest digest.
 9. Transaction manager: review outer COMMIT, nested RELEASE, rollback failure, wrapper close failure and direct-handle disposal paths.
-10. Historical data: confirm old requests without manifests remain unbound and cannot be silently upgraded.\n11. Cross-tenant malformed history: the lineage reader validates correction-event structure before it can always determine whether a malformed row belongs to another company. A malformed foreign-tenant correction may therefore fail closed for a current-tenant operation; refine attribution without allowing malformed current-tenant history to be skipped.\n12. Correction-event compatibility: `_effective_lineage` currently requires exactly one impact record for each established correction and the current contract marker. Verify this against the full retained journal history before considering backward compatibility closed.\n13. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
+10. Historical data: confirm old requests without manifests remain unbound and cannot be silently upgraded.\n11. Cross-tenant malformed history: the lineage reader validates correction-event structure before it can always determine whether a malformed row belongs to another company. A malformed foreign-tenant correction may therefore fail closed for a current-tenant operation; refine attribution without allowing malformed current-tenant history to be skipped.\n12. Correction-event compatibility: `_effective_lineage` currently requires exactly one impact record for each established correction and the current contract marker. Verify this against the full retained journal history before considering backward compatibility closed.
+13. Calculation-owner enforcement is now explicit for snapshots and forecasts, but it has not been exercised against the full production-shaped dependency graph. The new test is authored only.
+14. Forecast subject structure and legacy forecast versions must be checked against every retained model/series contract before declaring company attribution complete.\n15. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
 
 ## 5. Safety status
 
