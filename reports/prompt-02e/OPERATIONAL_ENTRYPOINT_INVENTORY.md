@@ -4,9 +4,12 @@ The generated CSV scans all non-test Python modules under runtime. It records
 source candidates, contract commands and registry actions separately. CLI
 contract operations are cross-referenced to the exact dispatch map in the 02G
 route catalog; the CSV records the resolved handler, dispatch mechanism and
-source location. This resolves dispatch mapping only. Handler authorization,
-evidence applicability, side effects and handler-level transaction semantics
-remain separate acceptance questions. An AST function or a command alias
+source location. Management, workflow and reconciliation registry actions are
+also linked by exact 02G route IDs, carrying the source-derived handler chain,
+required role, evidence-gate label and transaction boundary. A missing match
+remains explicitly unresolved. These links resolve route classification only:
+they do not prove that action-specific evidence requirements or side effects
+are behaviorally complete or accepted. An AST function or a command alias
 does not by itself establish an independent consumer. Exact counts and source
 checks are in ENTRYPOINT_INVENTORY_VALIDATION.json. Read-only/mutating
 classifications, worker topology and route-to-action applicability remain
