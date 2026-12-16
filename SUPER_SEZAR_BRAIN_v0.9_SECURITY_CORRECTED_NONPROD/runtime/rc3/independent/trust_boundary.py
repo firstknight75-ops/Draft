@@ -117,14 +117,41 @@ def verify_database(connection):
                 "general_artifact_sequence_attestation_no_update",
                 "general_artifact_sequence_attestation_no_delete",
             }
-            present = {row["name"] for row in connection.execute(
-                "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN "
+            trigger_rows = connection.execute(
+                "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN "
                 "('general_artifact_sequence_append','general_artifact_sequence_no_update',"
                 "'general_artifact_sequence_no_delete','general_artifact_sequence_attestation_no_update',"
                 "'general_artifact_sequence_attestation_no_delete')"
-            ).fetchall()}
-            if present != required_triggers:
+            ).fetchall()
+            trigger_sql = {row["name"]: " ".join(row["sql"].lower().split())
+                           for row in trigger_rows}
+            if set(trigger_sql) != required_triggers:
                 raise ValueError("artifact sequence protection triggers are missing")
+            required_fragments = {
+                "general_artifact_sequence_append": (
+                    "after insert on general_artifacts",
+                    "insert into general_artifact_sequence (artifact_id) values (new.id)",
+                ),
+                "general_artifact_sequence_no_update": (
+                    "before update on general_artifact_sequence",
+                    "raise(abort, 'general artifact sequence is immutable')",
+                ),
+                "general_artifact_sequence_no_delete": (
+                    "before delete on general_artifact_sequence",
+                    "raise(abort, 'general artifact sequence is immutable')",
+                ),
+                "general_artifact_sequence_attestation_no_update": (
+                    "before update on general_artifact_sequence_attestation",
+                    "raise(abort, 'artifact sequence attestation is immutable')",
+                ),
+                "general_artifact_sequence_attestation_no_delete": (
+                    "before delete on general_artifact_sequence_attestation",
+                    "raise(abort, 'artifact sequence attestation is immutable')",
+                ),
+            }
+            if any(not all(fragment in trigger_sql[name] for fragment in fragments)
+                   for name, fragments in required_fragments.items()):
+                raise ValueError("artifact sequence protection trigger definition changed")
         except (KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
             raise TrustBoundaryError("durable artifact sequence verification failed") from exc
     if version >= 9:
@@ -223,6 +250,8 @@ def artifact_sequence_snapshot(connection):
     ).fetchall()
     ordered = [[row["sequence"], row["id"], row["issue_id"], row["decision_id"],
                 row["kind"], row["body"]] for row in rows]
+    if any(type(item[0]) is not int or item[0] <= 0 for item in ordered):
+        raise TrustBoundaryError("durable artifact sequence contains an invalid ordinal")
     artifact_digest = fingerprint(["general-artifact-sequence/v1", ordered])
     pairs = connection.execute(
         "SELECT company,classification FROM active_issue_lessons "
