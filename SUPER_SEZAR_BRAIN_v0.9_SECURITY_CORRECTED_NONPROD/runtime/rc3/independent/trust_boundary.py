@@ -109,8 +109,13 @@ def verify_database(connection):
             baseline = artifact_sequence_snapshot(
                 connection, through_sequence=attestation["last_sequence"]
             )
+            try:
+                int(attestation["learning_digest"], 16)
+            except (TypeError, ValueError):
+                raise ValueError("artifact sequence learning attestation is malformed") from None
             if (attestation["artifact_count"] != baseline["artifact_count"]
                     or attestation["artifact_digest"] != baseline["artifact_digest"]
+                    or attestation["last_sequence"] != baseline["last_sequence"]
                     or len(attestation["learning_digest"]) != 64):
                 raise ValueError("artifact sequence migration attestation mismatch")
             required_triggers = {
