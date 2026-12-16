@@ -540,7 +540,13 @@ def _affected_calculations(conn, predecessors, company, pending_correction=None)
         if obj["kind"] == "forecast":
             references = [(("history", index), eid) for index, eid in enumerate(inputs["history"])]
         else:
-            if inputs["company"] != company or not _snapshot_recalculation_supported(inputs["kind"]):
+            if inputs["company"] != company:
+                continue
+            if not _snapshot_recalculation_supported(inputs["kind"]):
+                # Preserve the affected object for human review across later corrections;
+                # do not invent evidence paths or offer an unsupported automatic receipt.
+                calculations[identifier] = {**obj, "lineage_references": [],
+                                            "lineage_review_required": True}
                 continue
             references = _evidence_locations(inputs["inputs"], inputs["kind"])
         bound = [{"path": list(path), "evidence_id": eid, "edges": relevant[eid]}
