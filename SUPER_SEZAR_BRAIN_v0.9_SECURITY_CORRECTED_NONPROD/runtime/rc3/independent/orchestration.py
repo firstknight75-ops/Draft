@@ -173,13 +173,13 @@ class WorkflowInbox:
         """Fail closed on missing or cross-company prerequisite references."""
         conn.execute(
             "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_UNAVAILABLE' "
-            "WHERE company=? AND state='QUEUED' AND predecessor_id IS NOT NULL "
+            "WHERE company=? AND state IN ('QUEUED','WAITING_FOR_DEPENDENCY') AND predecessor_id IS NOT NULL "
             "AND NOT EXISTS (SELECT 1 FROM workflow_inbox p "
             "WHERE p.event_id=workflow_inbox.predecessor_id AND p.company=workflow_inbox.company)",
             (company,))
         conn.execute(
             "UPDATE workflow_inbox SET state='BLOCKED',reason='PREDECESSOR_FAILED' "
-            "WHERE company=? AND state='QUEUED' AND predecessor_id IN "
+            "WHERE company=? AND state IN ('QUEUED','WAITING_FOR_DEPENDENCY') AND predecessor_id IN "
             "(SELECT event_id FROM workflow_inbox WHERE company=? "
             "AND state IN ('FAILED','BLOCKED','CANCELLED'))",
             (company, company))
