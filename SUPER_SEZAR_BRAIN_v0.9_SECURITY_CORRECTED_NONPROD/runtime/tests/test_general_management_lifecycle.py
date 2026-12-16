@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -982,6 +983,86 @@ class ManagementAcceptance(unittest.TestCase):
                                         "restore_status": "PREVIOUS_LESSON_RESTORED"}), "rollback-c"))
         with self.assertRaisesRegex(ValueError, "non-predecessor"):
             Management._active(connection, "ACME", "deviation")
+
+    def test_competing_learning_publications_serialize_and_reject_stale_baseline(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "learning-concurrency.sqlite"
+            first = sqlite3.connect(database, timeout=5, isolation_level=None)
+            second = sqlite3.connect(database, timeout=5, isolation_level=None)
+            first.row_factory = sqlite3.Row
+            second.row_factory = sqlite3.Row
+            self.addCleanup(first.close)
+            self.addCleanup(second.close)
+            first.executescript("""
+                CREATE TABLE management_issues (id TEXT PRIMARY KEY, company TEXT NOT NULL);
+                CREATE TABLE general_artifacts (
+                    id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
+                );
+                CREATE TABLE active_issue_lessons (
+                    company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
+                    PRIMARY KEY(company, classification)
+                );
+            """)
+            for issue_id in ("issue-a", "issue-b", "issue-c"):
+                first.execute("INSERT INTO management_issues VALUES (?,?)", (issue_id, "ACME"))
+
+            def add_artifact(conn, identifier, issue_id, kind, body):
+                conn.execute("INSERT INTO general_artifacts VALUES (?,?,?,?)",
+                             (identifier, issue_id, kind, json.dumps(body, sort_keys=True)))
+
+            add_artifact(first, "lesson-a", "issue-a", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": None
+            })
+            add_artifact(first, "lesson-b", "issue-b", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": "lesson-a"
+            })
+            add_artifact(first, "lesson-c", "issue-c", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": "lesson-a"
+            })
+            add_artifact(first, "pub-a", "issue-a", "LearningPublication/v1", {"proposal_id": "lesson-a"})
+            first.execute("INSERT INTO active_issue_lessons VALUES (?,?,?)",
+                          ("ACME", "deviation", "lesson-a"))
+            first.commit()
+
+            first.execute("BEGIN IMMEDIATE")
+            self.assertEqual(Management._active(first, "ACME", "deviation"), "lesson-a")
+            add_artifact(first, "pub-b", "issue-b", "LearningPublication/v1", {"proposal_id": "lesson-b"})
+            first.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                          ("lesson-b", "ACME", "deviation"))
+
+            attempting = threading.Event()
+            result = {}
+
+            def competing_publisher():
+                attempting.set()
+                try:
+                    second.execute("BEGIN IMMEDIATE")
+                    active = Management._active(second, "ACME", "deviation")
+                    result["active"] = active
+                    result["accepted"] = active == "lesson-c"
+                    second.rollback()
+                except BaseException as exc:
+                    result["error"] = repr(exc)
+                    if second.in_transaction:
+                        second.rollback()
+
+            worker = threading.Thread(target=competing_publisher)
+            worker.start()
+            self.assertTrue(attempting.wait(timeout=5))
+            first.commit()
+            worker.join(timeout=5)
+            self.assertFalse(worker.is_alive(), "competing publisher did not leave the write lock")
+            self.assertNotIn("error", result)
+            self.assertEqual(result["active"], "lesson-b")
+            self.assertFalse(result["accepted"])
+            self.assertEqual(
+                second.execute("SELECT lesson_id FROM active_issue_lessons "
+                               "WHERE company=? AND classification=?", ("ACME", "deviation")).fetchone()[0],
+                "lesson-b",
+            )
 
     def test_rollback_does_not_reactivate_superseded_learning_basis(self):
         from types import SimpleNamespace
