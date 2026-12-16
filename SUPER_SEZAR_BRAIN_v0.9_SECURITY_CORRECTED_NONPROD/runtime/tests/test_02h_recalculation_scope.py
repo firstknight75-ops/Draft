@@ -124,5 +124,25 @@ class RecalculationScopeTests(unittest.TestCase):
                          ["request_recalculation", "record_recalculation"])
 
 
+    def test_forecast_scope_preserves_measure_and_temporal_basis(self):
+        original = {
+            "subject": ["ACME", "warehouse", "WH-1", "stock", "available", "cases", "IQD"],
+            "series_kind": "entity_observation", "training_end": "2026-12-12",
+            "window": 7, "model": "moving-average-daily/v1",
+            "model_publication": {"version": "v1"},
+            "forecast": [{"day": "2026-12-13", "units": "10"}],
+        }
+        changed_unit = {**original, "subject": original["subject"][:-2] + ["pallets", "IQD"]}
+        changed_currency = {**original, "subject": original["subject"][:-1] + ["USD"]}
+        changed_metric = {**original, "subject": original["subject"][:-3] + ["reserved", "cases", "IQD"]}
+        changed_training_period = {**original, "training_end": "2026-12-13"}
+        for changed in (changed_unit, changed_currency, changed_metric, changed_training_period):
+            with self.subTest(subject=changed["subject"], training_end=changed["training_end"]):
+                self.assertNotEqual(
+                    calculation_scope(original, "forecast"),
+                    calculation_scope(changed, "forecast"),
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
