@@ -5,7 +5,9 @@
 The management dispatch transaction no longer publishes a filesystem file.
 It validates the pre-provisioned private exchange directory and inserts an
 immutable request envelope into SQLite schema 19 in the same transaction as
-the management lifecycle transition. The database commit is therefore the
+the management lifecycle transition. The enqueue boundary verifies the
+company, issue, decision lineage, request kind, and exact envelope against the
+immutable management request artifact before recording delivery intent. The database commit is therefore the
 durable intent boundary.
 
 After commit, the governance worker drains the outbox. The explicit CLI
