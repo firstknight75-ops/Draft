@@ -90,6 +90,10 @@ def verify_database(connection):
                 "WHERE a.kind='LearningProposal/v1' "
                 "AND json_extract(a.body,'$.track')='issue_advisory/v1' "
                 "AND json_extract(a.body,'$.classification') IS NOT NULL "
+                "UNION SELECT i.company,json_extract(i.body,'$.classification') "
+                "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+                "WHERE a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
+                "AND json_extract(i.body,'$.classification') IS NOT NULL "
                 "ORDER BY company,classification"
             ).fetchall()
             for row in pairs:
