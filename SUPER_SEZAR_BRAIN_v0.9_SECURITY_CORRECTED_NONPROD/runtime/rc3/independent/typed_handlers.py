@@ -200,10 +200,10 @@ class TypedEventHandlers:
                     "required_state=excluded.required_state",
                     (dependent_id, dependency_id, row["company"], payload["status"], now_iso()))
                 unsatisfied = conn.execute(
-                    "SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                    "SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
                     "ON dep.event_id=d.dependency_id "
                     "WHERE d.event_id=? AND d.company=? "
-                    "AND (dep.company!=d.company OR dep.state!=d.required_state) LIMIT 1",
+                    "AND (dep.event_id IS NULL OR dep.company!=d.company OR dep.state!=d.required_state) LIMIT 1",
                     (dependent_id, row["company"])).fetchone()
                 if unsatisfied:
                     conn.execute("UPDATE workflow_inbox SET state='WAITING_FOR_DEPENDENCY',"
