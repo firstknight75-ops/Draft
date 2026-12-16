@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -72,7 +73,7 @@ class ManagementAcceptance(unittest.TestCase):
                                  "public_key_file": name + ".pem", "public_key_sha256": sha256(public).hexdigest()}
         authorities["alias-observer"] = {**authorities["external-executor"], "role": "observer"}
         self.write(self.data / "execution_issuers.json", authorities)
-        self.assertEqual(self.call("auditor", "health", flags=["--initialize"])["schema"], 19)
+        self.assertEqual(self.call("auditor", "health", flags=["--initialize"])["schema"], 21)
         self.sequence = 0
         self.today = datetime.now(timezone.utc).date().isoformat()
         self.yesterday = (date.fromisoformat(self.today) - timedelta(days=1)).isoformat()
@@ -250,7 +251,7 @@ class ManagementAcceptance(unittest.TestCase):
         self.validate("ExecutionReceipt", result["receipt"])
         return result
 
-    def complete(self, subject, *, portfolio=False, negative=False, entity_type=None):
+    def complete(self, subject, *, portfolio=False, negative=False, entity_type=None, rollback=True):
         proposal, analysis = self.prepare(subject, portfolio=portfolio,entity_type=entity_type)
         approval = {"decision_hash": proposal["decision_hash"]}
         if negative:
@@ -363,20 +364,25 @@ class ManagementAcceptance(unittest.TestCase):
         following = self.apply("owner", subject + "-follow", "open", 0,
                                self.issue_payload(subject, analysis["version"]))
         self.assertEqual(following["body"]["advisory_lesson"]["id"], learn["id"])
-        if negative:
-            token = self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback")
-            self.assertEqual(token, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
-            done = self.step()
-            self.assertEqual(done["state"], "COMPLETED")
-            self.assertEqual(done, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
-            self.enqueue("approver", subject, "rollback_learning", 13, event_id="stable-rollback", error="PermissionError")
-            self.assert_last_governance_failure("ValueError")
+        if rollback:
+            if negative:
+                token = self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback")
+                self.assertEqual(token, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
+                done = self.step()
+                self.assertEqual(done["state"], "COMPLETED")
+                self.assertEqual(done, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
+                self.enqueue("approver", subject, "rollback_learning", 13, event_id="stable-rollback", error="PermissionError")
+                self.assert_last_governance_failure("ValueError")
+            else:
+                self.apply("approver", subject, "rollback_learning", 14)
+            after = self.apply("owner", subject + "-after", "open", 0, self.issue_payload(subject, analysis["version"]))
+            self.assertIsNone(after["body"]["advisory_lesson"])
         else:
-            self.apply("approver", subject, "rollback_learning", 14)
-        after = self.apply("owner", subject + "-after", "open", 0, self.issue_payload(subject, analysis["version"]))
-        self.assertIsNone(after["body"]["advisory_lesson"])
+            after = self.apply("owner", subject + "-after", "open", 0, self.issue_payload(subject, analysis["version"]))
+            self.assertEqual(after["body"]["advisory_lesson"]["id"], learn["id"])
         history = self.call("auditor", "management_read", {"issue_id": subject})
-        self.assertEqual(history["issue"]["stage"], "LEARNING_ROLLED_BACK")
+        if rollback:
+            self.assertEqual(history["issue"]["stage"], "LEARNING_ROLLED_BACK")
         self.assertEqual(self.call("auditor", "replay", {"decision_id": proposal["id"]}), proposal["body"])
         for artifact in history["artifacts"]:
             if artifact["kind"] == "DecisionProposal/v1":
@@ -394,6 +400,89 @@ class ManagementAcceptance(unittest.TestCase):
         self.write(restore / "brain.sqlite", (self.data / "lifecycle.sqlite").read_bytes())
         self.assertEqual(self.call("auditor", "management_read", {"issue_id": "commercial-pricing"},
                                    directory=restore), history)
+
+    def test_learning_rollback_replays_after_precommit_process_interruption(self):
+        history = self.complete("learning-crash-replay", rollback=False)
+        lesson = next(item for item in history["artifacts"] if item["kind"] == "LearningProposal/v1")
+        queued = self.enqueue("approver", "learning-crash-replay", "rollback_learning", 14,
+                              event_id="crash-before-rollback-commit")
+
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+        from rc3.independent.store import Brain
+        from rc3.independent.trust_boundary import verify_database
+
+        brain = Brain(self.data, self.roles, company="ACME")
+        try:
+            with self.assertRaisesRegex(RuntimeError, "simulated process interruption"):
+                with brain.db.transaction() as conn:
+                    row = conn.execute("SELECT * FROM governance_events WHERE id=?",
+                                       (queued["event_id"],)).fetchone()
+                    self.assertEqual(row["state"], "QUEUED")
+                    Management(brain).apply(
+                        conn, row["actor"], row["issue_id"], row["action"],
+                        row["expected_revision"], json.loads(row["payload"])
+                    )
+                    raise RuntimeError("simulated process interruption")
+        finally:
+            brain.db.close()
+
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            row = conn.execute("SELECT state,attempts FROM governance_events WHERE id=?",
+                               (queued["event_id"],)).fetchone()
+            self.assertEqual(row, ("QUEUED", 0))
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM general_artifacts WHERE kind='LearningRollback/v1' "
+                "AND json_extract(body,'$.proposal_id')=?", (lesson["id"],)
+            ).fetchone()[0], 0)
+
+        completed = self.call("auditor", "management_step")
+        self.assertEqual((completed["event_id"], completed["state"], completed["attempts"]),
+                         (queued["event_id"], "COMPLETED", 1))
+        idle = self.call("auditor", "management_step")
+        self.assertEqual(idle["state"], "IDLE")
+
+        recovered = sqlite3.connect(self.data / "brain.sqlite")
+        recovered.row_factory = sqlite3.Row
+        self.addCleanup(recovered.close)
+        self.assertTrue(verify_database(recovered)["verified"])
+        self.assertIsNone(Management._active(
+            recovered, "ACME", history["issue"]["body"]["classification"]
+        ))
+        self.assertEqual(recovered.execute(
+            "SELECT COUNT(*) FROM general_artifacts WHERE kind='LearningRollback/v1' "
+            "AND json_extract(body,'$.proposal_id')=?", (lesson["id"],)
+        ).fetchone()[0], 1)
+
+    def test_active_learning_backup_restore_revalidates_publication_ledger(self):
+        history = self.complete("backup-active-learning", rollback=False)
+        lesson = next(item for item in history["artifacts"] if item["kind"] == "LearningProposal/v1")
+        self.call("auditor", "backup", {"name": "active-learning.sqlite"})
+        restore = self.root / "active-learning-recovered"
+        restore.mkdir(mode=0o700)
+        for name in ("principals.json", "deployment.json"):
+            self.write(restore / name, (self.data / name).read_bytes())
+        self.write(restore / "brain.sqlite", (self.data / "active-learning.sqlite").read_bytes())
+
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+        from rc3.independent.trust_boundary import TrustBoundaryError, verify_database
+
+        recovered_db = sqlite3.connect(restore / "brain.sqlite")
+        recovered_db.row_factory = sqlite3.Row
+        self.addCleanup(recovered_db.close)
+        self.assertTrue(verify_database(recovered_db)["verified"])
+        self.assertEqual(
+            Management._active(recovered_db, "ACME", history["issue"]["body"]["classification"]),
+            lesson["id"],
+        )
+
+        recovered_db.execute(
+            "UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+            ("0" * 64, "ACME", history["issue"]["body"]["classification"]),
+        )
+        with self.assertRaises(TrustBoundaryError):
+            verify_database(recovered_db)
 
     def test_correction_impacts_execution_outcome_and_learning_without_mutation(self):
         subject = "correction-lifecycle"
@@ -427,7 +516,7 @@ class ManagementAcceptance(unittest.TestCase):
         self.complete(subject, portfolio=True)
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             outcome = conn.execute(
-                "SELECT decision_id,body FROM general_artifacts WHERE issue_id=? AND kind='OutcomeMeasurement/v1' ORDER BY rowid DESC LIMIT 1",
+                "SELECT a.decision_id,a.body FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? AND a.kind='OutcomeMeasurement/v1' ORDER BY s.sequence DESC LIMIT 1",
                 (subject,)).fetchone()
             self.assertIsNotNone(outcome)
             decision_id, outcome_body = outcome
@@ -921,6 +1010,271 @@ class ManagementAcceptance(unittest.TestCase):
             )}
             self.assertTrue({outcome["id"], learning["body"]["review_id"],
                              learning["id"], approval["id"], publication["id"]} <= stored_ids)
+
+    def test_active_learning_index_matches_long_publication_rollback_ledger(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.executescript("""
+            CREATE TABLE management_issues (id TEXT PRIMARY KEY, company TEXT NOT NULL);
+            CREATE TABLE general_artifacts (
+                id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
+            );
+            CREATE TABLE general_artifact_sequence (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT, artifact_id TEXT NOT NULL UNIQUE
+                );
+                CREATE TRIGGER general_artifact_sequence_append
+                AFTER INSERT ON general_artifacts
+                BEGIN
+                    INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id);
+                END;
+                CREATE TABLE active_issue_lessons (
+                company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
+                PRIMARY KEY(company, classification)
+            );
+        """)
+        for issue_id in ("issue-a", "issue-b", "issue-c"):
+            connection.execute("INSERT INTO management_issues VALUES (?,?)", (issue_id, "ACME"))
+
+        def artifact(identifier, issue_id, kind, body):
+            connection.execute("INSERT INTO general_artifacts VALUES (?,?,?,?)",
+                               (identifier, issue_id, kind, json.dumps(body, sort_keys=True)))
+
+        lessons = (
+            ("lesson-a", "issue-a", None),
+            ("lesson-b", "issue-b", "lesson-a"),
+            ("lesson-c", "issue-c", "lesson-b"),
+        )
+        for lesson_id, issue_id, predecessor in lessons:
+            artifact(lesson_id, issue_id, "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": predecessor
+            })
+        artifact("pub-a", "issue-a", "LearningPublication/v1", {"proposal_id": "lesson-a"})
+        artifact("pub-b", "issue-b", "LearningPublication/v1", {"proposal_id": "lesson-b"})
+        artifact("pub-c", "issue-c", "LearningPublication/v1", {"proposal_id": "lesson-c"})
+        artifact("rollback-c", "issue-c", "LearningRollback/v1", {
+            "proposal_id": "lesson-c", "restored": "lesson-b",
+            "restore_status": "PREVIOUS_LESSON_RESTORED"
+        })
+        artifact("rollback-b", "issue-b", "LearningRollback/v1", {
+            "proposal_id": "lesson-b", "restored": "lesson-a",
+            "restore_status": "PREVIOUS_LESSON_RESTORED"
+        })
+        connection.execute("INSERT INTO active_issue_lessons VALUES (?,?,?)",
+                           ("ACME", "deviation", "lesson-a"))
+        self.assertEqual(Management._active(connection, "ACME", "deviation"), "lesson-a")
+
+        # Rebuild the artifact table in reverse physical insertion order. The
+        # immutable sequence ledger, not the newly assigned rowids, must govern replay.
+        ordered_before = connection.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()
+        connection.execute(
+            "CREATE TABLE general_artifacts_rebuilt AS "
+            "SELECT id,issue_id,kind,body FROM general_artifacts ORDER BY rowid DESC"
+        )
+        connection.execute("DROP TABLE general_artifacts")
+        connection.execute("ALTER TABLE general_artifacts_rebuilt RENAME TO general_artifacts")
+        connection.execute(
+            "CREATE TRIGGER general_artifact_sequence_append AFTER INSERT ON general_artifacts "
+            "BEGIN INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id); END"
+        )
+        ordered_after = connection.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()
+        self.assertEqual([tuple(row) for row in ordered_after], [tuple(row) for row in ordered_before])
+        self.assertEqual(Management._active(connection, "ACME", "deviation"), "lesson-a")
+
+        connection.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                           ("lesson-c", "ACME", "deviation"))
+        with self.assertRaisesRegex(ValueError, "disagrees with immutable"):
+            Management._active(connection, "ACME", "deviation")
+
+        connection.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                           ("lesson-a", "ACME", "deviation"))
+        connection.execute("UPDATE general_artifacts SET body=? WHERE id=?",
+                           (json.dumps({"proposal_id": "lesson-c", "restored": "lesson-a",
+                                        "restore_status": "PREVIOUS_LESSON_RESTORED"}), "rollback-c"))
+        with self.assertRaisesRegex(ValueError, "non-predecessor"):
+            Management._active(connection, "ACME", "deviation")
+
+    def test_competing_learning_publications_serialize_and_reject_stale_baseline(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "learning-concurrency.sqlite"
+            first = sqlite3.connect(database, timeout=5, isolation_level=None)
+            second = sqlite3.connect(database, timeout=5, isolation_level=None, check_same_thread=False)
+            first.row_factory = sqlite3.Row
+            second.row_factory = sqlite3.Row
+            self.addCleanup(first.close)
+            self.addCleanup(second.close)
+            first.executescript("""
+                CREATE TABLE management_issues (id TEXT PRIMARY KEY, company TEXT NOT NULL);
+                CREATE TABLE general_artifacts (
+                    id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
+                );
+                CREATE TABLE active_issue_lessons (
+                    company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
+                    PRIMARY KEY(company, classification)
+                );
+            """)
+            for issue_id in ("issue-a", "issue-b", "issue-c"):
+                first.execute("INSERT INTO management_issues VALUES (?,?)", (issue_id, "ACME"))
+
+            def add_artifact(conn, identifier, issue_id, kind, body):
+                conn.execute("INSERT INTO general_artifacts VALUES (?,?,?,?)",
+                             (identifier, issue_id, kind, json.dumps(body, sort_keys=True)))
+
+            add_artifact(first, "lesson-a", "issue-a", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": None
+            })
+            add_artifact(first, "lesson-b", "issue-b", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": "lesson-a"
+            })
+            add_artifact(first, "lesson-c", "issue-c", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": "lesson-a"
+            })
+            add_artifact(first, "pub-a", "issue-a", "LearningPublication/v1", {"proposal_id": "lesson-a"})
+            first.execute("INSERT INTO active_issue_lessons VALUES (?,?,?)",
+                          ("ACME", "deviation", "lesson-a"))
+            first.commit()
+
+            first.execute("BEGIN IMMEDIATE")
+            self.assertEqual(Management._active(first, "ACME", "deviation"), "lesson-a")
+            add_artifact(first, "pub-b", "issue-b", "LearningPublication/v1", {"proposal_id": "lesson-b"})
+            first.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                          ("lesson-b", "ACME", "deviation"))
+
+            attempting = threading.Event()
+            result = {}
+
+            def competing_publisher():
+                attempting.set()
+                try:
+                    second.execute("BEGIN IMMEDIATE")
+                    active = Management._active(second, "ACME", "deviation")
+                    result["active"] = active
+                    result["accepted"] = active == "lesson-c"
+                    second.rollback()
+                except BaseException as exc:
+                    result["error"] = repr(exc)
+                    if second.in_transaction:
+                        second.rollback()
+
+            worker = threading.Thread(target=competing_publisher)
+            worker.start()
+            self.assertTrue(attempting.wait(timeout=5))
+            first.commit()
+            worker.join(timeout=5)
+            self.assertFalse(worker.is_alive(), "competing publisher did not leave the write lock")
+            self.assertNotIn("error", result)
+            self.assertEqual(result["active"], "lesson-b")
+            self.assertFalse(result["accepted"])
+            self.assertEqual(
+                second.execute("SELECT lesson_id FROM active_issue_lessons "
+                               "WHERE company=? AND classification=?", ("ACME", "deviation")).fetchone()[0],
+                "lesson-b",
+            )
+
+            # A rollback racing a successor publication must serialize the same way.
+            add_artifact(first, "lesson-d", "issue-c", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": "lesson-b"
+            })
+            add_artifact(first, "lesson-e", "issue-a", "LearningProposal/v1", {
+                "track": "issue_advisory/v1", "classification": "deviation", "replaces": "lesson-d"
+            })
+            add_artifact(first, "pub-d", "issue-c", "LearningPublication/v1", {"proposal_id": "lesson-d"})
+            first.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                          ("lesson-d", "ACME", "deviation"))
+            first.commit()
+
+            first.execute("BEGIN IMMEDIATE")
+            self.assertEqual(Management._active(first, "ACME", "deviation"), "lesson-d")
+            add_artifact(first, "rollback-d", "issue-c", "LearningRollback/v1", {
+                "proposal_id": "lesson-d", "restored": "lesson-b",
+                "restore_status": "PREVIOUS_LESSON_RESTORED"
+            })
+            first.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+                          ("lesson-b", "ACME", "deviation"))
+            result.clear()
+            attempting.clear()
+
+            def competing_after_rollback():
+                attempting.set()
+                try:
+                    second.execute("BEGIN IMMEDIATE")
+                    active = Management._active(second, "ACME", "deviation")
+                    result["active_after_rollback"] = active
+                    result["accepted_after_rollback"] = active == "lesson-d"
+                    second.rollback()
+                except BaseException as exc:
+                    result["error_after_rollback"] = repr(exc)
+                    if second.in_transaction:
+                        second.rollback()
+
+            worker = threading.Thread(target=competing_after_rollback)
+            worker.start()
+            self.assertTrue(attempting.wait(timeout=5))
+            first.commit()
+            worker.join(timeout=5)
+            self.assertFalse(worker.is_alive(), "publisher did not leave the rollback write lock")
+            self.assertNotIn("error_after_rollback", result)
+            self.assertEqual(result["active_after_rollback"], "lesson-b")
+            self.assertFalse(result["accepted_after_rollback"])
+
+    def test_rollback_does_not_reactivate_superseded_learning_basis(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from rc3.independent.management import Management
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.execute(
+            "CREATE TABLE journal (sequence INTEGER PRIMARY KEY, action TEXT, reference TEXT, "
+            "details TEXT, recorded_at TEXT)"
+        )
+        connection.execute(
+            "CREATE TABLE active_issue_lessons (company TEXT, classification TEXT, lesson_id TEXT, "
+            "PRIMARY KEY(company, classification))"
+        )
+        connection.execute(
+            "INSERT INTO active_issue_lessons VALUES (?,?,?)",
+            ("ACME", "deviation", "new-lesson"),
+        )
+        manager = Management(SimpleNamespace(require_interest_declaration=False))
+        issue = {"id": "new-issue", "company": "ACME"}
+        proposal = {"id": "new-lesson", "body": {
+            "classification": "deviation", "replaces": "old-lesson"
+        }}
+        previous = {"id": "old-lesson", "issue_id": "old-issue",
+                    "kind": "LearningProposal/v1",
+                    "body": {"track": "issue_advisory/v1", "classification": "deviation"}}
+        saved = {}
+
+        with patch.object(manager, "_latest", return_value=proposal), \
+             patch.object(manager, "artifact", return_value=previous), \
+             patch.object(manager, "issue", return_value={"id": "old-issue", "company": "ACME"}), \
+             patch.object(manager, "_learning_chain",
+                          side_effect=ValueError("learning proposal outcome is no longer current")), \
+             patch.object(manager, "_save", side_effect=lambda conn, issue, kind, body:
+                          saved.update({"kind": kind, "body": body}) or {"id": "rollback"}):
+            manager.rollback_learning(connection, "reviewer", issue, {}, {})
+
+        active = connection.execute(
+            "SELECT lesson_id FROM active_issue_lessons WHERE company=? AND classification=?",
+            ("ACME", "deviation"),
+        ).fetchone()
+        self.assertIsNone(active)
+        self.assertEqual(saved["kind"], "LearningRollback/v1")
+        self.assertIsNone(saved["body"]["restored"])
+        self.assertEqual(saved["body"]["restore_status"], "PREVIOUS_LESSON_NOT_CURRENT")
+        self.assertEqual(saved["body"]["proposal_id"], "new-lesson")
 
     def test_responsibility_status_aggregation_matrix(self):
         sys.path.insert(0, str(RUNTIME))
@@ -1442,3 +1796,246 @@ class ManagementAcceptance(unittest.TestCase):
                 "SELECT sent_at FROM management_execution WHERE request_id=?",
                 (request_id,)).fetchone()[0]
         self.assertTrue(sent_at)
+
+
+    def test_artifact_sequence_survives_vacuum_and_backup_restore(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+        from rc3.independent.store import Brain
+        from rc3.independent.trust_boundary import verify_database
+
+        evidence, analysis = self.analysis("sequence-vacuum")
+        self.apply("owner", "sequence-vacuum", "open", 0,
+                   self.issue_payload("sequence-vacuum", analysis["version"]))
+        brain = Brain(self.data, self.roles, company="ACME")
+        self.addCleanup(brain.db.close)
+        manager = Management(brain)
+        with brain.db.transaction() as connection:
+            issue = manager.issue(connection, "sequence-vacuum")
+            for ordinal in range(4):
+                manager._save(connection, issue, "SequenceProbe/v1", {"ordinal": ordinal})
+            before = [tuple(row) for row in connection.execute(
+                "SELECT s.sequence,s.artifact_id FROM general_artifact_sequence s "
+                "JOIN general_artifacts a ON a.id=s.artifact_id "
+                "WHERE a.issue_id=? ORDER BY s.sequence", ("sequence-vacuum",)
+            ).fetchall()]
+            latest = manager._latest(connection, issue, "SequenceProbe/v1")
+            self.assertEqual(latest["body"]["ordinal"], 3)
+
+        brain.db.connection.execute("VACUUM")
+        with brain.db.transaction() as connection:
+            after = [tuple(row) for row in connection.execute(
+                "SELECT s.sequence,s.artifact_id FROM general_artifact_sequence s "
+                "JOIN general_artifacts a ON a.id=s.artifact_id "
+                "WHERE a.issue_id=? ORDER BY s.sequence", ("sequence-vacuum",)
+            ).fetchall()]
+            self.assertEqual(after, before)
+            issue = manager.issue(connection, "sequence-vacuum")
+            self.assertEqual(manager._latest(connection, issue, "SequenceProbe/v1")["body"]["ordinal"], 3)
+
+        backup = brain.backup("auditor", "sequence-vacuum-backup.sqlite")
+        restored = sqlite3.connect(backup)
+        restored.row_factory = sqlite3.Row
+        self.addCleanup(restored.close)
+        self.assertTrue(verify_database(restored)["verified"])
+        restored_order = [tuple(row) for row in restored.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()]
+        self.assertEqual(restored_order, [
+            tuple(row) for row in brain.db.connection.execute(
+                "SELECT sequence,artifact_id FROM general_artifact_sequence "
+                "WHERE artifact_id IN (SELECT id FROM general_artifacts WHERE issue_id='sequence-vacuum') "
+                "ORDER BY sequence"
+            ).fetchall()
+        ])
+
+        with brain.db.transaction() as connection:
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "UPDATE general_artifact_sequence SET sequence=sequence+100 "
+                    "WHERE artifact_id=?", (before[0][1],)
+                )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "DELETE FROM general_artifact_sequence WHERE artifact_id=?", (before[0][1],)
+                )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "INSERT OR REPLACE INTO general_artifact_sequence (artifact_id) VALUES (?)",
+                    (before[0][1],)
+                )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "UPDATE general_artifact_sequence_attestation SET artifact_count=0 WHERE id=1"
+                )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "INSERT OR REPLACE INTO general_artifact_sequence_attestation "
+                    "(id,from_schema,artifact_count,last_sequence,artifact_digest,learning_digest,created_at) "
+                    "VALUES (1,20,0,0,?,?,'replacement')",
+                    ("0" * 64, "0" * 64)
+                )
+
+        restored.execute("DROP TRIGGER general_artifact_sequence_append")
+        from rc3.independent.trust_boundary import TrustBoundaryError
+        with self.assertRaisesRegex(TrustBoundaryError, "sequence verification failed"):
+            verify_database(restored)
+
+
+    def test_schema20_backfill_and_schema21_attestation_preserve_legacy_order(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.trust_boundary import artifact_sequence_snapshot, attest_artifact_sequence
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.executescript("""
+            CREATE TABLE management_issues (id TEXT PRIMARY KEY, company TEXT NOT NULL);
+            CREATE TABLE general_artifacts (
+                id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, decision_id TEXT,
+                kind TEXT NOT NULL, body TEXT NOT NULL
+            );
+            CREATE TABLE active_issue_lessons (
+                company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
+                PRIMARY KEY(company,classification)
+            );
+            PRAGMA user_version=19;
+        """)
+        for index in range(5):
+            issue_id = "issue-" + str(index)
+            connection.execute("INSERT INTO management_issues VALUES (?,?)", (issue_id, "ACME"))
+            connection.execute(
+                "INSERT INTO general_artifacts VALUES (?,?,?,?,?)",
+                ("artifact-" + str(index), issue_id, None, "Fixture/v1", '{"ordinal":' + str(index) + '}')
+            )
+        legacy = [tuple(row) for row in connection.execute(
+            "SELECT id,issue_id,decision_id,kind,body FROM general_artifacts ORDER BY rowid"
+        ).fetchall()]
+
+        connection.executescript(
+            (RUNTIME / "rc3/independent/schema_v20.sql").read_text(encoding="utf-8")
+        )
+        backfilled = [tuple(row) for row in connection.execute(
+            "SELECT a.id,a.issue_id,a.decision_id,a.kind,a.body "
+            "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
+            "ORDER BY s.sequence"
+        ).fetchall()]
+        self.assertEqual(backfilled, legacy)
+
+        connection.executescript(
+            (RUNTIME / "rc3/independent/schema_v21.sql").read_text(encoding="utf-8")
+        )
+        state = attest_artifact_sequence(connection, 19)
+        self.assertEqual(state["artifact_count"], len(legacy))
+        self.assertEqual(state["last_sequence"], len(legacy))
+        self.assertEqual(artifact_sequence_snapshot(connection)["artifact_digest"],
+                         state["artifact_digest"])
+        attestation = connection.execute(
+            "SELECT from_schema,artifact_count,last_sequence FROM general_artifact_sequence_attestation WHERE id=1"
+        ).fetchone()
+        self.assertEqual(tuple(attestation), (19, len(legacy), len(legacy)))
+        connection.execute(
+            "INSERT INTO general_artifacts VALUES (?,?,?,?,?)",
+            ("artifact-appended", "issue-0", None, "Fixture/v1", '{"ordinal":5}')
+        )
+        prefix = artifact_sequence_snapshot(connection, through_sequence=attestation["last_sequence"])
+        self.assertEqual(prefix["artifact_digest"], state["artifact_digest"])
+        self.assertEqual(prefix["artifact_count"], len(legacy))
+        self.assertEqual(
+            connection.execute(
+                "SELECT sequence FROM general_artifact_sequence WHERE artifact_id='artifact-appended'"
+            ).fetchone()[0],
+            len(legacy) + 1,
+        )
+
+
+    def test_schema21_adopts_existing_schema20_ordinals_without_renumbering(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.trust_boundary import artifact_sequence_snapshot, attest_artifact_sequence
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.executescript("""
+            CREATE TABLE management_issues (id TEXT PRIMARY KEY, company TEXT NOT NULL);
+            CREATE TABLE general_artifacts (
+                id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, decision_id TEXT,
+                kind TEXT NOT NULL, body TEXT NOT NULL
+            );
+            CREATE TABLE active_issue_lessons (
+                company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
+                PRIMARY KEY(company,classification)
+            );
+            CREATE TABLE general_artifact_sequence (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                artifact_id TEXT NOT NULL UNIQUE REFERENCES general_artifacts(id)
+            );
+            CREATE TRIGGER general_artifact_sequence_append
+            AFTER INSERT ON general_artifacts
+            BEGIN
+                INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id);
+            END;
+            CREATE TRIGGER general_artifact_sequence_no_update
+            BEFORE UPDATE ON general_artifact_sequence
+            BEGIN
+                SELECT RAISE(ABORT, 'general artifact sequence is immutable');
+            END;
+            CREATE TRIGGER general_artifact_sequence_no_delete
+            BEFORE DELETE ON general_artifact_sequence
+            BEGIN
+                SELECT RAISE(ABORT, 'general artifact sequence is immutable');
+            END;
+            PRAGMA user_version=20;
+        """)
+        connection.execute("DROP TRIGGER general_artifact_sequence_append")
+        for index, ordinal in enumerate((17, 29)):
+            issue_id = "issue-" + str(index)
+            artifact_id = "existing-" + str(index)
+            connection.execute("INSERT INTO management_issues VALUES (?,?)", (issue_id, "ACME"))
+            connection.execute(
+                "INSERT INTO general_artifacts VALUES (?,?,?,?,?)",
+                (artifact_id, issue_id, None, "Fixture/v1", '{"ordinal":' + str(index) + '}')
+            )
+            connection.execute(
+                "INSERT INTO general_artifact_sequence (sequence,artifact_id) VALUES (?,?)",
+                (ordinal, artifact_id)
+            )
+        connection.execute(
+            "CREATE TRIGGER general_artifact_sequence_append AFTER INSERT ON general_artifacts "
+            "BEGIN INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id); END"
+        )
+        before = [tuple(row) for row in connection.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()]
+        connection.executescript(
+            (RUNTIME / "rc3/independent/schema_v21.sql").read_text(encoding="utf-8")
+        )
+        state = attest_artifact_sequence(connection, 20)
+        after = [tuple(row) for row in connection.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()]
+        self.assertEqual(after, before)
+        self.assertEqual(state["last_sequence"], 29)
+        self.assertEqual(artifact_sequence_snapshot(connection)["artifact_digest"],
+                         state["artifact_digest"])
+
+
+    def test_artifact_sequence_verifier_rejects_weakened_trigger_definition(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.store import Brain
+        from rc3.independent.trust_boundary import TrustBoundaryError, verify_database
+
+        evidence, analysis = self.analysis("sequence-trigger-tamper")
+        self.apply("owner", "sequence-trigger-tamper", "open", 0,
+                   self.issue_payload("sequence-trigger-tamper", analysis["version"]))
+        brain = Brain(self.data, self.roles, company="ACME")
+        self.addCleanup(brain.db.close)
+        with brain.db.transaction() as connection:
+            connection.execute("DROP TRIGGER general_artifact_sequence_append")
+            connection.execute(
+                "CREATE TRIGGER general_artifact_sequence_append AFTER INSERT ON general_artifacts "
+                "WHEN NEW.kind='NeverAllocate/v1' "
+                "BEGIN INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id); END"
+            )
+            with self.assertRaisesRegex(TrustBoundaryError, "sequence verification failed"):
+                verify_database(connection)

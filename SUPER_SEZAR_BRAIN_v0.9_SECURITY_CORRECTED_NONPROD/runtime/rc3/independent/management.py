@@ -94,7 +94,7 @@ class Management:
         self.brain.require(actor, "operator", "reviewer", "auditor")
         with self.brain.db.transaction() as conn:
             issue = self.issue(conn, issue_id)
-            records = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? ORDER BY rowid",
+            records = conn.execute("SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? ORDER BY s.sequence",
                                    (issue_id,)).fetchall()
             revisions = conn.execute("SELECT id,issue_revision,proposer FROM general_decision_revisions"
                                      " WHERE issue_id=? ORDER BY issue_revision", (issue_id,)).fetchall()
@@ -137,7 +137,7 @@ class Management:
         return {"id": identifier, "body": body}
 
     def _latest(self, conn, issue, kind):
-        row = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind=? ORDER BY rowid DESC LIMIT 1",
+        row = conn.execute("SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? AND a.kind=? ORDER BY s.sequence DESC LIMIT 1",
                            (issue["id"], kind)).fetchone()
         if row is None:
             raise ValueError("required artifact not recorded")
@@ -564,11 +564,11 @@ class Management:
         corroboration_artifact = self.artifact(conn, execution["corroboration_id"])
         corroboration = corroboration_artifact["body"]
         after = corroboration["receipt"]["occurred_at"]
-        result_row = conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultReport/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
+        result_row = conn.execute("SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? AND a.kind='ExecutionResultReport/v1' ORDER BY s.sequence DESC LIMIT 1",(issue["id"],)).fetchone()
         result_assessment={"report_status":"NOT_REPORTED","verification_status":"NOT_VERIFIED","result_id":None,"verification_id":None,"execution_failure_assessment":"NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS"}
         if result_row is not None:
             result_body=self.artifact(conn,result_row["id"])["body"]
-            verification_row=conn.execute("SELECT id FROM general_artifacts WHERE issue_id=? AND kind='ExecutionResultVerification/v1' ORDER BY rowid DESC LIMIT 1",(issue["id"],)).fetchone()
+            verification_row=conn.execute("SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? AND a.kind='ExecutionResultVerification/v1' ORDER BY s.sequence DESC LIMIT 1",(issue["id"],)).fetchone()
             result_assessment.update({"report_status":result_body["status"],"result_id":result_row["id"]})
             if verification_row is not None:
                 verification_body=self.artifact(conn,verification_row["id"])["body"]
@@ -685,9 +685,58 @@ class Management:
 
     @staticmethod
     def _active(conn, company, classification):
+        # Reconstruct the expected active pointer from immutable publication and
+        # rollback artifacts before trusting the mutable index.
+        expected = None
+        events = conn.execute(
+            "SELECT a.id,a.issue_id,a.kind,a.body FROM general_artifacts a "
+            "JOIN management_issues i ON i.id=a.issue_id "
+            "JOIN general_artifact_sequence s ON s.artifact_id=a.id "
+            "WHERE i.company=? AND a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
+            "ORDER BY s.sequence",
+            (company,),
+        ).fetchall()
+        for event in events:
+            try:
+                body = json.loads(event["body"])
+                proposal_id = body["proposal_id"]
+                proposal_row = conn.execute(
+                    "SELECT a.id,a.issue_id,a.body,i.company FROM general_artifacts a "
+                    "JOIN management_issues i ON i.id=a.issue_id "
+                    "WHERE a.id=? AND a.kind='LearningProposal/v1'",
+                    (proposal_id,),
+                ).fetchone()
+                if proposal_row is None or proposal_row["company"] != company:
+                    raise ValueError("learning lifecycle event references an unknown or foreign proposal")
+                lesson = json.loads(proposal_row["body"])
+                if lesson.get("track") != "issue_advisory/v1":
+                    raise ValueError("learning lifecycle event references an unsupported lesson track")
+                if lesson.get("classification") != classification:
+                    continue
+                if event["kind"] == "LearningPublication/v1":
+                    if lesson.get("replaces") != expected:
+                        raise ValueError("learning publication ledger has a broken predecessor chain")
+                    expected = proposal_id
+                else:
+                    if expected != proposal_id:
+                        raise ValueError("learning rollback ledger does not target the active published lesson")
+                    restored = body.get("restored")
+                    status = body.get("restore_status")
+                    if restored is not None and restored != lesson.get("replaces"):
+                        raise ValueError("learning rollback restores a non-predecessor lesson")
+                    if status == "PREVIOUS_LESSON_RESTORED" and restored != lesson.get("replaces"):
+                        raise ValueError("learning rollback restoration status contradicts its target")
+                    if status in ("PREVIOUS_LESSON_NOT_CURRENT", "NO_PREDECESSOR") and restored is not None:
+                        raise ValueError("learning rollback status requires an empty restored pointer")
+                    expected = restored
+            except (KeyError, TypeError, json.JSONDecodeError) as exc:
+                raise ValueError("malformed learning publication/rollback ledger") from exc
         row = conn.execute("SELECT lesson_id FROM active_issue_lessons WHERE company=? AND classification=?",
                            (company, classification)).fetchone()
-        return row["lesson_id"] if row else None
+        actual = row["lesson_id"] if row else None
+        if actual != expected:
+            raise ValueError("active learning index disagrees with immutable publication/rollback ledger")
+        return actual
 
     def _learning_chain(self, conn, issue, proposal):
         body = proposal["body"]
@@ -804,11 +853,41 @@ class Management:
         lesson = proposal["body"]
         if self._active(conn, issue["company"], lesson["classification"]) != proposal["id"]:
             raise ValueError("advisory lesson no longer active")
-        if lesson["replaces"]:
+        restored = lesson["replaces"]
+        restore_status = "NO_PREDECESSOR"
+        if restored:
+            try:
+                previous = self.artifact(conn, restored)
+                if (previous["kind"] != "LearningProposal/v1"
+                        or previous["body"].get("track") != "issue_advisory/v1"
+                        or previous["body"].get("classification") != lesson["classification"]):
+                    raise ValueError("previous lesson identity or classification mismatch")
+                previous_issue = self.issue(conn, previous["issue_id"])
+                if previous_issue["company"] != issue["company"]:
+                    raise ValueError("previous lesson belongs to another company")
+                previous_outcome, _ = self._learning_chain(conn, previous_issue, previous)
+                require_objects_current(conn, restored)
+                validate_evidence(self.brain, conn, previous_outcome["body"])
+                published = conn.execute(
+                    "SELECT 1 FROM general_artifacts WHERE issue_id=? AND kind='LearningPublication/v1' "
+                    "AND json_extract(body, '$.proposal_id')=? LIMIT 1",
+                    (previous["issue_id"], restored),
+                ).fetchone()
+                if published is None:
+                    raise ValueError("previous lesson has no publication record")
+            except (ValueError, PermissionError):
+                # A historical lesson remains immutable, but an invalid predecessor
+                # must never be reactivated by rollback.
+                restored = None
+                restore_status = "PREVIOUS_LESSON_NOT_CURRENT"
+            else:
+                restore_status = "PREVIOUS_LESSON_RESTORED"
+        if restored:
             conn.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
-                         (lesson["replaces"], issue["company"], lesson["classification"]))
+                         (restored, issue["company"], lesson["classification"]))
         else:
             conn.execute("DELETE FROM active_issue_lessons WHERE company=? AND classification=?",
                          (issue["company"], lesson["classification"]))
         return self._save(conn, issue, "LearningRollback/v1",
-                          {"proposal_id": proposal["id"], "restored": lesson["replaces"], "reviewer": actor})
+                          {"proposal_id": proposal["id"], "restored": restored,
+                           "restore_status": restore_status, "reviewer": actor})

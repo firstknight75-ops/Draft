@@ -1,5 +1,6 @@
 """Local trust-boundary primitives shared by the independent Brain runtime."""
 import os
+import sqlite3
 from pathlib import Path
 import stat
 import json
@@ -76,6 +77,50 @@ def verify_database(connection):
     if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
         raise TrustBoundaryError("database integrity check failed")
     version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version >= 8:
+        # Backup/restore must preserve the immutable lesson lifecycle ledger and
+        # its mutable active index as one coherent state.
+        from .management import Management
+        try:
+            pairs = connection.execute(
+                "SELECT company,classification FROM active_issue_lessons "
+                "UNION SELECT i.company,json_extract(a.body,'$.classification') "
+                "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+                "WHERE a.kind='LearningProposal/v1' "
+                "AND json_extract(a.body,'$.track')='issue_advisory/v1' "
+                "AND json_extract(a.body,'$.classification') IS NOT NULL "
+                "UNION SELECT i.company,json_extract(i.body,'$.classification') "
+                "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+                "WHERE a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
+                "AND json_extract(i.body,'$.classification') IS NOT NULL "
+                "ORDER BY company,classification"
+            ).fetchall()
+            for row in pairs:
+                Management._active(connection, row["company"], row["classification"])
+        except (KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
+            raise TrustBoundaryError("learning publication/rollback recovery integrity check failed") from exc
+    if version >= 21:
+        try:
+            attestation = connection.execute(
+                "SELECT * FROM general_artifact_sequence_attestation WHERE id=1"
+            ).fetchone()
+            if attestation is None:
+                raise ValueError("artifact sequence migration attestation is missing")
+            baseline = artifact_sequence_snapshot(
+                connection, through_sequence=attestation["last_sequence"]
+            )
+            try:
+                int(attestation["learning_digest"], 16)
+            except (TypeError, ValueError):
+                raise ValueError("artifact sequence learning attestation is malformed") from None
+            if (attestation["artifact_count"] != baseline["artifact_count"]
+                    or attestation["artifact_digest"] != baseline["artifact_digest"]
+                    or attestation["last_sequence"] != baseline["last_sequence"]
+                    or len(attestation["learning_digest"]) != 64):
+                raise ValueError("artifact sequence migration attestation mismatch")
+            verify_artifact_sequence_structure(connection)
+        except (KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
+            raise TrustBoundaryError("durable artifact sequence verification failed") from exc
     if version >= 9:
         from . import audit_integrity
         audit_integrity.verify(connection)
@@ -146,3 +191,153 @@ def verify_database(connection):
 
 def verify_local(brain):
     return verify_database(brain.db.connection)
+
+
+def artifact_sequence_snapshot(connection, *, through_sequence=None):
+    """Validate and digest the durable artifact order and learning projection."""
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version < 20:
+        raise TrustBoundaryError("durable artifact sequence schema is required")
+    artifact_count = connection.execute("SELECT COUNT(*) FROM general_artifacts").fetchone()[0]
+    sequence_count = connection.execute("SELECT COUNT(*) FROM general_artifact_sequence").fetchone()[0]
+    missing = connection.execute(
+        "SELECT a.id FROM general_artifacts a LEFT JOIN general_artifact_sequence s "
+        "ON s.artifact_id=a.id WHERE s.artifact_id IS NULL LIMIT 1"
+    ).fetchone()
+    orphan = connection.execute(
+        "SELECT s.artifact_id FROM general_artifact_sequence s LEFT JOIN general_artifacts a "
+        "ON a.id=s.artifact_id WHERE a.id IS NULL LIMIT 1"
+    ).fetchone()
+    if artifact_count != sequence_count or missing is not None or orphan is not None:
+        raise TrustBoundaryError("durable artifact sequence is not a bijection")
+    if through_sequence is None:
+        rows = connection.execute(
+            "SELECT s.sequence,a.id,a.issue_id,a.decision_id,a.kind,a.body "
+            "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
+            "ORDER BY s.sequence"
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            "SELECT s.sequence,a.id,a.issue_id,a.decision_id,a.kind,a.body "
+            "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
+            "WHERE s.sequence<=? ORDER BY s.sequence", (through_sequence,)
+        ).fetchall()
+    ordered = [[row["sequence"], row["id"], row["issue_id"], row["decision_id"],
+                row["kind"], row["body"]] for row in rows]
+    if any(type(item[0]) is not int or item[0] <= 0 for item in ordered):
+        raise TrustBoundaryError("durable artifact sequence contains an invalid ordinal")
+    artifact_digest = fingerprint(["general-artifact-sequence/v1", ordered])
+    pairs = connection.execute(
+        "SELECT company,classification FROM active_issue_lessons "
+        "UNION SELECT i.company,json_extract(a.body,'$.classification') "
+        "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+        "WHERE a.kind='LearningProposal/v1' "
+        "AND json_extract(a.body,'$.track')='issue_advisory/v1' "
+        "AND json_extract(a.body,'$.classification') IS NOT NULL "
+        "UNION SELECT i.company,json_extract(i.body,'$.classification') "
+        "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+        "WHERE a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
+        "AND json_extract(i.body,'$.classification') IS NOT NULL "
+        "ORDER BY company,classification"
+    ).fetchall()
+    from .management import Management
+    learning = []
+    for pair in pairs:
+        active = Management._active(connection, pair["company"], pair["classification"])
+        learning.append([pair["company"], pair["classification"], active])
+    learning_digest = fingerprint(["learning-active-projection/v1", learning])
+    return {"artifact_count": len(ordered), "artifact_digest": artifact_digest,
+            "learning_digest": learning_digest,
+            "last_sequence": ordered[-1][0] if ordered else 0}
+
+
+def verify_artifact_sequence_structure(connection):
+    table = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='general_artifact_sequence'"
+    ).fetchone()
+    expected_table = (
+        "create table general_artifact_sequence ( sequence integer primary key autoincrement, "
+        "artifact_id text not null unique references general_artifacts(id) )"
+    )
+    actual_table = " ".join(table["sql"].lower().split()) if table else ""
+    if actual_table != expected_table:
+        raise TrustBoundaryError("durable artifact sequence table definition changed")
+    attestation_table = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='general_artifact_sequence_attestation'"
+    ).fetchone()
+    expected_attestation_table = (
+        "create table general_artifact_sequence_attestation ( id integer primary key check (id = 1), "
+        "from_schema integer not null check (from_schema in (19,20)), "
+        "artifact_count integer not null check (artifact_count >= 0), "
+        "last_sequence integer not null check (last_sequence >= 0), "
+        "artifact_digest text not null check (length(artifact_digest) = 64), "
+        "learning_digest text not null check (length(learning_digest) = 64), created_at text not null )"
+    )
+    actual_attestation_table = (
+        " ".join(attestation_table["sql"].lower().split()) if attestation_table else ""
+    )
+    if actual_attestation_table != expected_attestation_table:
+        raise TrustBoundaryError("artifact sequence attestation table definition changed")
+    expected = {
+        "general_artifact_sequence_append": (
+            "create trigger general_artifact_sequence_append after insert on general_artifacts "
+            "begin insert into general_artifact_sequence (artifact_id) values (new.id); end"
+        ),
+        "general_artifact_sequence_no_replace": (
+            "create trigger general_artifact_sequence_no_replace before insert on general_artifact_sequence "
+            "when exists ( select 1 from general_artifact_sequence where artifact_id=new.artifact_id ) "
+            "or ( new.sequence > 0 and exists ( select 1 from general_artifact_sequence where sequence=new.sequence ) ) "
+            "begin select raise(abort, 'general artifact sequence cannot be replaced'); end"
+        ),
+        "general_artifact_sequence_no_update": (
+            "create trigger general_artifact_sequence_no_update before update on general_artifact_sequence "
+            "begin select raise(abort, 'general artifact sequence is immutable'); end"
+        ),
+        "general_artifact_sequence_no_delete": (
+            "create trigger general_artifact_sequence_no_delete before delete on general_artifact_sequence "
+            "begin select raise(abort, 'general artifact sequence is immutable'); end"
+        ),
+        "general_artifact_sequence_attestation_no_replace": (
+            "create trigger general_artifact_sequence_attestation_no_replace "
+            "before insert on general_artifact_sequence_attestation "
+            "when exists ( select 1 from general_artifact_sequence_attestation where id=new.id ) "
+            "begin select raise(abort, 'artifact sequence attestation cannot be replaced'); end"
+        ),
+        "general_artifact_sequence_attestation_no_update": (
+            "create trigger general_artifact_sequence_attestation_no_update "
+            "before update on general_artifact_sequence_attestation "
+            "begin select raise(abort, 'artifact sequence attestation is immutable'); end"
+        ),
+        "general_artifact_sequence_attestation_no_delete": (
+            "create trigger general_artifact_sequence_attestation_no_delete "
+            "before delete on general_artifact_sequence_attestation "
+            "begin select raise(abort, 'artifact sequence attestation is immutable'); end"
+        ),
+    }
+    names = ",".join("'" + name + "'" for name in expected)
+    rows = connection.execute(
+        "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (" + names + ")"
+    ).fetchall()
+    actual = {row["name"]: " ".join(row["sql"].lower().split()) for row in rows}
+    if actual != expected:
+        raise TrustBoundaryError("artifact sequence protection trigger definition changed")
+    return True
+
+
+def attest_artifact_sequence(connection, from_schema):
+    verify_artifact_sequence_structure(connection)
+    state = artifact_sequence_snapshot(connection)
+    existing = connection.execute(
+        "SELECT id FROM general_artifact_sequence_attestation WHERE id=1"
+    ).fetchone()
+    if existing is not None:
+        raise TrustBoundaryError("artifact sequence migration attestation already exists")
+    from rc3.util import now_iso
+    connection.execute(
+        "INSERT INTO general_artifact_sequence_attestation "
+        "(id,from_schema,artifact_count,last_sequence,artifact_digest,learning_digest,created_at) "
+        "VALUES (1,?,?,?,?,?,?)",
+        (from_schema, state["artifact_count"], state["last_sequence"],
+         state["artifact_digest"], state["learning_digest"], now_iso()),
+    )
+    return state

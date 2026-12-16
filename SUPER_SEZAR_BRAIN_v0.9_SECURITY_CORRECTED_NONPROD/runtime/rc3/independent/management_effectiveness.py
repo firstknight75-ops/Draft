@@ -208,7 +208,8 @@ class ManagementEffectiveness:
 
             artifact_events = self._artifact_event_map(journal_events, as_of)
             artifact_rows = conn.execute(
-                "SELECT id FROM general_artifacts WHERE issue_id=? ORDER BY rowid", (row["id"],)).fetchall()
+                "SELECT a.id FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id "
+                "WHERE a.issue_id=? ORDER BY s.sequence", (row["id"],)).fetchall()
             eligible = []
             action_by_kind = {
                 "Approval/v1": {"management_approve"},

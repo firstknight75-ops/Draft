@@ -4,7 +4,7 @@ from decimal import Decimal, localcontext
 import json
 
 from .authority import require_authority
-from .reconciliation import attest_recalculation
+from .reconciliation import attest_recalculation, require_objects_current
 from .data import NUMBER, decimal_string, fingerprint, stable
 
 
@@ -32,6 +32,7 @@ def require_current_snapshot(conn, version):
     if conn.execute("SELECT 1 FROM journal WHERE action='decision_snapshot_superseded' AND reference=?",
                     (version,)).fetchone():
         raise ValueError("stale decision snapshot")
+    require_objects_current(conn, version)
 
 
 def require_context_assessment(brain, connection, company, version, decision_label="decision"):
