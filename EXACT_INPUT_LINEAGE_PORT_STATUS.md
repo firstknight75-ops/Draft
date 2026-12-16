@@ -868,3 +868,14 @@ The authored test additions now include both migration entry paths: schema 19 le
 ### Section 22 migration atomicity hardening
 
 The migration attestation path now validates the sequence table DDL and the exact allocator/immutability trigger contracts before inserting the attestation, while the schema migration's outer transaction is still open. A missing or altered schema-20 sequence trigger therefore aborts the migration transaction rather than committing schema 21 and failing only during subsequent runtime open.
+
+
+### Section 22 final hardening — immutable attestation and exact DDL verification
+
+Two source-review findings were closed:
+1. Added `general_artifact_sequence_attestation_no_replace`, preventing `INSERT OR REPLACE` from replacing the migration attestation despite update/delete guards.
+2. Replaced fragment-based trigger checks with exact normalized SQL comparisons for the sequence table, attestation table, and all seven required triggers. A trigger that retains the expected statement fragments but adds a restrictive or bypassing condition is now rejected.
+
+Added authored regression coverage for attestation replacement and for a weakened allocator trigger. The test verifies that the backup/database verifier fails closed on a trigger whose SQL differs from the approved definition.
+
+**Current gate:** source implementation and test authoring are complete for this scope. Tests have not been executed. Therefore migration correctness, SQLite DDL compatibility, VACUUM behavior, and backup/restore behavior remain unverified at runtime. Final acceptance is blocked pending explicit authorization to execute the authored regression suite and review its results.
