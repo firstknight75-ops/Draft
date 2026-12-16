@@ -58,9 +58,12 @@ The publisher provides durable intent, at-least-once delivery attempts, and
 idempotent file publication. It does **not** prove exactly-once external
 execution. An external consumer may act on a visible file before the publisher
 records `PUBLISHED`, so the consumer must persistently deduplicate by
-`request_id` before applying side effects. Repeated receipt submission should
-also be idempotent at the consumer boundary. A file hash or local outbox state
-alone cannot guarantee that an external action happened exactly once.
+`request_id` before applying side effects. Since `management_execution.sent_at`
+is committed with `PUBLISHED`, a receipt that races this acknowledgement may
+be rejected as premature; the consumer must retain and retry its signed receipt.
+Repeated receipt submission must be idempotent at the consumer boundary. A
+file hash or local outbox state alone cannot guarantee that an external action
+happened exactly once.
 
 The signed acknowledgement / executor claim / independent corroboration chain
 remains the evidence of external execution phases; it is not a substitute for
