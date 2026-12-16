@@ -1923,3 +1923,16 @@ class ManagementAcceptance(unittest.TestCase):
             "SELECT from_schema,artifact_count,last_sequence FROM general_artifact_sequence_attestation WHERE id=1"
         ).fetchone()
         self.assertEqual(tuple(attestation), (19, len(legacy), len(legacy)))
+        connection.execute(
+            "INSERT INTO general_artifacts VALUES (?,?,?,?,?)",
+            ("artifact-appended", "issue-0", None, "Fixture/v1", '{"ordinal":5}')
+        )
+        prefix = artifact_sequence_snapshot(connection, through_sequence=attestation["last_sequence"])
+        self.assertEqual(prefix["artifact_digest"], state["artifact_digest"])
+        self.assertEqual(prefix["artifact_count"], len(legacy))
+        self.assertEqual(
+            connection.execute(
+                "SELECT sequence FROM general_artifact_sequence WHERE artifact_id='artifact-appended'"
+            ).fetchone()[0],
+            len(legacy) + 1,
+        )
