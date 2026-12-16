@@ -428,3 +428,6 @@ Added `test_current_snapshot_guard_rejects_transitive_ineligible_evidence`. It c
 ### Limits
 
 Source review and test authoring only. No tests, CI, migrations, generators, or --check were run. The broader active-consumer call graph still requires review to ensure every execution/approval entry point uses the current-snapshot guard where appropriate.
+
+
+**Consumer call-site completion:** `Scheduling.evaluate` now explicitly applies the strengthened current-snapshot guard to its consumed portfolio snapshot before reading its allocation; its existing guard on the linked conflict snapshot also inherits transitive evidence validation. `Portfolio.evaluate` already applies the guard to its strategy and conflict snapshots. These are source-level call-site changes only; no runtime test was run.
