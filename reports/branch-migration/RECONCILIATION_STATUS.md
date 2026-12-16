@@ -66,7 +66,7 @@ The next safe step is a draft PR to DEV for review, followed by explicit authori
 - Draft PR: [#13 — Reconcile Prompt 02E–02I work onto current UIA development line](https://github.com/firstknight75-ops/Draft/pull/13).
 - Source branch: `migration/02e-02i-reconciliation`.
 - Target: `dev`.
-- Latest read-back: 25 commits ahead, 0 behind; 18 changed files. `dev` remains exactly at the migration branch's recorded base SHA. GitHub reports the PR as open, draft, and mergeable at this read-back.
+- That earlier read-back was superseded by subsequent documentation and 02E source-linkage commits; see the latest read-back in Section 12.
 - Disposition: OPEN / DRAFT. It is not merged and no acceptance is claimed.
 - No tests or CI have been executed.
 
@@ -94,11 +94,7 @@ The 02E workflow remains intentionally unchanged: its existing push trigger targ
 
 ## 10. Post-documentation read-back — 2026-12-16
 
-- Latest migration head: `841f6039249fd218f9113cbf2da1bf329ac6b0d0`.
-- Current `dev` head: `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
-- Compare result: 27 commits ahead, 0 behind; merge base `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
-- PR #13: OPEN / DRAFT; 19 changed files; mergeable=true; mergeable_state=`clean`.
-- Documentation-only updates in this read-back added the migration exception to `BRANCHING.md` and corrected the reconciliation status report. No source tests or CI were run.
+- This earlier read-back preceded the 02E ↔ 02G source-linkage changes and is superseded by Section 12.
 
 ## 11. 02E ↔ 02G source linkage and static review — 2026-12-16
 
@@ -135,3 +131,12 @@ These static findings do not constitute test results or independent acceptance. 
 ### Current evidence state
 
 02E remains PARTIAL. The route linkage closes a source-mapping weakness in the generator but does not close the operational entry-point classification, mutating-operation idempotency coverage, or the outstanding 599 NOT_TESTED combinations reported in the existing 02E baseline. No generated current-source evidence is claimed.
+
+## 12. Latest GitHub read-back — 2026-12-16
+
+- `dev`: `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- Migration branch head: `1fbbfbec5fd9b776a79560cd7e2e65747e52ef77`.
+- Compare: 36 commits ahead, 0 behind; merge base equals current `dev`.
+- PR #13: OPEN / DRAFT; 24 changed files; mergeability is currently UNKNOWN (GitHub returned `mergeable=null`, `mergeable_state=unknown`).
+- The mergeability value must not be represented as clean until GitHub recalculates it.
+- No tests, generators, check commands, or CI were run. No branches were merged or retargeted.
