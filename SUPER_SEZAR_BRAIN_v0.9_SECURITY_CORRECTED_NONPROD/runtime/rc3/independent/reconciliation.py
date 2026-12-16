@@ -425,10 +425,14 @@ def _effective_lineage(conn, locations, company, pending_correction=None):
         impacts = bodies(conn, "evidence_impact", row["reference"])
         if not impacts and pending_correction is not None and row["reference"] == pending_correction["correction_id"]:
             impact = pending_correction
-        elif len(impacts) == 1 and impacts[0].get("company") != company:
-            # An intact impact record gives authoritative tenant attribution;
-            # unrelated tenants' correction details are outside this traversal.
-            continue
+        elif len(impacts) == 1:
+            impact = impacts[0]
+            owner = impact.get("company") if isinstance(impact, dict) else None
+            if not isinstance(owner, str) or not owner:
+                raise ValueError("evidence correction impact has no valid company attribution")
+            if owner != company:
+                # A structurally attributable foreign-tenant record is outside this traversal.
+                continue
         elif len(impacts) == 0:
             predecessors = event.get("predecessor_ids")
             if not isinstance(predecessors, list) or not predecessors:
@@ -441,10 +445,10 @@ def _effective_lineage(conn, locations, company, pending_correction=None):
                 continue
             raise ValueError("ambiguous cross-company correction predecessor set")
         else:
-            owners = {item.get("company") for item in impacts}
-            if owners and owners == {next(iter(owners))} and company not in owners:
+            owners = {item.get("company") for item in impacts if isinstance(item, dict)}
+            if len(owners) == 1 and None not in owners and company not in owners:
                 continue
-            raise ValueError("evidence correction has duplicate impact records")
+            raise ValueError("evidence correction has duplicate or ambiguous impact records")
 
         if (event.get("contract") != DOMAIN
                 or not isinstance(row["reference"], str) or not row["reference"]
