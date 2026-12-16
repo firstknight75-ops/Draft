@@ -1417,6 +1417,10 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(status["state"], "PUBLISHED")
         self.assertEqual(status["attempts"], 2)
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            with self.assertRaises(sqlite3.IntegrityError):
+                conn.execute(
+                    "UPDATE execution_outbox SET state='PENDING' WHERE request_id=?",
+                    (request_id,))
             sent_at = conn.execute(
                 "SELECT sent_at FROM management_execution WHERE request_id=?",
                 (request_id,)).fetchone()[0]
