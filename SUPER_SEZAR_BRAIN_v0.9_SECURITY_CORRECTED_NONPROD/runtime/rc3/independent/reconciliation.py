@@ -746,7 +746,8 @@ def _recalculation_request_details(row, details=None):
 
 def _recalculation_generation_event(conn, version, request_sequence, correction_id, object_id,
                                      replacement, manifest_sha256=None):
-    """Return only a structurally valid generation receipt bound to the exact request."""
+    """Return one structurally valid generation receipt bound to the exact request."""
+    matches = []
     for event in events(conn, "recalculation_generated", version):
         try:
             details = json.loads(event["details"])
@@ -758,17 +759,18 @@ def _recalculation_generation_event(conn, version, request_sequence, correction_
                 or any(not isinstance(details.get(field), str) or not details[field]
                        for field in ("correction_id", "object_id", "replacement_evidence_id"))):
             raise ValueError("malformed recalculation generation journal event")
-        if (manifest_sha256 is not None
-                and (not isinstance(details.get("input_manifest_sha256"), str)
-                     or details["input_manifest_sha256"] != manifest_sha256)):
-            continue
-        if (event["sequence"] > request_sequence
+        if not (event["sequence"] > request_sequence
                 and details["request_sequence"] == request_sequence
                 and details["correction_id"] == correction_id
                 and details["object_id"] == object_id
                 and details["replacement_evidence_id"] == replacement):
-            return event
-    return None
+            continue
+        if manifest_sha256 is not None and details.get("input_manifest_sha256") != manifest_sha256:
+            raise ValueError("recalculation generation receipt manifest mismatch")
+        matches.append(event)
+    if len(matches) > 1:
+        raise ValueError("duplicate recalculation generation receipts for one request")
+    return matches[0] if matches else None
 
 def _has_recalculation_generation(conn, version, request_sequence, correction_id, object_id, replacement):
     return _recalculation_generation_event(
