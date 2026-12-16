@@ -401,6 +401,59 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(self.call("auditor", "management_read", {"issue_id": "commercial-pricing"},
                                    directory=restore), history)
 
+    def test_learning_rollback_replays_after_precommit_process_interruption(self):
+        history = self.complete("learning-crash-replay", rollback=False)
+        lesson = next(item for item in history["artifacts"] if item["kind"] == "LearningProposal/v1")
+        queued = self.enqueue("approver", "learning-crash-replay", "rollback_learning", 14,
+                              event_id="crash-before-rollback-commit")
+
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+        from rc3.independent.store import Brain
+        from rc3.independent.trust_boundary import verify_database
+
+        brain = Brain(self.data, self.roles, company="ACME")
+        try:
+            with self.assertRaisesRegex(RuntimeError, "simulated process interruption"):
+                with brain.db.transaction() as conn:
+                    row = conn.execute("SELECT * FROM governance_events WHERE id=?",
+                                       (queued["event_id"],)).fetchone()
+                    self.assertEqual(row["state"], "QUEUED")
+                    Management(brain).apply(
+                        conn, row["actor"], row["issue_id"], row["action"],
+                        row["expected_revision"], json.loads(row["payload"])
+                    )
+                    raise RuntimeError("simulated process interruption")
+        finally:
+            brain.db.close()
+
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            row = conn.execute("SELECT state,attempts FROM governance_events WHERE id=?",
+                               (queued["event_id"],)).fetchone()
+            self.assertEqual(row, ("QUEUED", 0))
+            self.assertEqual(conn.execute(
+                "SELECT COUNT(*) FROM general_artifacts WHERE kind='LearningRollback/v1' "
+                "AND json_extract(body,'$.proposal_id')=?", (lesson["id"],)
+            ).fetchone()[0], 0)
+
+        completed = self.call("auditor", "management_step")
+        self.assertEqual((completed["event_id"], completed["state"], completed["attempts"]),
+                         (queued["event_id"], "COMPLETED", 1))
+        idle = self.call("auditor", "management_step")
+        self.assertEqual(idle["state"], "IDLE")
+
+        recovered = sqlite3.connect(self.data / "brain.sqlite")
+        recovered.row_factory = sqlite3.Row
+        self.addCleanup(recovered.close)
+        self.assertTrue(verify_database(recovered)["verified"])
+        self.assertIsNone(Management._active(
+            recovered, "ACME", history["issue"]["body"]["classification"]
+        ))
+        self.assertEqual(recovered.execute(
+            "SELECT COUNT(*) FROM general_artifacts WHERE kind='LearningRollback/v1' "
+            "AND json_extract(body,'$.proposal_id')=?", (lesson["id"],)
+        ).fetchone()[0], 1)
+
     def test_active_learning_backup_restore_revalidates_publication_ledger(self):
         history = self.complete("backup-active-learning", rollback=False)
         lesson = next(item for item in history["artifacts"] if item["kind"] == "LearningProposal/v1")
