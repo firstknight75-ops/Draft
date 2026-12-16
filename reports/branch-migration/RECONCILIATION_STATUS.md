@@ -202,3 +202,19 @@ The schema change is additive and no destructive transformation is visible in th
 - These behaviors remain unverified by test execution. Unit semantics, malformed legacy journal payloads, SQLite JSON1 availability, and full dependency coverage remain in the execution/acceptance backlog.
 
 No source runtime code was changed in this pass. No tests, generators, `--check` commands or CI were run.
+
+## 15. Legacy decision migration regression authored — 2026-12-16
+
+A focused 02F regression test has been added to `runtime/tests/test_02f_recommendation_idempotency.py`:
+
+- Create a recommendation using the pre-idempotency API and preserve its decision ID, stored trace, checksum, original `recommend` journal row, and audit checkpoint.
+- Simulate an existing schema-17 database by removing only the schema-18 receipt table and setting `user_version=17`; the legacy decision and journal remain intact.
+- Reopen through the normal Brain migration path and require schema 18.
+- Assert the legacy decision trace/checksum and original journal row are unchanged.
+- Assert the audit checkpoint is unchanged by migration.
+- Replay the historical decision as auditor and assert the replay equals the original trace.
+- Assert replay adds no decision, request receipt, or recommendation journal event.
+
+The Brain package `SHA256SUMS` entry for this test was recalculated and updated after the source change. The SHA-256 implementation used for that calculation was checked against the standard SHA-256 digest of the string `abc`; this was a hash calculation only, not a project test or integrity-suite run.
+
+**Test status: AUTHORED — NOT RUN.** This closes the identified test-design omission at source level only; compatibility and behavior remain unverified until explicitly authorized test execution.
