@@ -11,7 +11,7 @@ from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
 from rc3.independent.data import fingerprint, stable
 from rc3.independent.forecast import Forecasts
-from rc3.independent.reconciliation import Reconciliation, _calculation_company, _effective_lineage, _evidence_locations, _expected_inputs, _recalculation_generation_event, _recalculation_request_details, _snapshot_recalculation_supported
+from rc3.independent.reconciliation import Reconciliation, _calculation_company, _effective_lineage, _evidence_locations, _expected_inputs, _recalculation_eligible, _recalculation_generation_event, _recalculation_request_details, _snapshot_recalculation_supported
 from rc3.independent.store import Brain
 
 
@@ -771,6 +771,35 @@ class RecalculationOrderingTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "ambiguous merged evidence"):
             _expected_inputs(manifest)
+
+    def test_recalculation_requires_direct_lineage_and_no_affected_snapshot_parent(self):
+        direct = {"portfolio": {"lineage_references": [{"path": ["inputs", "decisions", "D", "evidence_ids", 0]}]}}
+        indirect = {"portfolio": {"lineage_references": []}}
+        self.assertTrue(_recalculation_eligible(
+            "portfolio", "snapshot", "portfolio/v1", direct, {"portfolio"}, {"decisions": {}}
+        ))
+        self.assertFalse(_recalculation_eligible(
+            "portfolio", "snapshot", "portfolio/v1", indirect, {"portfolio"}, {"decisions": {}}
+        ))
+        self.assertFalse(_recalculation_eligible(
+            "portfolio", "snapshot", "portfolio/v1", direct, {"strategy-old", "portfolio"},
+            {"strategy_snapshot_id": "strategy-old"}
+        ))
+        self.assertFalse(_recalculation_eligible(
+            "schedule", "snapshot", "period_schedule/v1",
+            {"schedule": {"lineage_references": [{"path": ["inputs", "initiatives", "I", "evidence_ids", 0]}]}},
+            {"portfolio", "schedule"}, {"portfolio_snapshot_id": "portfolio"}
+        ))
+        self.assertFalse(_recalculation_eligible(
+            "conflict", "snapshot", "data_conflict/v1",
+            {"conflict": {"lineage_references": [{"path": ["inputs", "evidence_ids", 0]}]}},
+            {"conflict"}, {"evidence_ids": ["old"]}
+        ))
+        self.assertTrue(_recalculation_eligible(
+            "forecast", "forecast", None,
+            {"forecast": {"lineage_references": [{"path": ["history", 0]}]}},
+            {"forecast"}, {"history": ["replacement"]}
+        ))
 
     def test_calculation_owner_and_request_kind_are_bound_to_persisted_identity(self):
         connection = sqlite3.connect(":memory:")
