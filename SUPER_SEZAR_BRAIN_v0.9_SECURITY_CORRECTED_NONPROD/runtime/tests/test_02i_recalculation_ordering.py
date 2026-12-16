@@ -132,6 +132,38 @@ class RecalculationOrderingTests(unittest.TestCase):
                                             "record_recalculation", "AUTH-RECORD", new["version"])
         self.assertEqual(result["replacement_output_id"], old["version"])
 
+    def test_malformed_generation_journal_event_fails_closed(self):
+        correction, replacement, original = self.corrected_evidence()
+        candidate = Intelligence(self.brain).performance("aud", "ACME", [replacement], ["site"])
+        self.service.review_impact("rev", correction, "request", original,
+                                   "request_recalculation", "AUTH-REQUEST")
+        conn = self.brain.db.connection
+        self.brain.event(conn, "aud", "recalculation_generated", candidate["version"], {
+            "correction_id": correction, "object_id": original,
+            "replacement_evidence_id": replacement,
+        })
+        before = checkpoint(self.brain, "aud")
+        count = self.brain.db.one("SELECT COUNT(*) FROM intelligence_snapshots")[0]
+        with self.assertRaisesRegex(ValueError, "malformed recalculation generation journal event"):
+            Intelligence(self.brain).performance("aud", "ACME", [replacement], ["site"])
+        self.assertEqual(self.brain.db.one("SELECT COUNT(*) FROM intelligence_snapshots")[0], count)
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+
+    def test_invalid_generation_sequence_type_fails_closed(self):
+        correction, replacement, original = self.corrected_evidence()
+        candidate = Intelligence(self.brain).performance("aud", "ACME", [replacement], ["site"])
+        self.service.review_impact("rev", correction, "request", original,
+                                   "request_recalculation", "AUTH-REQUEST")
+        conn = self.brain.db.connection
+        self.brain.event(conn, "aud", "recalculation_generated", candidate["version"], {
+            "request_sequence": True, "correction_id": correction, "object_id": original,
+            "replacement_evidence_id": replacement,
+        })
+        before = checkpoint(self.brain, "aud")
+        with self.assertRaisesRegex(ValueError, "malformed recalculation generation journal event"):
+            Intelligence(self.brain).performance("aud", "ACME", [replacement], ["site"])
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+
     def test_generation_failure_rolls_back_output_and_allows_retry(self):
         correction, replacement, original = self.corrected_evidence()
         scope = Intelligence(self.brain)
