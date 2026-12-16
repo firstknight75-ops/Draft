@@ -1,0 +1,49 @@
+# Branch Migration Reconciliation — Status
+
+**Working branch:** `migration/02e-02i-reconciliation`  
+**Base:** `dev` at `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`  
+**Status:** IN PROGRESS — NONPROD  
+**Tests / CI:** NOT RUN
+
+## 1. Source-history facts
+
+The active UIA development line is 518 commits ahead of `main` and 230 commits ahead of `engineering/baseline-v16-repair`. The Prompt 02E–02I stack shares merge base `cc300e3ff4973cd29ef5b3bb88a5255695c631fb` with UIA but does not contain the later UIA history.
+
+| PR | Branch | Commits after common base | Changed files against UIA comparison | Current disposition |
+|---:|---|---:|---:|---|
+| #6 | `fix/02e-csv-evidence-persistence` | 7 | 4 | Evidence outputs/workflow need current regeneration and workflow redesign |
+| #7 | `engineering/prompt-02f-recommendation-idempotency` | 24 | 20 | Core behavior ported onto current schema sequence |
+| #8 | `engineering/prompt-02g-operational-route-catalog` | 41 | 26 | Catalog must be regenerated against current CLI/runtime; not imported |
+| #9 | `engineering/prompt-02h-recalculation-scope-integrity` | 59 | 32 | Scope logic ported onto current reconciliation implementation |
+| #10 | `engineering/prompt-02i-recalculation-ordering-closure` | 63 | 60 | Generation attestation and ordering logic ported |
+
+All source branches and original PRs remain unchanged.
+
+## 2. Schema collision resolved in working branch
+
+The legacy Prompt 02F migration names its recommendation receipt migration `schema_v10.sql`. The current UIA line already uses schema 10 for a different `workflow_inbox` migration and continues through schema 17. Importing the old file would collide with the established migration chain.
+
+The recommendation receipt is therefore introduced as **schema 18**. The ordered migration map now advances version 17 to `schema_v18.sql`, and supported schema versions include 18. Existing schemas 1–17 retain their existing migration path.
+
+## 3. Changes currently ported
+
+- Recommendation idempotency: optional bounded key, actor/company scope, request fingerprint, replay of immutable decision receipt, audit linkage, and transactional persistence.
+- Schema 18: immutable `recommendation_requests` table with update/delete rejection triggers.
+- Recalculation scope: full normalized snapshot inputs and forecast model/publication/horizon scope.
+- Recalculation ordering: generated-output attestation tied to the latest review request; pre-request outputs cannot be retroactively accepted.
+- Generation hooks: performance snapshots and forecasts attest generated outputs within their existing database transaction.
+- Regression tests added for 02F, 02H, and 02I; not executed.
+- Documentation updated and package SHA256 manifest refreshed for the current working files.
+
+## 4. Not yet reconciled
+
+- 02E CSV artifacts are generated from source. The old branch's CSVs must not be copied because the current UIA runtime and CLI have changed. Current artifacts need generation against the exact current source, followed by `--check` and independent review.
+- 02E workflow still references the legacy branch and needs a deliberate DEV/VERIFY PR-based design. No workflow has been executed.
+- 02G route catalog is derived from runtime dispatch and registries. It must be regenerated from the current source and checked for completeness; the legacy 55-operation report is not accepted as current.
+- Recalculation tests need compatibility review against current UIA test fixtures and lifecycle behavior.
+- CLI contract documentation and release notes need final review.
+- Independent acceptance, CI execution, branch protection, and PR-source enforcement remain pending.
+
+## 5. Safety rules
+
+No tests or CI have been run. No legacy branch or PR has been deleted, retargeted, rebased, or merged. No changes have been made to `main`. This branch is a reconciliation work branch, not an accepted release.
