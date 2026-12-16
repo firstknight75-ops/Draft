@@ -11,7 +11,7 @@ from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
 from rc3.independent.data import fingerprint, stable
 from rc3.independent.forecast import Forecasts
-from rc3.independent.reconciliation import Reconciliation, _calculation_company, _evidence_locations, _recalculation_request_details
+from rc3.independent.reconciliation import Reconciliation, _calculation_company, _evidence_locations, _recalculation_request_details, _snapshot_recalculation_supported
 from rc3.independent.store import Brain
 
 
@@ -372,6 +372,10 @@ class RecalculationOrderingTests(unittest.TestCase):
                 (("inputs", "evidence_ids", 0), "p1"),
                 (("inputs", "evidence_ids", 1), "p2"),
             ]),
+            ("market_intelligence/v1", {"evidence_ids": ["m1", "m2"]}, [
+                (("inputs", "evidence_ids", 0), "m1"),
+                (("inputs", "evidence_ids", 1), "m2"),
+            ]),
             ("strategic_scenario/v1", {"alternatives": {
                 "B": {"evidence_ids": ["b1"]}, "A": {"evidence_ids": ["a1", "a2"]},
             }}, [
@@ -396,6 +400,10 @@ class RecalculationOrderingTests(unittest.TestCase):
             with self.subTest(contract=contract):
                 self.assertEqual(list(_evidence_locations(inputs, contract)), expected)
         self.assertEqual(list(_evidence_locations({"evidence_ids": ["ignored"]}, "portfolio_outcome/v1")), [])
+        self.assertEqual(list(_evidence_locations({"evidence_ids": ["ignored"]}, "decision_learning_input/v1")), [])
+        self.assertTrue(_snapshot_recalculation_supported("market_intelligence/v1"))
+        self.assertFalse(_snapshot_recalculation_supported("decision_learning_input/v1"))
+        self.assertFalse(_snapshot_recalculation_supported("portfolio_outcome/v1"))
 
     def test_calculation_owner_and_request_kind_are_bound_to_persisted_identity(self):
         connection = sqlite3.connect(":memory:")
