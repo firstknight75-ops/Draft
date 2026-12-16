@@ -54,12 +54,15 @@ class Rc3Database:
     def connection(self) -> sqlite3.Connection:
         connection = getattr(self._local, "connection", None)
         if connection is None:
+            if getattr(self._local, "transaction_depth", 0) > 0:
+                raise RuntimeError("transaction connection is unavailable; active transaction is aborted")
             connection = self._connect()
             self._local.connection = connection
         return connection
 
     def _discard_connection(self, connection: sqlite3.Connection, error: BaseException) -> None:
         """Detach a connection after transaction cleanup fails without masking the primary error."""
+        self._local.transaction_broken = True
         try:
             self.close()
         except BaseException as close_error:
@@ -91,6 +94,10 @@ class Rc3Database:
         connection = self.connection
         with self._lock:
             depth = getattr(self._local, "transaction_depth", 0)
+            if depth == 0:
+                self._local.transaction_broken = False
+            elif getattr(self._local, "transaction_broken", False):
+                raise RuntimeError("cannot nest inside an aborted transaction")
             savepoint = f"rc3_nested_{depth}"
             if depth == 0:
                 connection.execute("BEGIN IMMEDIATE")
@@ -99,19 +106,24 @@ class Rc3Database:
             self._local.transaction_depth = depth + 1
             try:
                 yield connection
+                if getattr(self._local, "transaction_broken", False):
+                    raise RuntimeError("transaction was aborted after nested cleanup failure")
                 if depth == 0:
                     connection.execute("COMMIT")
                 else:
                     connection.execute(f"RELEASE SAVEPOINT {savepoint}")
             except BaseException as error:
-                # A single cleanup attempt avoids re-entering a closed handle or
-                # masking the original COMMIT/ROLLBACK failure.
-                self._rollback_or_discard(
-                    connection, error, None if depth == 0 else savepoint
-                )
+                # Once cleanup has discarded the connection, the enclosing transaction
+                # is poisoned. Do not retry cleanup on the closed handle or reconnect.
+                if not getattr(self._local, "transaction_broken", False):
+                    self._rollback_or_discard(
+                        connection, error, None if depth == 0 else savepoint
+                    )
                 raise
             finally:
                 self._local.transaction_depth = depth
+                if depth == 0:
+                    self._local.transaction_broken = False
 
     def one(self, sql: str, params: tuple = ()) -> sqlite3.Row | None:
         return self.connection.execute(sql, params).fetchone()
