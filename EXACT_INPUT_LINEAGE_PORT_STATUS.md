@@ -313,3 +313,34 @@ Added `test_withdrawn_evidence_routes_affected_snapshot_to_human_review` and `te
 ### Current readiness
 
 This closes the source-level classification inconsistency for withdrawn evidence. It does not establish runtime behavior until the authored regression suite is run with explicit authorization. A matching forecast-withdrawal test remains desirable to ensure both output kinds share the same rule.
+
+
+## 11. Successive correction chronology and prior-receipt invalidation
+
+**Status:** SOURCE REVIEW COMPLETE FOR THE INSPECTED CORRECTION / REQUEST / RECEIPT PATHS; TARGETED REGRESSION AUTHORED — NOT RUN.
+
+### Chronology and lineage findings
+
+- A correction to a replacement evidence record is permitted as a later edge in the same lineage. _correct() rejects a second correction of an already-corrected predecessor and rejects a successor whose effective time predates the earlier replacement's correction.
+- _effective_lineage() resolves the original evidence through the complete unique chain, not merely the most recent edge. Cycles, competing outgoing edges, withdrawn/rejected edges, missing evidence, and ambiguous company attribution remain fail-closed.
+- _affected_calculations() walks backward from the newly corrected evidence through earlier replacement edges, so a calculation that still references the root predecessor remains in scope for a later correction of a descendant.
+- _input_manifest() resolves every typed input location to the current terminal replacement. A request for a later correction therefore binds the complete chain and exact output inputs, rather than only substituting the most recent predecessor.
+- Receipt recording rechecks current evidence eligibility and reconstructs the manifest from the current correction journal. Once a later correction supersedes the earlier replacement, a new receipt attempt against the earlier correction fails; the prior replacement cannot be made current again by reusing its old output.
+- Replaying the original idempotency key returns the original stored receipt result without appending a new review event. This is historical idempotency replay, not a new receipt authorization. A different request key is evaluated against current lineage and is rejected when the old replacement is superseded.
+
+### New authored regression (not run)
+
+Added test_later_correction_invalidates_new_receipt_for_prior_replacement. It exercises the public transition and review APIs through:
+1. first correction, exact-input request, output generation, and receipt;
+2. a second correction that supersedes the first replacement;
+3. replay of the first receipt key, asserting no journal/checkpoint change;
+4. a new receipt key against the first correction/output, asserting rejection and no journal/checkpoint change;
+5. a fresh request, output, and receipt for the second correction.
+
+The regression is authored only. It has NOT BEEN RUN.
+
+### Disposition
+
+No source defect was established in the inspected successive-correction path, so no runtime source change was made in this review step. The new regression is intended to lock the reviewed behavior. This is source-level evidence only; it does not prove runtime correctness until tests are explicitly authorized and executed.
+
+Historical deployed-journal compatibility remains unproven without representative retained database fixtures. No tests, CI, migrations, generators, or --check commands were run.
