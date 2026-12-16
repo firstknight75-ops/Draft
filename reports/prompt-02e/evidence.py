@@ -80,6 +80,8 @@ for op in operations:
     ))
 
 registries = {"management.py": "STEPS", "workflow.py": "TRANSITIONS", "reconciliation.py": "TRANSITIONS"}
+REGISTRY_ROUTE_LINKED = set()
+REGISTRY_ROUTE_UNRESOLVED = set()
 for file, name in registries.items():
     path = Path("runtime/rc3/independent") / file
     node = next(n for n in trees[path].body if isinstance(n, ast.Assign)
@@ -93,11 +95,13 @@ for file, name in registries.items():
                         else f"{'management' if file == 'management.py' else 'workflow'}:{key if isinstance(value, dict) else action}")
             route = REGISTRY_INDEX.get(route_id)
             if route is None:
+                REGISTRY_ROUTE_UNRESOLVED.add(route_id)
                 route_fields = dict(ROUTE_DEFAULTS)
                 authority, evidence_gate, transaction = "UNRESOLVED", "UNRESOLVED", "UNRESOLVED"
                 side_effect = str(transition)
                 limitation = "No exact 02G dynamic-action route; classification remains unresolved."
             else:
+                REGISTRY_ROUTE_LINKED.add(route_id)
                 route_fields = {
                     "dispatch_status": "RESOLVED",
                     "dispatch_handler": route["route_handler"],
@@ -127,6 +131,9 @@ json_file("ENTRYPOINT_INVENTORY_VALIDATION.json", {
     "dispatch_catalog_status": DISPATCH_SUMMARY["status"],
     "cli_dispatch_resolved": len(DISPATCH_INDEX),
     "cli_dispatch_unresolved": sorted(set(operations) - set(DISPATCH_INDEX)),
+    "dynamic_registry_routes_available": len(REGISTRY_INDEX),
+    "dynamic_registry_routes_linked": sorted(REGISTRY_ROUTE_LINKED),
+    "dynamic_registry_routes_unresolved": sorted(REGISTRY_ROUTE_UNRESOLVED),
     "dispatch_catalog_limitation": DISPATCH_SUMMARY["limitation"],
     "limitation": "Candidates and aliases do not prove operational roles, entry-point completeness, handler authorization, evidence applicability or action coverage.",
 })
