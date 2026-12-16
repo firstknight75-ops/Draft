@@ -1,14 +1,15 @@
 """Explicit filesystem outbox and external signed-receipt boundary."""
 from base64 import b64decode, b64encode
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import hmac
 import json
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from uuid import uuid4
 
-from .data import stable
+from .data import fingerprint, stable
 from .entitlement import utc
 
 
@@ -21,14 +22,22 @@ class FileOutbox:
     def __init__(self, brain):
         self.brain = brain
 
+    def ensure_ready(self):
+        root = self.brain.db.path.parent / "execution-outbox"
+        self.brain._private(root, directory=True)
+        return root
+
     def publish(self, request_id, envelope):
         # Management request artifact IDs are SHA-256 hex digests. Enforce
         # that exact filename contract before joining with the outbox path.
         if (not isinstance(request_id, str) or len(request_id) != 64
                 or any(character not in "0123456789abcdef" for character in request_id)):
             raise ValueError("invalid execution request identifier")
-        root = self.brain.db.path.parent / "execution-outbox"
-        self.brain._private(root, directory=True)
+        if (not isinstance(envelope, dict) or envelope.get("id") != request_id
+                or not isinstance(envelope.get("body"), dict)
+                or envelope["body"].get("contract") != "ExecutionRequest/v1"):
+            raise ValueError("execution outbox envelope does not match its request")
+        root = self.ensure_ready()
         target = root / f"{request_id}.json"
         message = (stable(envelope) + "\n").encode()
         with NamedTemporaryFile(dir=root) as candidate:
@@ -51,6 +60,150 @@ class FileOutbox:
         seconds, remainder = divmod(stamp, 1_000_000_000)
         written = datetime.fromtimestamp(seconds, timezone.utc).replace(microsecond=remainder // 1_000)
         return written.isoformat().replace("+00:00", "Z")
+
+
+
+class ExecutionOutbox:
+    """Transactional database intent plus recoverable filesystem publication."""
+
+    def __init__(self, brain):
+        self.brain = brain
+
+    @staticmethod
+    def enqueue(conn, *, company, issue_id, request_id, envelope):
+        if (not isinstance(envelope, dict) or envelope.get("id") != request_id
+                or not isinstance(envelope.get("body"), dict)
+                or envelope["body"].get("contract") != "ExecutionRequest/v1"):
+            raise ValueError("invalid execution outbox request")
+        encoded = stable(envelope)
+        digest = fingerprint(envelope)
+        existing = conn.execute(
+            "SELECT company,issue_id,envelope_digest FROM execution_outbox WHERE request_id=?",
+            (request_id,)).fetchone()
+        if existing is not None:
+            if (existing["company"] != company or existing["issue_id"] != issue_id
+                    or existing["envelope_digest"] != digest):
+                raise ValueError("execution outbox request identifier collision")
+            return {"request_id": request_id, "state": "PENDING"}
+        conn.execute(
+            "INSERT INTO execution_outbox(request_id,company,issue_id,envelope,envelope_digest,"
+            "state,created_at) VALUES(?,?,?,?,?,'PENDING',?)",
+            (request_id, company, issue_id, encoded, digest, new_timestamp()))
+        return {"request_id": request_id, "state": "PENDING"}
+
+    def drain(self, actor, *, request_id=None, limit=20, lease_seconds=60):
+        self.brain.require(actor, "auditor")
+        if (request_id is not None and
+                (not isinstance(request_id, str) or len(request_id) != 64
+                 or any(character not in "0123456789abcdef" for character in request_id))):
+            raise ValueError("invalid execution request identifier")
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("outbox drain limit must be between 1 and 100")
+        if type(lease_seconds) is not int or not 5 <= lease_seconds <= 3600:
+            raise ValueError("outbox lease must be between 5 and 3600 seconds")
+        results = []
+        for _ in range(limit):
+            now = datetime.now(timezone.utc)
+            now_text = now.isoformat().replace("+00:00", "Z")
+            expires = (now + timedelta(seconds=lease_seconds)).isoformat().replace("+00:00", "Z")
+            token = str(uuid4())
+            with self.brain.db.transaction() as conn:
+                where = ("company=? AND request_id=? AND " if request_id is not None
+                         else "company=? AND ")
+                params = ((self.brain.company, request_id, now_text)
+                          if request_id is not None else (self.brain.company, now_text))
+                row = conn.execute(
+                    "SELECT * FROM execution_outbox WHERE " + where +
+                    "(state='PENDING' OR (state='PUBLISHING' AND lease_expires_at<=?)) "
+                    "ORDER BY created_at,request_id LIMIT 1", params).fetchone()
+                if row is None:
+                    break
+                updated = conn.execute(
+                    "UPDATE execution_outbox SET state='PUBLISHING',attempts=attempts+1,"
+                    "lease_token=?,lease_expires_at=?,last_error=NULL WHERE request_id=? "
+                    "AND (state='PENDING' OR (state='PUBLISHING' AND lease_expires_at<=?))",
+                    (token, expires, row["request_id"], now_text))
+                if updated.rowcount != 1:
+                    continue
+                envelope_text = row["envelope"]
+                envelope_digest = row["envelope_digest"]
+                claimed_request_id = row["request_id"]
+                issue_id = row["issue_id"]
+                attempts = row["attempts"] + 1
+            try:
+                envelope = json.loads(envelope_text)
+                if fingerprint(envelope) != envelope_digest:
+                    raise ValueError("execution outbox envelope integrity check failed")
+                sent = FileOutbox(self.brain).publish(claimed_request_id, envelope)
+                if utc(sent) < utc(envelope["body"]["released_at"]):
+                    raise ValueError("outbox timestamp precedes authorized release")
+            except Exception as exc:
+                permanent = isinstance(exc, (ValueError, TypeError, KeyError))
+                with self.brain.db.transaction() as conn:
+                    conn.execute(
+                        "UPDATE execution_outbox SET state=?,lease_token=NULL,lease_expires_at=NULL,"
+                        "last_error=? WHERE request_id=? AND state='PUBLISHING' AND lease_token=?",
+                        ("FAILED" if permanent else "PENDING", type(exc).__name__,
+                         claimed_request_id, token))
+                results.append({"request_id": claimed_request_id,
+                                "state": "FAILED" if permanent else "PENDING",
+                                "attempts": attempts, "error": type(exc).__name__})
+                if request_id is not None:
+                    break
+                continue
+            with self.brain.db.transaction() as conn:
+                completed = conn.execute(
+                    "UPDATE execution_outbox SET state='PUBLISHED',published_at=?,"
+                    "lease_token=NULL,lease_expires_at=NULL,last_error=NULL "
+                    "WHERE request_id=? AND state='PUBLISHING' AND lease_token=?",
+                    (sent, claimed_request_id, token))
+                if completed.rowcount != 1:
+                    results.append({"request_id": claimed_request_id, "state": "LEASE_LOST",
+                                    "published_at": sent})
+                    continue
+                execution = conn.execute(
+                    "UPDATE management_execution SET sent_at=? WHERE request_id=? AND issue_id=?",
+                    (sent, claimed_request_id, issue_id))
+                if execution.rowcount != 1:
+                    raise ValueError("published outbox request has no matching management execution")
+                self.brain.event(conn, actor, "execution_outbox_published", issue_id,
+                                 {"request_id": claimed_request_id, "attempts": attempts,
+                                  "published_at": sent})
+            results.append({"request_id": claimed_request_id, "state": "PUBLISHED",
+                            "attempts": attempts, "published_at": sent})
+            if request_id is not None:
+                break
+        return {"count": len(results), "items": results}
+
+    def status(self, actor, request_id=None, limit=100):
+        self.brain.require(actor, "auditor")
+        if request_id is not None and (not isinstance(request_id, str) or len(request_id) != 64):
+            raise ValueError("invalid execution request identifier")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValueError("outbox status limit must be between 1 and 500")
+        if request_id is not None:
+            rows = self.brain.db.all(
+                "SELECT request_id,issue_id,state,attempts,lease_expires_at,published_at,last_error,created_at "
+                "FROM execution_outbox WHERE company=? AND request_id=?",
+                (self.brain.company, request_id))
+        else:
+            rows = self.brain.db.all(
+                "SELECT request_id,issue_id,state,attempts,lease_expires_at,published_at,last_error,created_at "
+                "FROM execution_outbox WHERE company=? ORDER BY created_at DESC LIMIT ?",
+                (self.brain.company, limit))
+        return [dict(row) for row in rows]
+
+    def retry_failed(self, actor, request_id):
+        self.brain.require(actor, "auditor")
+        with self.brain.db.transaction() as conn:
+            changed = conn.execute(
+                "UPDATE execution_outbox SET state='PENDING',last_error=NULL "
+                "WHERE company=? AND request_id=? AND state='FAILED'",
+                (self.brain.company, request_id))
+            if changed.rowcount != 1:
+                raise ValueError("no failed execution outbox request exists")
+            self.brain.event(conn, actor, "execution_outbox_retry", request_id, {})
+        return self.status(actor, request_id)[0]
 
 
 def check_receipt(brain, body, signature, *, phase, request, earliest):
