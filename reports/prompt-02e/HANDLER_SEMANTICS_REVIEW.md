@@ -490,3 +490,46 @@ is independently mandatory regardless of the child's explicit-dependency
 state.
 
 Source and manifest updated. No tests run.
+
+
+## 42. Transactional execution outbox — commit boundary and crash recovery
+
+The previous `Management.dispatch` path published the final exchange file
+inside the governance SQLite transaction. A rollback or process interruption
+after the filesystem link became durable but before the SQLite commit could
+leave an externally visible request without a committed local dispatch record.
+
+The dispatch handler now validates the private exchange directory and inserts
+an immutable, company- and issue-bound execution request into schema 19 within
+the governance transaction. Enqueue verifies the request identifier, decision
+lineage, artifact kind, company scope, and exact serialized envelope against
+the immutable management request artifact. It does not publish the file.
+
+After the governance transaction commits, `GovernanceQueue.step` drains the
+outbox. The drain claims rows with bounded leases, validates the envelope
+digest and company scope, publishes the exact request ID and bytes, then records
+`PUBLISHED` and `management_execution.sent_at` in one subsequent SQLite
+transaction. Expired `PUBLISHING` rows are reclaimable. A crash after file
+publication but before the database acknowledgement republishes the same
+request; `FileOutbox.publish` verifies and reuses the existing file rather
+than replacing it.
+
+Schema 19 adds immutable request fields, a constrained state-transition
+trigger, published-receipt immutability, and no-delete protection. Recovery
+operations are exposed as auditor-only CLI routes:
+`execution_outbox_drain`, `execution_outbox_status`, and
+`execution_outbox_retry`. The ordinary management step also drains pending
+requests before processing new governance work. Stale private staging files
+older than 24 hours are removed after path checks.
+
+A crash-recovery regression was authored for interruption after the file is
+durable but before SQLite records publication. It verifies that recovery
+reuses the same file, advances the attempt count, records `PUBLISHED`, and
+sets the management execution timestamp. The test has not been run.
+
+**Important boundary:** delivery is at-least-once, not exactly-once. The
+external consumer must durably deduplicate side effects by request ID and
+retry its signed receipt if it races the local publication acknowledgement.
+No consumer implementation or external deduplication acceptance is claimed.
+
+**Status: SOURCE + SCHEMA 19 + CLI CONTRACT + REGRESSION + REVIEW RECORD UPDATED — NOT RUN.**
