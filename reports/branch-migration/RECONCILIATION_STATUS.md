@@ -324,3 +324,22 @@ The reconciliation source and 02H test manifest entries were refreshed from exac
 A static cross-check against `ForecastModelGovernance` confirmed that an approved model publication is stored in forecast bodies as its immutable publication ID string, not necessarily as the expanded artifact object. Forecast scope validation now accepts either that nonempty publication ID or a publication object, while retaining the publication identity in the scope. A focused regression definition covers the string-ID form.
 
 The source and test manifest entries were recalculated. No tests or project checks were run.
+
+
+## 26. SQLite runtime compatibility and malformed 02I receipt coverage — 2026-12-16
+
+### SQLite deployment prerequisite
+
+The independent RC3 database connector now rejects SQLite runtimes older than 3.31.0 because the security baseline relies on `PRAGMA trusted_schema = OFF`. Every newly opened connection also probes the required JSON1 functions `json_valid`, `json_extract`, and `json_each`; a missing function or unexpected probe result fails startup with a specific `RuntimeError`. The probe is feature-based rather than assuming that a vendor-built SQLite library includes JSON1 solely from its version number.
+
+A focused test module was added for the version floor, missing JSON1 support, and the supported-feature path. Deployment documentation now requires recording the exact Python/SQLite versions, successful target-host probe, and SQLite package provenance before on-premise acceptance.
+
+### 02I historical generation receipt validation
+
+The 02I ordering test module now also covers a JSON-array generation receipt and a receipt with a blank correction identifier. Both are expected to fail closed rather than being accepted as evidence that a recalculation was generated after the request.
+
+### Manifest and execution boundary
+
+The package SHA256SUMS entries were refreshed for the database connector, the new SQLite test module, the updated 02I test module, and both SQLite deployment documents. Hashes were calculated from the exact fetched UTF-8 file contents; this was manifest authoring, not a full manifest verification.
+
+**Status: SOURCE + TESTS + DOCUMENTATION AUTHORED — NOT RUN.** No tests, generators, `--check` commands, CI, or merge were performed. PR #13 remains OPEN / DRAFT and unmerged.
