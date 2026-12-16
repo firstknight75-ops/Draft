@@ -249,10 +249,12 @@ class ConflictEngine(Intelligence):
                     end = None if relation["valid_to"] == "*" else utc_instant(relation["valid_to"], "valid_to")
                     if instant < start or (end is not None and instant > end):
                         raise ValueError("conflict relationship is not effective at the declared UTC instant")
-            policy_definition = {"horizon": horizon, "value_time_contract": value_contract, "capacity": capacity,
+            policy_definition = {"horizon": horizon, "capacity": capacity,
                                  "relationships": sorted(parsed, key=lambda item: item["relationship_id"]),
                                  "strategy_snapshot_id": strategy_snapshot_id,
                                  "context_version": context_version}
+            if value_contract is not None:
+                policy_definition["value_time_contract"] = value_contract
             with self.brain.db.transaction() as conn:
                 policy_approval_status = self._policy_approval(
                     conn, actor, company, "conflict_resolution", policy_version, policy_definition)
