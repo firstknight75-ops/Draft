@@ -436,8 +436,9 @@ class Portfolio(Intelligence):
             rows = conn.execute(
                 "SELECT a.id,a.issue_id,a.decision_id,a.body,i.company,i.stage,d.trace AS decision_trace,d.checksum AS decision_checksum "
                 "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+                "JOIN general_artifact_sequence s ON s.artifact_id=a.id "
                 "LEFT JOIN decisions d ON d.id=a.decision_id "
-                "WHERE a.kind='OutcomeMeasurement/v1' AND i.company=? ORDER BY a.rowid",
+                "WHERE a.kind='OutcomeMeasurement/v1' AND i.company=? ORDER BY s.sequence",
                 (portfolio["company"],)).fetchall()
             latest = {}
             for row in rows:
