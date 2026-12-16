@@ -835,6 +835,101 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(self.brain.db.one(
             "SELECT COUNT(*) AS n FROM event_effects WHERE event_id='worker-recover-1'")["n"], 1)
 
+    def test_failed_dependency_wakes_matching_dependents_and_blocks_mismatch(self):
+        from unittest.mock import patch
+        from rc3.independent.typed_handlers import TypedEventHandlers
+        prerequisite = self.envelope(
+            event_id="failed-prerequisite", event_type="DataRequired",
+            idempotency_key="failed-prerequisite-key",
+            payload={"requirement_id": "REQ-FAILED-DEP", "entity_type": "product",
+                     "entity_id": "P-FAILED-DEP", "evidence_kind": "demand_actual", "details": {}})
+        matching = self.envelope(
+            event_id="dependent-expects-failed", event_type="DataRequired",
+            idempotency_key="dependent-expects-failed-key",
+            payload={"requirement_id": "REQ-EXPECT-FAILED", "entity_type": "product",
+                     "entity_id": "P-EXPECT-FAILED", "evidence_kind": "demand_actual", "details": {}})
+        mismatching = self.envelope(
+            event_id="dependent-expects-completed", event_type="DataRequired",
+            idempotency_key="dependent-expects-completed-key",
+            payload={"requirement_id": "REQ-EXPECT-COMPLETED", "entity_type": "product",
+                     "entity_id": "P-EXPECT-COMPLETED", "evidence_kind": "demand_actual", "details": {}})
+        for event in (prerequisite, matching, mismatching):
+            self.inbox.enqueue_typed("operator", event)
+        for event_id, required_state in (
+            ("failed-edge-match", "FAILED"), ("failed-edge-mismatch", "COMPLETED")
+        ):
+            dependent_id = ("dependent-expects-failed" if required_state == "FAILED"
+                            else "dependent-expects-completed")
+            self.inbox.enqueue_typed("reviewer", self.envelope(
+                event_id=event_id, event_type="DependencyChanged",
+                idempotency_key=event_id + "-key", actor_id="reviewer", priority=0,
+                payload={"dependency_id": "failed-prerequisite",
+                         "dependent_event_id": dependent_id, "status": required_state}))
+            self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        with patch.object(TypedEventHandlers, "execute", side_effect=ValueError("forced prerequisite failure")):
+            failed = self.inbox.step("auditor")
+        self.assertEqual(failed["event_id"], "failed-prerequisite")
+        self.assertEqual(failed["state"], "FAILED")
+        self.assertEqual(self.inbox.status("auditor", "dependent-expects-failed")["state"], "QUEUED")
+        blocked = self.inbox.status("auditor", "dependent-expects-completed")
+        self.assertEqual(blocked["state"], "BLOCKED")
+        self.assertEqual(blocked["reason"], "DEPENDENCY_TERMINAL_MISMATCH")
+
+    def test_cancelled_dependency_wakes_cancelled_state_requirement(self):
+        prerequisite = self.envelope(
+            event_id="cancel-prerequisite", event_type="DataRequired",
+            idempotency_key="cancel-prerequisite-key",
+            payload={"requirement_id": "REQ-CANCEL-DEP", "entity_type": "product",
+                     "entity_id": "P-CANCEL-DEP", "evidence_kind": "demand_actual", "details": {}})
+        dependent = self.envelope(
+            event_id="cancel-dependent", event_type="DataRequired",
+            idempotency_key="cancel-dependent-key",
+            payload={"requirement_id": "REQ-CANCEL-WAIT", "entity_type": "product",
+                     "entity_id": "P-CANCEL-WAIT", "evidence_kind": "demand_actual", "details": {}})
+        self.inbox.enqueue_typed("operator", prerequisite)
+        self.inbox.enqueue_typed("operator", dependent)
+        edge = self.envelope(
+            event_id="cancel-edge", event_type="DependencyChanged",
+            idempotency_key="cancel-edge-key", actor_id="reviewer", priority=0,
+            payload={"dependency_id": "cancel-prerequisite", "dependent_event_id": "cancel-dependent",
+                     "status": "CANCELLED"})
+        self.inbox.enqueue_typed("reviewer", edge)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        cancelled = self.inbox.cancel("auditor", "cancel-prerequisite")
+        self.assertEqual(cancelled["state"], "CANCELLED")
+        self.assertEqual(self.inbox.status("auditor", "cancel-dependent")["state"], "QUEUED")
+
+    def test_retrying_terminal_mismatch_reopens_dependent_wait(self):
+        from unittest.mock import patch
+        from rc3.independent.typed_handlers import TypedEventHandlers
+        prerequisite = self.envelope(
+            event_id="retry-prerequisite", event_type="DataRequired",
+            idempotency_key="retry-prerequisite-key",
+            payload={"requirement_id": "REQ-RETRY-DEP", "entity_type": "product",
+                     "entity_id": "P-RETRY-DEP", "evidence_kind": "demand_actual", "details": {}})
+        dependent = self.envelope(
+            event_id="retry-dependent", event_type="DataRequired",
+            idempotency_key="retry-dependent-key",
+            payload={"requirement_id": "REQ-RETRY-WAIT", "entity_type": "product",
+                     "entity_id": "P-RETRY-WAIT", "evidence_kind": "demand_actual", "details": {}})
+        self.inbox.enqueue_typed("operator", prerequisite)
+        self.inbox.enqueue_typed("operator", dependent)
+        edge = self.envelope(
+            event_id="retry-edge", event_type="DependencyChanged",
+            idempotency_key="retry-edge-key", actor_id="reviewer", priority=0,
+            payload={"dependency_id": "retry-prerequisite", "dependent_event_id": "retry-dependent",
+                     "status": "COMPLETED"})
+        self.inbox.enqueue_typed("reviewer", edge)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        with patch.object(TypedEventHandlers, "execute", side_effect=ValueError("forced retry failure")):
+            self.assertEqual(self.inbox.step("auditor")["state"], "FAILED")
+        self.assertEqual(self.inbox.status("auditor", "retry-dependent")["state"], "BLOCKED")
+        retried = self.inbox.retry("auditor", "retry-prerequisite")
+        self.assertEqual(retried["state"], "QUEUED")
+        reopened = self.inbox.status("auditor", "retry-dependent")
+        self.assertEqual(reopened["state"], "WAITING_FOR_DEPENDENCY")
+        self.assertEqual(reopened["reason"], "DEPENDENCY_NOT_SATISFIED")
+
     def test_dependency_graph_inspection_and_cycle_rejection(self):
         for event_id, key, requirement in (
             ("dep-a", "dep-a-key", "REQ-A"), ("dep-b", "dep-b-key", "REQ-B")
