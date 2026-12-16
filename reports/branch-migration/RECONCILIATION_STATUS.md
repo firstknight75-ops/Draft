@@ -37,13 +37,25 @@ The recommendation receipt is therefore introduced as **schema 18**. The ordered
 
 ## 4. Not yet reconciled
 
-- 02E CSV artifacts are generated from source. The old branch's CSVs must not be copied because the current UIA runtime and CLI have changed. Current artifacts need generation against the exact current source, followed by `--check` and independent review.
+- 02E CSV artifacts are generated from source. The old branch's CSVs were not copied because the current UIA runtime and CLI have changed. Current artifacts need generation against the exact current source, followed by `--check` and independent review.
 - 02E workflow still references the legacy branch and needs a deliberate DEV/VERIFY PR-based design. No workflow has been executed.
-- 02G route catalog is derived from runtime dispatch and registries. It must be regenerated from the current source and checked for completeness; the legacy 55-operation report is not accepted as current.
-- Recalculation tests need compatibility review against current UIA test fixtures and lifecycle behavior.
+- 02G route-catalog generator and dynamic tests are ported. The old 55-operation CSV/JSON and CI report were deliberately not copied. Current outputs must be generated from the current schema/runtime and reviewed.
+- Recalculation tests have been ported from the stacked branch and still need compatibility review against current UIA test fixtures and lifecycle behavior.
 - CLI contract documentation and release notes need final review.
 - Independent acceptance, CI execution, branch protection, and PR-source enforcement remain pending.
 
 ## 5. Safety rules
 
 No tests or CI have been run. No legacy branch or PR has been deleted, retargeted, rebased, or merged. No changes have been made to `main`. This branch is a reconciliation work branch, not an accepted release.
+
+
+## 6. Latest working-branch implementation
+
+The migration branch now contains a source-level port of 02F, 02H, and 02I:
+- recommendation request idempotency is integrated as schema 18, preserving the current schema 10–17 history;
+- calculation-scope normalization and post-request recalculation generation attestations are integrated into reconciliation, snapshot, and forecast paths;
+- focused 02F/02H/02I regression tests are present but remain NOT RUN;
+- 02G's source-derived route catalog generator and adaptable tests are present; generated catalog artifacts are intentionally absent until current-source generation;
+- package SHA256SUMS entries have been recalculated for all modified/new package files. This is a source-manifest update, not a verified runtime integrity check.
+
+The next safe step is a draft PR to DEV for review, followed by explicit authorization to execute the focused tests and the full acceptance matrix. No merge to DEV or promotion to VERIFY is implied by the draft PR.
