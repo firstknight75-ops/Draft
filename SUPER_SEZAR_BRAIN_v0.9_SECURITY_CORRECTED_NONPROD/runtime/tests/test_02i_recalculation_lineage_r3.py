@@ -944,3 +944,94 @@ class RecalculationOrderingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class QualityCorrectionGuardTests(unittest.TestCase):
+    """A corrected decision must not produce a fresh decision-quality learning input."""
+
+    class Cursor:
+        def __init__(self, row):
+            self.row = row
+
+        def fetchone(self):
+            return self.row
+
+    class Connection:
+        def __init__(self, decision_row):
+            self.decision_row = decision_row
+
+        def execute(self, query, parameters=()):
+            if "SELECT snapshot_id FROM decision_quality_reviews" in query:
+                return QualityCorrectionGuardTests.Cursor({"snapshot_id": "frozen-quality"})
+            if "SELECT d.checksum,d.trace,r.proposer,i.company,i.stage" in query:
+                return QualityCorrectionGuardTests.Cursor(self.decision_row)
+            if "SELECT d.checksum,d.trace,r.issue_id,i.company,i.stage" in query:
+                return QualityCorrectionGuardTests.Cursor(self.decision_row)
+            if "SELECT checksum,trace FROM decisions" in query:
+                return QualityCorrectionGuardTests.Cursor(self.decision_row)
+            raise AssertionError("unexpected SQL before current-dependency guard: " + query)
+
+    class Transaction:
+        def __init__(self, connection):
+            self.connection = connection
+
+        def __enter__(self):
+            return self.connection
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+    class Database:
+        def __init__(self, connection):
+            self.connection = connection
+
+        def transaction(self):
+            return QualityCorrectionGuardTests.Transaction(self.connection)
+
+    class Brain:
+        require_interest_declaration = False
+
+        def __init__(self, connection):
+            self.db = QualityCorrectionGuardTests.Database(connection)
+
+        @staticmethod
+        def require(actor, *roles):
+            return None
+
+    def setUp(self):
+        from rc3.independent.data import fingerprint
+        self.trace = {"contract": "DecisionRevision/v1", "decision_id": "decision-1", "company": "ACME"}
+        self.row = {
+            "checksum": fingerprint(self.trace), "trace": __import__("json").dumps(self.trace),
+            "proposer": "proposer", "company": "ACME", "stage": "PROPOSED",
+            "issue_id": "issue-1",
+        }
+        self.connection = self.Connection(self.row)
+        self.brain = self.Brain(self.connection)
+        from rc3.independent.quality import Quality
+        self.quality = Quality(self.brain)
+
+    def assert_current_guard_rejects(self, operation):
+        with patch("rc3.independent.quality.require_objects_current",
+                   side_effect=ValueError("corrected decision is no longer current")) as guard:
+            with self.assertRaisesRegex(ValueError, "no longer current"):
+                operation()
+            guard.assert_called_once_with(self.connection, "decision-1")
+
+    def test_decision_time_review_checks_current_lineage(self):
+        ratings = dict.fromkeys(("evidence", "assumptions", "alternatives", "risk", "policy", "traceability"),
+                                "ADEQUATE")
+        self.assert_current_guard_rejects(
+            lambda: self.quality.review_decision("reviewer", "decision-1", ratings, "Independent review"))
+
+    def test_workflow_outcome_quality_measurement_checks_current_lineage(self):
+        with patch.object(self.quality, "_workflow", return_value={
+                "state": "OUTCOME_EVALUATED", "case_id": "case-1", "decision_id": "decision-1"}):
+            self.assert_current_guard_rejects(
+                lambda: self.quality.measure("auditor", "workflow-1", "request-1", [],
+                                              "UNKNOWN", "Historical outcome review"))
+
+    def test_management_outcome_quality_measurement_checks_current_lineage(self):
+        self.row["stage"] = "MEASURED"
+        self.assert_current_guard_rejects(
+            lambda: self.quality.measure_decision("auditor", "decision-1", "request-1", [],
+                                                  "UNKNOWN", "Historical outcome review"))
