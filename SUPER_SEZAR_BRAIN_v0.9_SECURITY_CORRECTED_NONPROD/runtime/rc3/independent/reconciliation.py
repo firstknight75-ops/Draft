@@ -1069,7 +1069,7 @@ class Reconciliation:
         objects = []
         for _, obj in sorted(affected.items()):
             kind = obj["kind"]
-            recalc = kind == "forecast"
+            recalc = bool(new) and kind == "forecast"
             if kind == "snapshot":
                 calculation = conn.execute(
                     "SELECT body FROM intelligence_snapshots WHERE id=?", (obj["object_id"],)
@@ -1082,7 +1082,7 @@ class Reconciliation:
                     raise ValueError("affected calculation snapshot is malformed") from exc
                 if fingerprint(snapshot_body) != obj["object_id"]:
                     raise ValueError("affected calculation snapshot identity mismatch")
-                recalc = _snapshot_recalculation_supported(snapshot_body.get("kind"))
+                recalc = bool(new) and _snapshot_recalculation_supported(snapshot_body.get("kind"))
             classification = ("RECALCULATION_REQUIRED" if recalc else "HUMAN_RECONSIDERATION"
                               if kind == "decision" else "EXECUTION_HISTORY_RETAINED"
                               if kind == "execution" else "REVIEW_REQUIRED")
