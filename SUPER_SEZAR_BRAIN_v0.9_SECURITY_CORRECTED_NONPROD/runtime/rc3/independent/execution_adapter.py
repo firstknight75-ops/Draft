@@ -22,6 +22,11 @@ class FileOutbox:
         self.brain = brain
 
     def publish(self, request_id, envelope):
+        # Management request artifact IDs are SHA-256 hex digests. Enforce
+        # that exact filename contract before joining with the outbox path.
+        if (not isinstance(request_id, str) or len(request_id) != 64
+                or any(character not in "0123456789abcdef" for character in request_id)):
+            raise ValueError("invalid execution request identifier")
         root = self.brain.db.path.parent / "execution-outbox"
         self.brain._private(root, directory=True)
         target = root / f"{request_id}.json"
