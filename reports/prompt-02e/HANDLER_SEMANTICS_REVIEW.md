@@ -381,3 +381,10 @@ The inbox now resolves dependent rows after completion, execution failure, cance
 Regression tests were authored for matching FAILED, matching CANCELLED, mismatching terminal state, and retry reopening. No tests or runtime checks were executed.
 
 **Status: SOURCE + REGRESSION TESTS + MANIFEST UPDATED — NOT RUN.**
+
+
+### 37A. Worker terminal paths included in dependency resolution — 2026-12-16
+
+The terminal-resolution integration was extended to the durable worker paths as well: a worker execution failure now resolves dependents immediately, and lease expiry that exhausts the attempt limit does the same during claim-time recovery. This closes the distinction between the synchronous inbox step and the worker execution model. A dedicated worker-path regression test was added for a prerequisite whose required terminal state is `FAILED`.
+
+Source and test manifest digests were refreshed. These changes remain unexecuted and are not yet runtime-verified.
