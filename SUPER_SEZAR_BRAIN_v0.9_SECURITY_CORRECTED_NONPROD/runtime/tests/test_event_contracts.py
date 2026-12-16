@@ -1031,6 +1031,34 @@ class TypedEventContractTests(unittest.TestCase):
                     "SELECT COUNT(*) AS n FROM event_dependencies WHERE event_id=?",
                     (dependent_id,))["n"], 0)
 
+    def test_dependency_cycle_detection_includes_causal_predecessor_edges(self):
+        parent = self.envelope(
+            event_id="mixed-cycle-parent", idempotency_key="mixed-cycle-parent-key",
+            payload={"requirement_id": "REQ-MIXED-PARENT", "entity_type": "product",
+                     "entity_id": "P-MIXED-PARENT", "evidence_kind": "demand_actual", "details": {}})
+        child = self.envelope(
+            event_id="mixed-cycle-child", idempotency_key="mixed-cycle-child-key",
+            causation_id="mixed-cycle-parent",
+            payload={"requirement_id": "REQ-MIXED-CHILD", "entity_type": "product",
+                     "entity_id": "P-MIXED-CHILD", "evidence_kind": "demand_actual", "details": {}})
+        self.inbox.enqueue_typed("operator", parent)
+        self.inbox.enqueue_typed("operator", child)
+        cycle = self.envelope(
+            event_id="mixed-cycle-edge", event_type="DependencyChanged",
+            idempotency_key="mixed-cycle-edge-key", actor_id="reviewer", priority=0,
+            payload={"dependency_id": "mixed-cycle-child",
+                     "dependent_event_id": "mixed-cycle-parent", "status": "COMPLETED"})
+        self.inbox.enqueue_typed("reviewer", cycle)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["event_id"], "mixed-cycle-edge")
+        self.assertEqual(result["state"], "FAILED")
+        self.assertIn("dependency cycle", result["reason"])
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM event_dependencies WHERE event_id='mixed-cycle-parent' "
+            "AND dependency_id='mixed-cycle-child'")["n"], 0)
+        self.assertEqual(self.inbox.status("auditor", "mixed-cycle-parent")["state"], "QUEUED")
+        self.assertEqual(self.inbox.status("auditor", "mixed-cycle-child")["state"], "QUEUED")
+
     def test_dependency_change_requires_nonblank_dependency_identifiers(self):
         valid = self.envelope(
             event_type="DependencyChanged", actor_id="reviewer",
