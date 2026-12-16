@@ -100,24 +100,15 @@ class Rc3Database:
             try:
                 yield connection
                 if depth == 0:
-                    try:
-                        connection.execute("COMMIT")
-                    except BaseException as error:
-                        self._rollback_or_discard(connection, error)
-                        raise
+                    connection.execute("COMMIT")
                 else:
-                    try:
-                        connection.execute(f"RELEASE SAVEPOINT {savepoint}")
-                    except BaseException as error:
-                        self._rollback_or_discard(connection, error, savepoint)
-                        raise
+                    connection.execute(f"RELEASE SAVEPOINT {savepoint}")
             except BaseException as error:
-                # Commit/release failures have already attempted cleanup. A second
-                # rollback is attempted only while the transaction remains active.
-                if depth == 0:
-                    self._rollback_or_discard(connection, error)
-                elif connection.in_transaction:
-                    self._rollback_or_discard(connection, error, savepoint)
+                # A single cleanup attempt avoids re-entering a closed handle or
+                # masking the original COMMIT/ROLLBACK failure.
+                self._rollback_or_discard(
+                    connection, error, None if depth == 0 else savepoint
+                )
                 raise
             finally:
                 self._local.transaction_depth = depth
