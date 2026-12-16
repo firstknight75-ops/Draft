@@ -396,6 +396,46 @@ class RecalculationOrderingTests(unittest.TestCase):
                                        replacement_output_id=recomputed["version"])
         self.assertEqual(checkpoint(self.brain, "aud"), before_replay)
 
+    def test_receipt_replay_remains_idempotent_after_newer_request(self):
+        correction, replacement, original = self.corrected_evidence()
+        self.service.review_impact("rev", correction, "request-1", original,
+                                   "request_recalculation", "AUTH-1")
+        first_output = Intelligence(self.brain).performance(
+            "aud", "ACME", [replacement], ["site"]
+        )["version"]
+        first_receipt = self.service.review_impact(
+            "rev", correction, "receipt-1", original, "record_recalculation",
+            "AUTH-RECEIPT-1", first_output
+        )
+        before_replay = checkpoint(self.brain, "aud")
+
+        with self.assertRaisesRegex(ValueError, "request ID already used for different input"):
+            self.service.review_impact(
+                "rev", correction, "receipt-1", original, "record_recalculation",
+                "CHANGED-AUTH", first_output
+            )
+        self.assertEqual(checkpoint(self.brain, "aud"), before_replay)
+
+        self.service.review_impact("rev", correction, "request-2", original,
+                                   "request_recalculation", "AUTH-2")
+        before_stale_replay = checkpoint(self.brain, "aud")
+        self.assertEqual(first_receipt, self.service.review_impact(
+            "rev", correction, "receipt-1", original, "record_recalculation",
+            "AUTH-RECEIPT-1", first_output
+        ))
+        self.assertEqual(checkpoint(self.brain, "aud"), before_stale_replay)
+        history = self.service.impacts("aud", correction)["review_history"]
+        self.assertEqual([item["action"] for item in history],
+                         ["request_recalculation", "record_recalculation", "request_recalculation"])
+
+        second_output = Intelligence(self.brain).performance(
+            "aud", "ACME", [replacement], ["site"]
+        )["version"]
+        self.service.review_impact(
+            "rev", correction, "receipt-2", original, "record_recalculation",
+            "AUTH-RECEIPT-2", second_output
+        )
+
     def test_newer_concurrent_request_invalidates_earlier_calculation(self):
         correction, replacement, original = self.corrected_evidence()
         self.service.review_impact("rev", correction, "first", original,
