@@ -236,6 +236,11 @@ class ExecutionOutbox:
 
     def retry_failed(self, actor, request_id):
         self.brain.require(actor, "auditor")
+        if self.brain.db.one("PRAGMA user_version")[0] < 19:
+            raise RuntimeError("upgrade the independent database to schema 19 before retrying outbox items")
+        if (not isinstance(request_id, str) or len(request_id) != 64
+                or any(character not in "0123456789abcdef" for character in request_id)):
+            raise ValueError("invalid execution request identifier")
         with self.brain.db.transaction() as conn:
             changed = conn.execute(
                 "UPDATE execution_outbox SET state='PENDING',last_error=NULL "
