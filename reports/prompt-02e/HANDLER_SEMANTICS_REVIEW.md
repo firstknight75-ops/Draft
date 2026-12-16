@@ -447,3 +447,34 @@ the predecessor state change and child reconciliation.
 Two regression tests were authored: predecessor failure → child blocked →
 predecessor retry → predecessor completion → child queued; and the same recovery
 while a separate explicit dependency remains unsatisfied. Tests have not been run.
+
+
+## 41. Fail-closed prerequisite readiness — legacy reference integrity
+
+Confirmed that `Rc3Database.transaction()` starts outer writes with
+`BEGIN IMMEDIATE`, enables SQLite foreign keys, and applies a bounded busy
+timeout. This serializes dependency-edge insertion with worker claims and
+synchronous processing on the same database.
+
+A separate readiness defect remained: the synchronous `step` selector did
+not explicitly require the causal predecessor to belong to the same company
+and be `COMPLETED`. In addition, inner joins in prerequisite readiness checks
+could omit a dangling historical dependency row and therefore fail to treat it
+as unsatisfied.
+
+The inbox now runs a shared preflight before both synchronous selection and
+worker claiming. It blocks queued events whose causal predecessor is missing or
+cross-company, blocks events whose causal predecessor is terminal but not
+completed, and blocks events with missing/cross-company explicit dependency
+targets. Both readiness selectors use left joins and require same-company
+completed causal predecessors plus every explicit required state. The
+DependencyChanged handler also treats a missing dependency target as
+unsatisfied.
+
+Two regressions were authored for cross-company causal predecessor references
+and orphaned explicit dependency rows. Tests have not been run. The orphan
+fixture temporarily disables foreign-key enforcement only while constructing
+the deliberately corrupted historical row, then restores it before exercising
+the production paths.
+
+**Status: SOURCE + REGRESSION TESTS + MANIFEST + REVIEW RECORD UPDATED — NOT RUN.**
