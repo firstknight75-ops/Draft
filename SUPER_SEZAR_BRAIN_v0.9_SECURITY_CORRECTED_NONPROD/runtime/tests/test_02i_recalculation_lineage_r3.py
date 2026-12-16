@@ -793,10 +793,21 @@ class RecalculationOrderingTests(unittest.TestCase):
             "portfolio", "snapshot", "portfolio/v1", direct, {"strategy-old", "portfolio"},
             {"strategy_snapshot_id": "strategy-old"}
         ))
+        schedule_lineage = {
+            "schedule": {"lineage_references": [
+                {"path": ["inputs", "initiatives", "I", "evidence_ids", 0]}
+            ]}
+        }
+        # A schedule can be directly affected by evidence and still must not be
+        # automatically recalculated while any consumed upstream snapshot is affected.
         self.assertFalse(_recalculation_eligible(
-            "schedule", "snapshot", "period_schedule/v1",
-            {"schedule": {"lineage_references": [{"path": ["inputs", "initiatives", "I", "evidence_ids", 0]}]}},
-            {"portfolio", "schedule"}, {"portfolio_snapshot_id": "portfolio"}
+            "schedule", "snapshot", "period_schedule/v1", schedule_lineage,
+            {"strategy", "conflict", "portfolio", "schedule"},
+            {"portfolio_snapshot_id": "portfolio", "previous_version": "schedule-prior"}
+        ))
+        self.assertTrue(_recalculation_eligible(
+            "schedule", "snapshot", "period_schedule/v1", schedule_lineage,
+            {"schedule"}, {"portfolio_snapshot_id": "portfolio", "previous_version": "schedule-prior"}
         ))
         self.assertFalse(_recalculation_eligible(
             "conflict", "snapshot", "data_conflict/v1",
