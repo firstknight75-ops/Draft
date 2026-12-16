@@ -94,9 +94,7 @@ class GovernanceQueue:
             artifact = (record.get("result") or {}).get("artifact") or {}
             request_id = artifact.get("id")
             if request_id:
-                record["outbox_delivery"] = outbox.drain(actor, request_id=request_id, limit=1)
-        elif recovered["count"]:
-            record["outbox_recovery"] = recovered
+                outbox.drain(actor, request_id=request_id, limit=1)
         return record
 
     def _process(self, conn, row, attempts):
