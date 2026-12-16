@@ -1,5 +1,6 @@
 """Recalculation outputs must be created after the latest review request."""
 from concurrent.futures import ThreadPoolExecutor
+import json
 import sqlite3
 import tempfile
 from threading import Event
@@ -23,20 +24,20 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.service = Reconciliation(self.brain)
         self.day = "2026-12-12"
 
-    def ingest(self, *, revenue="100", source="original"):
+    def ingest(self, *, revenue="100", source="original", product="P"):
         row = {
-            "company": "ACME", "product": "P", "day": self.day, "site": "HQ",
+            "company": "ACME", "product": product, "day": self.day, "site": "HQ",
             "channel": "retail", "currency": "IQD", "units": "10", "planned_units": "15",
             "revenue": revenue, "planned_revenue": "150", "cost": "60", "planned_cost": "60",
         }
         return self.brain.ingest("op", "performance", source, [row],
                                  {key: key for key in row}, "2026-12-13")["records"][0]
 
-    def corrected_evidence(self):
-        original = self.ingest()
+    def corrected_evidence(self, product="P"):
+        original = self.ingest(product=product)
         original_snapshot = Intelligence(self.brain).performance(
             "aud", "ACME", [original["id"]], ["site"])
-        conflict = self.ingest(revenue="120", source="challenger")
+        conflict = self.ingest(revenue="120", source="challenger", product=product)
         conflict_id = conflict["conflict_id"]
         self.service.transition("rev", conflict_id, "review-1", "review", "Review source conflict",
                                 "AUTH-REVIEW", 0)
@@ -163,6 +164,50 @@ class RecalculationOrderingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "malformed recalculation generation journal event"):
             Intelligence(self.brain).performance("aud", "ACME", [replacement], ["site"])
         self.assertEqual(checkpoint(self.brain, "aud"), before)
+
+    def test_malformed_recalculation_request_fails_closed(self):
+        correction, replacement, original = self.corrected_evidence()
+        conn = self.brain.db.connection
+        self.brain.event(conn, "rev", "evidence_impact_review", correction, {
+            "action": "request_recalculation", "object_id": original,
+            "output_kind": "snapshot", "scope": {"company": "ACME", "kind": "performance/v1"},
+        })
+        before = checkpoint(self.brain, "aud")
+        count = self.brain.db.one("SELECT COUNT(*) FROM intelligence_snapshots")[0]
+        with self.assertRaisesRegex(ValueError, "malformed recalculation request journal event"):
+            Intelligence(self.brain).performance("aud", "ACME", [replacement], ["site"])
+        self.assertEqual(self.brain.db.one("SELECT COUNT(*) FROM intelligence_snapshots")[0], count)
+        self.assertEqual(checkpoint(self.brain, "aud"), before)
+
+    def test_multiple_corrections_and_objects_attest_same_output_independently(self):
+        correction_a, replacement_a, original_a = self.corrected_evidence("P")
+        correction_b, replacement_b, original_b = self.corrected_evidence("Q")
+        self.service.review_impact("rev", correction_a, "request-a", original_a,
+                                   "request_recalculation", "AUTH-REQUEST-A")
+        self.service.review_impact("rev", correction_b, "request-b", original_b,
+                                   "request_recalculation", "AUTH-REQUEST-B")
+        combined = Intelligence(self.brain).performance(
+            "aud", "ACME", [replacement_a, replacement_b], ["site"])
+        conn = self.brain.db.connection
+        rows = list(conn.execute(
+            "SELECT details FROM journal WHERE action='recalculation_generated' AND reference=?",
+            (combined["version"],)))
+        parsed = [json.loads(row["details"]) for row in rows]
+        self.assertEqual({
+            (item["correction_id"], item["object_id"], item["replacement_evidence_id"])
+            for item in parsed
+        }, {
+            (correction_a, original_a, replacement_a),
+            (correction_b, original_b, replacement_b),
+        })
+        self.assertEqual(len(parsed), 2)
+        for suffix, correction, original in (
+            ("a", correction_a, original_a), ("b", correction_b, original_b)
+        ):
+            recorded = self.service.review_impact(
+                "rev", correction, "record-" + suffix, original, "record_recalculation",
+                "AUTH-RECORD-" + suffix, replacement_output_id=combined["version"])
+            self.assertEqual(recorded["replacement_output_id"], combined["version"])
 
     def test_generation_failure_rolls_back_output_and_allows_retry(self):
         correction, replacement, original = self.corrected_evidence()
