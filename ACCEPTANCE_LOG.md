@@ -63,3 +63,13 @@ Copy this section for each candidate.
 ### Decision
 
 Record the exact disposition, rationale, unresolved risks, and links to the PR and evidence. Never overwrite a previous record; append a new record for every new candidate or re-verification.
+
+
+## Governance policy promotion PR
+
+- PR: [#12 — Adopt repository governance policy v1.0](https://github.com/firstknight75-ops/Draft/pull/12)
+- Source: `dev`; target: `verify`.
+- Current source head after adding the legacy inventory: `ca767673eeb6371207c9c401175fcbe762510a34`.
+- Scope: `BRANCHING.md`, `ACCEPTANCE_LOG.md`, and `LEGACY_BRANCH_INVENTORY.md`.
+- State: OPEN / DRAFT; not merged; acceptance PENDING.
+- No tests or CI were run.
