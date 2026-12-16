@@ -301,7 +301,7 @@ Two focused tests were authored for dynamic route metadata preservation and dupl
 
 ## 23. 02H forecast-body and dependency-graph hardening — 2026-12-16
 
-Calculation-scope extraction now rejects malformed snapshot envelopes and incomplete forecast artifacts. Forecast scope requires a nonempty subject, supported model, valid bounded window, valid optional publication object, supported series kind, ISO training cutoff, and a nonempty contiguous daily horizon with units present. This prevents a partial or malformed historical forecast body from producing a misleading scope identity.
+Calculation-scope extraction now rejects malformed snapshot envelopes and incomplete forecast artifacts. Forecast scope requires a nonempty subject, supported model, valid bounded window, valid optional publication object or immutable publication ID, supported series kind, ISO training cutoff, and a nonempty contiguous daily horizon with units present. This prevents a partial or malformed historical forecast body from producing a misleading scope identity.
 
 Before a recalculation can be recorded, both the original and replacement output rows must exist and their content fingerprints must match their stored IDs. Missing or tampered output rows now fail with explicit errors instead of raising an incidental indexing exception or comparing untrusted bodies.
 
@@ -317,3 +317,10 @@ The Brain package manifest entries for the changed reconciliation source and 02H
 Forecast calculation-scope validation now also rejects nonnumeric and non-finite forecast quantities. The 02H malformed-body cases include `NaN` and nonnumeric text in forecast units. This prevents structurally plausible but numerically invalid forecast artifacts from receiving a valid recalculation scope.
 
 The reconciliation source and 02H test manifest entries were refreshed from exact UTF-8 content. The changes remain unexecuted source and test definitions.
+
+
+## 25. 02H model-publication compatibility correction — 2026-12-16
+
+A static cross-check against `ForecastModelGovernance` confirmed that an approved model publication is stored in forecast bodies as its immutable publication ID string, not necessarily as the expanded artifact object. Forecast scope validation now accepts either that nonempty publication ID or a publication object, while retaining the publication identity in the scope. A focused regression definition covers the string-ID form.
+
+The source and test manifest entries were recalculated. No tests or project checks were run.
