@@ -102,9 +102,12 @@ class ExecutionOutbox:
 
     @staticmethod
     def enqueue(conn, *, company, issue_id, request_id, envelope):
+        if conn.execute("PRAGMA user_version").fetchone()[0] < 19:
+            raise RuntimeError("upgrade the independent database to schema 19 before dispatch")
         if (not isinstance(envelope, dict) or envelope.get("id") != request_id
                 or not isinstance(envelope.get("body"), dict)
-                or envelope["body"].get("contract") != "ExecutionRequest/v1"):
+                or envelope["body"].get("contract") != "ExecutionRequest/v1"
+                or envelope["body"].get("company") != company):
             raise ValueError("invalid execution outbox request")
         encoded = stable(envelope)
         digest = fingerprint(envelope)
@@ -124,6 +127,8 @@ class ExecutionOutbox:
 
     def drain(self, actor, *, request_id=None, limit=20, lease_seconds=60):
         self.brain.require(actor, "auditor")
+        if self.brain.db.one("PRAGMA user_version")[0] < 19:
+            raise RuntimeError("upgrade the independent database to schema 19 before draining")
         if (request_id is not None and
                 (not isinstance(request_id, str) or len(request_id) != 64
                  or any(character not in "0123456789abcdef" for character in request_id))):
@@ -161,11 +166,14 @@ class ExecutionOutbox:
                 envelope_digest = row["envelope_digest"]
                 claimed_request_id = row["request_id"]
                 issue_id = row["issue_id"]
+                company = row["company"]
                 attempts = row["attempts"] + 1
             try:
                 envelope = json.loads(envelope_text)
                 if fingerprint(envelope) != envelope_digest:
                     raise ValueError("execution outbox envelope integrity check failed")
+                if envelope.get("body", {}).get("company") != company:
+                    raise ValueError("execution outbox company scope mismatch")
                 sent = FileOutbox(self.brain).publish(claimed_request_id, envelope)
                 if utc(sent) < utc(envelope["body"]["released_at"]):
                     raise ValueError("outbox timestamp precedes authorized release")
@@ -207,7 +215,10 @@ class ExecutionOutbox:
 
     def status(self, actor, request_id=None, limit=100):
         self.brain.require(actor, "auditor")
-        if request_id is not None and (not isinstance(request_id, str) or len(request_id) != 64):
+        if self.brain.db.one("PRAGMA user_version")[0] < 19:
+            raise RuntimeError("upgrade the independent database to schema 19 before reading outbox status")
+        if request_id is not None and (not isinstance(request_id, str) or len(request_id) != 64
+                or any(character not in "0123456789abcdef" for character in request_id)):
             raise ValueError("invalid execution request identifier")
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValueError("outbox status limit must be between 1 and 500")
