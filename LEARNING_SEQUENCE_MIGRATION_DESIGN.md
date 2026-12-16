@@ -208,3 +208,8 @@ Implemented source changes on the working branch:
 The repository-wide inventory of all 39 independent runtime Python modules found chronology readers in `management_effectiveness.py` and `portfolio.py` in addition to `management.py`. Both were converted to the durable sequence. The only remaining runtime `general_artifacts` rowid ordering is the one-time schema-19 legacy capture required to prove the schema-20 backfill.
 
 Schema 21 adds a `BEFORE INSERT` no-replacement guard for existing sequence mappings. Runtime verification validates the AUTOINCREMENT table DDL and exact trigger definitions. A schema-20 adoption regression preserves existing non-contiguous ordinals rather than renumbering them.
+
+
+### 10.2 Migration entry-path coverage
+
+Authored regressions cover both schema migration entry paths: schema 19 legacy backfill (exact rowid-ordered identity/content comparison) and schema 20 adoption (preserving existing non-contiguous sequence ordinals without renumbering). The schema-19 fixture also verifies that post-migration append-only artifacts do not alter the attested migration prefix.
