@@ -654,3 +654,62 @@ This is a deterministic concurrency schedule, not a stress/load test. It is auth
 - This confirms serialization through the governed queue path. Direct callers that bypass `GovernanceQueue` and invoke `Management.apply` with an unmanaged connection are outside the production command path reviewed here and must preserve the caller-owned transaction contract.
 - Cross-process lock timeout behavior and retry policy should be validated in the later authorized test phase on the supported deployment filesystem/database configuration.
 - No additional source change was required in this review.
+
+
+## 19. Learning lifecycle crash recovery and backup/restore integrity
+
+**Review date:** 2026-12-16  
+**Status:** SOURCE REVIEW COMPLETE — RECOVERY GUARD IMPLEMENTED — REGRESSION TESTS AUTHORED — TESTS NOT RUN.
+
+### Crash-window review
+
+The governed learning transition is executed inside `GovernanceQueue.step`'s outer `Rc3Database.transaction()` (`BEGIN IMMEDIATE`). Within that transaction:
+- the selected governance event is read;
+- `Management.apply` performs the requested lifecycle transition;
+- publication/rollback updates `active_issue_lessons` and appends the immutable lifecycle artifact;
+- the governance event state, attempt count, result and audit event are updated;
+- the outer transaction commits.
+
+Therefore, a process interruption before commit must roll back the lesson pointer, lifecycle artifact, issue revision and governance event state together. The durable event remains `QUEUED` (or its prior durable state) and can be processed after restart. An interruption after commit leaves the event `COMPLETED`; replaying the same queue step must not apply the lifecycle transition again.
+
+The existing execution-outbox recovery contract remains separate: filesystem publication is recoverable from its durable outbox intent and lease protocol. This review does not claim exactly-once external execution.
+
+### Backup/restore finding and correction
+
+The existing `Brain.backup` uses SQLite's online `Connection.backup()` API and verifies the destination database before accepting the backup. SQLite's online backup preserves the database's rowids; this matters because the learning lifecycle reconstruction currently orders immutable publication/rollback artifacts by `general_artifacts.rowid`.
+
+The previous backup verifier checked SQLite integrity and other audit chains, but did not check that the mutable `active_issue_lessons` index agreed with the immutable `LearningPublication/v1` / `LearningRollback/v1` history. A structurally valid database with a logically drifted learning pointer could therefore be backed up without this specific inconsistency being detected.
+
+Implemented in `trust_boundary.verify_database` for schema version 8 and later:
+- enumerate every company/classification represented by either the active index or an issue-advisory learning proposal;
+- reconstruct each expected active pointer through `Management._active`;
+- reject malformed, broken, cross-company or inconsistent publication/rollback history;
+- reject any mismatch between reconstructed history and the stored active index.
+
+Since `Brain.backup` verifies both the source and the SQLite online-backup destination, the backup boundary now checks learning lifecycle consistency on both sides.
+
+### Regressions authored
+
+1. `test_learning_rollback_replays_after_precommit_process_interruption`
+   - queues a rollback command;
+   - performs its management transition inside a transaction, then raises a simulated process-interruption exception before commit;
+   - checks that the transaction leaves the event queued, attempts unchanged, no rollback artifact, and the published lesson still active;
+   - reopens the normal command path, processes the event once, then confirms a subsequent worker step is idle and the rollback artifact count is exactly one;
+   - validates the recovered lifecycle ledger and active index.
+
+2. `test_active_learning_backup_restore_revalidates_publication_ledger`
+   - backs up a database while a lesson is actively published;
+   - restores the SQLite backup into a separate private directory;
+   - verifies database integrity and reconstructs the same active lesson from the immutable ledger;
+   - deliberately drifts the restored active index and confirms verification fails closed.
+
+The existing full-lifecycle backup/restore regression remains in place. The new test preserves an active lesson across backup/restore rather than testing only a post-rollback empty pointer.
+
+### Recovery boundaries and limitations
+
+- No dedicated restore CLI/API exists in the reviewed command dispatcher. The current regression restores the SQLite online-backup artifact into a private deployment directory and retains the matching principals/deployment configuration. A supported operator-facing restore workflow remains to be specified before production use.
+- The backup is the SQLite database, not a complete deployment bundle. External execution-outbox files, key material, principals, deployment configuration, and other private assets require their own coordinated backup/restore policy. Do not treat a database-only backup as a complete disaster-recovery package.
+- No tests, CI, migrations, generators, `--check`, or actual process-kill / power-loss simulation were run.
+- The crash regression models the pre-commit interruption by raising inside the transaction and verifies rollback/replay; it is not an OS-level kill test.
+- No production backup was restored. These are source changes and authored regressions only, not operational recovery acceptance.
+
