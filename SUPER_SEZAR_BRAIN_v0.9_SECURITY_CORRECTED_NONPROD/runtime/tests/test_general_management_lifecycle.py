@@ -516,7 +516,7 @@ class ManagementAcceptance(unittest.TestCase):
         self.complete(subject, portfolio=True)
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             outcome = conn.execute(
-                "SELECT decision_id,body FROM general_artifacts WHERE issue_id=? AND kind='OutcomeMeasurement/v1' ORDER BY rowid DESC LIMIT 1",
+                "SELECT a.decision_id,a.body FROM general_artifacts a JOIN general_artifact_sequence s ON s.artifact_id=a.id WHERE a.issue_id=? AND a.kind='OutcomeMeasurement/v1' ORDER BY s.sequence DESC LIMIT 1",
                 (subject,)).fetchone()
             self.assertIsNotNone(outcome)
             decision_id, outcome_body = outcome
