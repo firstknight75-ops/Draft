@@ -365,3 +365,24 @@ Extended test_later_correction_invalidates_new_receipt_for_prior_replacement to 
 ### Limits
 
 This is source-reviewed and regression-authored only. No tests, CI, migrations, generators, or --check commands were run. The change does not delete historical impact records or prior receipts; it prevents new requests from being created against stale correction replacements.
+
+
+## 13. Multi-predecessor alias coalescence across typed snapshot evidence sets
+
+**Status:** SOURCE DEFECT IDENTIFIED AND CORRECTED; CROSS-CONTRACT REGRESSION AUTHORED — NOT RUN.
+
+### Finding
+
+The exact-input reconstruction already coalesced two predecessor references that resolve to the same replacement through the same correction edge, but it permitted this only for strategic_scenario/v1. The other supported snapshot contracts also model their typed evidence_ids collections as distinct evidence sets: performance/v1 and market_intelligence/v1 use a flat evidence_ids set; portfolio/v1 uses per-decision evidence_ids sets; period_schedule/v1 uses per-initiative evidence_ids sets. A multi-predecessor correction could therefore be valid in lineage but fail exact-input reconstruction for these contracts because two original positions resolve to the same replacement.
+
+### Correction
+
+Coalescence is now permitted for every explicitly supported typed snapshot evidence contract, but only within the same evidence_ids collection and only when the terminal replacement and terminal correction edge are identical. Different correction edges converging on one terminal remain rejected. Separate decision, initiative, or alternative collections remain separate because coalescence is grouped by the containing collection path. Forecast history remains ordered and is not included in this set-coalescence rule.
+
+### Regression authored (not run)
+
+Added test_multi_predecessor_aliases_coalesce_within_every_typed_evidence_set. It covers all five supported snapshot contracts and confirms same-edge aliases reduce to one terminal evidence ID within each collection. It also verifies that different correction edges converging on the same terminal are rejected. The existing public multi-predecessor strategic-scenario test remains in place.
+
+### Limits
+
+Source-level review and test authoring only. Tests, CI, migrations, generators, and --check were not run. This does not establish runtime correctness until execution is explicitly authorized.
