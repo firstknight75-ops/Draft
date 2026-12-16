@@ -11,7 +11,7 @@ from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
 from rc3.independent.data import fingerprint, stable
 from rc3.independent.forecast import Forecasts
-from rc3.independent.reconciliation import Reconciliation, _calculation_company, _evidence_locations, _recalculation_request_details, _snapshot_recalculation_supported
+from rc3.independent.reconciliation import Reconciliation, _calculation_company, _effective_lineage, _evidence_locations, _recalculation_request_details, _snapshot_recalculation_supported
 from rc3.independent.store import Brain
 
 
@@ -53,6 +53,21 @@ class RecalculationOrderingTests(unittest.TestCase):
         object_id = original_snapshot["version"]
 
         return correction_id, replacement_id, object_id
+
+    def test_single_company_impact_record_is_accepted_by_lineage_reader(self):
+        original = self.ingest()["id"]
+        Intelligence(self.brain).performance("aud", "ACME", [original], ["site"])
+        conflict = self.ingest(revenue="120", source="lineage-single-impact")[ "conflict_id" ]
+        self.service.transition("rev", conflict, "lineage-review", "review", "Review", "AUTH", 0)
+        selection = self.service.read("aud", conflict)["submissions"][0]["submission_id"]
+        correction = self.service.transition(
+            "aud", conflict, "lineage-correct", "supersede", "Correct", "AUTH", 1,
+            effective_at=self.day + "T00:00:00Z", selection=selection)
+        with self.brain.db.transaction() as conn:
+            resolved = _effective_lineage(conn, [(("inputs", "evidence_ids", 0), original)], "ACME")
+        self.assertEqual(resolved[0][0], correction["replacement_id"])
+        self.assertEqual(len(resolved[0][1]), 1)
+        self.assertEqual(resolved[0][1][0]["correction_id"], correction["correction_id"])
 
     def test_three_successive_corrections_trace_original_and_accepted_versions(self):
         calculate = Intelligence(self.brain).performance
