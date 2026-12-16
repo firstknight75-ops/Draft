@@ -73,7 +73,7 @@ class ManagementAcceptance(unittest.TestCase):
                                  "public_key_file": name + ".pem", "public_key_sha256": sha256(public).hexdigest()}
         authorities["alias-observer"] = {**authorities["external-executor"], "role": "observer"}
         self.write(self.data / "execution_issuers.json", authorities)
-        self.assertEqual(self.call("auditor", "health", flags=["--initialize"])["schema"], 19)
+        self.assertEqual(self.call("auditor", "health", flags=["--initialize"])["schema"], 21)
         self.sequence = 0
         self.today = datetime.now(timezone.utc).date().isoformat()
         self.yesterday = (date.fromisoformat(self.today) - timedelta(days=1)).isoformat()
@@ -1067,6 +1067,27 @@ class ManagementAcceptance(unittest.TestCase):
                            ("ACME", "deviation", "lesson-a"))
         self.assertEqual(Management._active(connection, "ACME", "deviation"), "lesson-a")
 
+        # Rebuild the artifact table in reverse physical insertion order. The
+        # immutable sequence ledger, not the newly assigned rowids, must govern replay.
+        ordered_before = connection.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()
+        connection.execute(
+            "CREATE TABLE general_artifacts_rebuilt AS "
+            "SELECT id,issue_id,kind,body FROM general_artifacts ORDER BY rowid DESC"
+        )
+        connection.execute("DROP TABLE general_artifacts")
+        connection.execute("ALTER TABLE general_artifacts_rebuilt RENAME TO general_artifacts")
+        connection.execute(
+            "CREATE TRIGGER general_artifact_sequence_append AFTER INSERT ON general_artifacts "
+            "BEGIN INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id); END"
+        )
+        ordered_after = connection.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()
+        self.assertEqual([tuple(row) for row in ordered_after], [tuple(row) for row in ordered_before])
+        self.assertEqual(Management._active(connection, "ACME", "deviation"), "lesson-a")
+
         connection.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
                            ("lesson-c", "ACME", "deviation"))
         with self.assertRaisesRegex(ValueError, "disagrees with immutable"):
@@ -1775,3 +1796,54 @@ class ManagementAcceptance(unittest.TestCase):
                 "SELECT sent_at FROM management_execution WHERE request_id=?",
                 (request_id,)).fetchone()[0]
         self.assertTrue(sent_at)
+
+
+    def test_artifact_sequence_survives_vacuum_and_backup_restore(self):
+        from rc3.independent.management import Management
+        from rc3.independent.store import Brain
+        from rc3.independent.trust_boundary import verify_database
+
+        evidence, analysis = self.analysis("sequence-vacuum")
+        self.apply("owner", "sequence-vacuum", "open", 0,
+                   self.issue_payload("sequence-vacuum", analysis["version"]))
+        brain = Brain(self.data, self.roles, company="ACME")
+        self.addCleanup(brain.db.close)
+        manager = Management(brain)
+        with brain.db.transaction() as connection:
+            issue = manager.issue(connection, "sequence-vacuum")
+            for ordinal in range(4):
+                manager._save(connection, issue, "SequenceProbe/v1", {"ordinal": ordinal})
+            before = [tuple(row) for row in connection.execute(
+                "SELECT s.sequence,s.artifact_id FROM general_artifact_sequence s "
+                "JOIN general_artifacts a ON a.id=s.artifact_id "
+                "WHERE a.issue_id=? ORDER BY s.sequence", ("sequence-vacuum",)
+            ).fetchall()]
+            latest = manager._latest(connection, issue, "SequenceProbe/v1")
+            self.assertEqual(latest["body"]["ordinal"], 3)
+
+        brain.db.connection.execute("VACUUM")
+        with brain.db.transaction() as connection:
+            after = [tuple(row) for row in connection.execute(
+                "SELECT s.sequence,s.artifact_id FROM general_artifact_sequence s "
+                "JOIN general_artifacts a ON a.id=s.artifact_id "
+                "WHERE a.issue_id=? ORDER BY s.sequence", ("sequence-vacuum",)
+            ).fetchall()]
+            self.assertEqual(after, before)
+            issue = manager.issue(connection, "sequence-vacuum")
+            self.assertEqual(manager._latest(connection, issue, "SequenceProbe/v1")["body"]["ordinal"], 3)
+
+        backup = brain.backup("auditor", "sequence-vacuum-backup.sqlite")
+        restored = sqlite3.connect(backup)
+        restored.row_factory = sqlite3.Row
+        self.addCleanup(restored.close)
+        self.assertTrue(verify_database(restored)["verified"])
+        restored_order = [tuple(row) for row in restored.execute(
+            "SELECT sequence,artifact_id FROM general_artifact_sequence ORDER BY sequence"
+        ).fetchall()]
+        self.assertEqual(restored_order, [
+            tuple(row) for row in brain.db.connection.execute(
+                "SELECT sequence,artifact_id FROM general_artifact_sequence "
+                "WHERE artifact_id IN (SELECT id FROM general_artifacts WHERE issue_id='sequence-vacuum') "
+                "ORDER BY sequence"
+            ).fetchall()
+        ])
