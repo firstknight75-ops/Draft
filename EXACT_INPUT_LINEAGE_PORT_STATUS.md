@@ -209,3 +209,46 @@ This test is authored only and **NOT RUN**.
 - Historical event compatibility: PARTIAL — legacy behavior covered by authored test; deployed-history sampling unavailable.
 - Producer atomicity: SOURCE REVIEWED for snapshot and forecast producers.
 - Transaction manager: SOURCE PATCHED for nested cleanup poisoning; full behavioral verification remains pending authorized test execution.
+
+
+## 8. Calculation-kind and producer coverage matrix
+
+**Review status:** SOURCE INVENTORY COMPLETE FOR THE INSPECTED RECONCILIATION / INTELLIGENCE / FORECAST MODULES. TEST EXECUTION NOT AUTHORIZED AND NOT PERFORMED.
+
+### Snapshot evidence contracts
+
+| Snapshot kind | Typed evidence path | Manifest support | Authored location test | Disposition |
+|---|---|---:|---:|---|
+| `performance/v1` | `inputs.evidence_ids[]` | Yes | Yes | Supported |
+| `market_intelligence/v1` | `inputs.evidence_ids[]` | Yes | Yes | Contract supported; producer not located in the two inspected producer modules |
+| `strategic_scenario/v1` | `inputs.alternatives[name].evidence_ids[]` | Yes | Yes | Supported; deterministic key ordering and same-correction merge behavior covered |
+| `portfolio/v1` | `inputs.decisions[name].evidence_ids[]` | Yes | Yes | Supported |
+| `period_schedule/v1` | `inputs.initiatives[name].evidence_ids[]` | Yes | Yes | Supported |
+| `portfolio_outcome/v1` | No snapshot evidence contract | No | Explicitly asserts no automatic locations | Excluded from automatic snapshot recalculation |
+| `decision_learning_input/v1` | No snapshot evidence contract | No | Explicitly asserts no automatic locations | Excluded from automatic snapshot recalculation |
+
+Unknown snapshot kinds do not receive inferred evidence paths. In `_affected_calculations`, unsupported affected snapshots are retained for human review rather than silently dropped or offered an automatic receipt.
+
+### Forecast contract
+
+Forecast inputs use the persisted ordered `history[]` as their evidence-location contract. The inspected producer accepts three series kinds:
+
+- `demand_actual` (default);
+- `business_actual`;
+- `entity_observation`.
+
+The source review confirms all three pass through the same ordered history persistence and `attest_recalculation` call. However, the current R3 correction test explicitly exercises the default demand-actual path only. Dedicated correction/recalculation cases for `business_actual` and `entity_observation` remain **AUTHORED-TEST GAP / NOT PROVEN**.
+
+### Producer boundary
+
+The inspected `Intelligence.performance()` and `Forecasts._create()` producers persist the calculation and call `attest_recalculation` within the same transaction. The source review did not identify a `market_intelligence/v1` producer in those two modules. This is not a repository-wide proof that no other producer exists; the producer inventory remains scoped to the files inspected on this branch.
+
+### Readiness decision
+
+Do not widen the snapshot contract to `portfolio_outcome/v1` or `decision_learning_input/v1` merely because their names appear in downstream evidence or learning flows. Their exclusion is intentional until a dedicated input contract and lifecycle semantics are specified.
+
+Before test authorization, add or explicitly disposition:
+1. forecast recalculation coverage for `business_actual`;
+2. forecast recalculation coverage for `entity_observation`;
+3. repository-wide identification of any additional recalculation-eligible producers, including the actual producer (if any) for `market_intelligence/v1`;
+4. a documented decision on whether unsupported affected snapshots remain human-review-only in every correction disposition.
