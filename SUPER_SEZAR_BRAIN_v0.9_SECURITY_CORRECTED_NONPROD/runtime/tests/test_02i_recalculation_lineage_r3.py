@@ -511,6 +511,58 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertEqual(output["replacement_output_id"], new["version"])
 
 
+    def test_market_intelligence_producer_uses_exact_input_attestation(self):
+        from rc3.independent.market_intelligence import MarketIntelligence
+
+        market = MarketIntelligence(self.brain)
+        mapping = {key: key for key in (
+            "company", "product", "day", "seller_type", "seller", "price", "currency",
+            "region", "channel", "unit", "pack_size",
+        )}
+
+        def ingest(seller_type, seller, price, source):
+            row = {"company": "ACME", "product": "MKT", "day": self.day,
+                   "seller_type": seller_type, "seller": seller, "price": price,
+                   "currency": "IQD", "region": "BAGHDAD", "channel": "WHOLESALE",
+                   "unit": "CASE", "pack_size": "12"}
+            return self.brain.ingest(
+                "op", "market_observation", source, [row], mapping, "2026-12-13"
+            )["records"][0]
+
+        own = ingest("COMPANY", "ACME", "100", "market-own")
+        competitor_a = ingest("COMPETITOR", "A", "90", "market-a")
+        competitor_b = ingest("COMPETITOR", "B", "110", "market-b")
+        original_ids = [own["id"], competitor_a["id"], competitor_b["id"]]
+
+        def calculate(ids):
+            return market.market_position(
+                "aud", "ACME", "MKT", ids, "2026-12-13", "IQD",
+                "BAGHDAD", "WHOLESALE", "CASE", "12",
+            )
+
+        original = calculate(original_ids)
+        conflict = ingest("COMPETITOR", "A", "95", "market-a-correction")
+        self.assertIsNotNone(conflict["conflict_id"])
+        self.service.transition("rev", conflict["conflict_id"], "market-review",
+                                "review", "Reviewed", "AUTH", 0)
+        selection = self.service.read("aud", conflict["conflict_id"])["submissions"][0]["submission_id"]
+        correction = self.service.transition(
+            "aud", conflict["conflict_id"], "market-correct", "supersede", "Corrected",
+            "AUTH", 1, effective_at=self.day + "T00:00:00Z", selection=selection,
+        )
+        corrected_ids = [own["id"], correction["replacement_id"], competitor_b["id"]]
+        self.service.review_impact(
+            "rev", correction["correction_id"], "market-request", original["version"],
+            "request_recalculation", "AUTH",
+        )
+        fresh = calculate(corrected_ids)
+        receipt = self.service.review_impact(
+            "rev", correction["correction_id"], "market-receipt", original["version"],
+            "record_recalculation", "AUTH", fresh["version"],
+        )
+        self.assertEqual(receipt["replacement_output_id"], fresh["version"])
+        self.assertEqual(fresh["kind"], "market_intelligence/v1")
+
     def test_forecast_recalculation_supports_business_and_entity_series(self):
         forecasts = Forecasts(self.brain)
         cases = ("business_actual", "entity_observation")
