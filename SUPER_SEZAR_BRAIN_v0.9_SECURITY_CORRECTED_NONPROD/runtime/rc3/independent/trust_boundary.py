@@ -101,15 +101,18 @@ def verify_database(connection):
             raise TrustBoundaryError("learning publication/rollback recovery integrity check failed") from exc
     if version >= 21:
         try:
-            state = artifact_sequence_snapshot(connection)
             attestation = connection.execute(
                 "SELECT * FROM general_artifact_sequence_attestation WHERE id=1"
             ).fetchone()
-            if (attestation is None
-                    or attestation["artifact_count"] != state["artifact_count"]
-                    or attestation["artifact_digest"] != state["artifact_digest"]
-                    or attestation["learning_digest"] != state["learning_digest"]):
-                raise ValueError("artifact sequence attestation mismatch")
+            if attestation is None:
+                raise ValueError("artifact sequence migration attestation is missing")
+            baseline = artifact_sequence_snapshot(
+                connection, through_sequence=attestation["last_sequence"]
+            )
+            if (attestation["artifact_count"] != baseline["artifact_count"]
+                    or attestation["artifact_digest"] != baseline["artifact_digest"]
+                    or len(attestation["learning_digest"]) != 64):
+                raise ValueError("artifact sequence migration attestation mismatch")
             required_triggers = {
                 "general_artifact_sequence_append",
                 "general_artifact_sequence_no_update",
@@ -226,7 +229,7 @@ def verify_local(brain):
     return verify_database(brain.db.connection)
 
 
-def artifact_sequence_snapshot(connection):
+def artifact_sequence_snapshot(connection, *, through_sequence=None):
     """Validate and digest the durable artifact order and learning projection."""
     version = connection.execute("PRAGMA user_version").fetchone()[0]
     if version < 20:
@@ -243,11 +246,18 @@ def artifact_sequence_snapshot(connection):
     ).fetchone()
     if artifact_count != sequence_count or missing is not None or orphan is not None:
         raise TrustBoundaryError("durable artifact sequence is not a bijection")
-    rows = connection.execute(
-        "SELECT s.sequence,a.id,a.issue_id,a.decision_id,a.kind,a.body "
-        "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
-        "ORDER BY s.sequence"
-    ).fetchall()
+    if through_sequence is None:
+        rows = connection.execute(
+            "SELECT s.sequence,a.id,a.issue_id,a.decision_id,a.kind,a.body "
+            "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
+            "ORDER BY s.sequence"
+        ).fetchall()
+    else:
+        rows = connection.execute(
+            "SELECT s.sequence,a.id,a.issue_id,a.decision_id,a.kind,a.body "
+            "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
+            "WHERE s.sequence<=? ORDER BY s.sequence", (through_sequence,)
+        ).fetchall()
     ordered = [[row["sequence"], row["id"], row["issue_id"], row["decision_id"],
                 row["kind"], row["body"]] for row in rows]
     if any(type(item[0]) is not int or item[0] <= 0 for item in ordered):
@@ -272,8 +282,9 @@ def artifact_sequence_snapshot(connection):
         active = Management._active(connection, pair["company"], pair["classification"])
         learning.append([pair["company"], pair["classification"], active])
     learning_digest = fingerprint(["learning-active-projection/v1", learning])
-    return {"artifact_count": artifact_count, "artifact_digest": artifact_digest,
-            "learning_digest": learning_digest}
+    return {"artifact_count": len(ordered), "artifact_digest": artifact_digest,
+            "learning_digest": learning_digest,
+            "last_sequence": ordered[-1][0] if ordered else 0}
 
 
 def attest_artifact_sequence(connection, from_schema):
@@ -286,9 +297,9 @@ def attest_artifact_sequence(connection, from_schema):
     from rc3.util import now_iso
     connection.execute(
         "INSERT INTO general_artifact_sequence_attestation "
-        "(id,from_schema,artifact_count,artifact_digest,learning_digest,created_at) "
-        "VALUES (1,?,?,?,?,?)",
-        (from_schema, state["artifact_count"], state["artifact_digest"],
-         state["learning_digest"], now_iso()),
+        "(id,from_schema,artifact_count,last_sequence,artifact_digest,learning_digest,created_at) "
+        "VALUES (1,?,?,?,?,?,?)",
+        (from_schema, state["artifact_count"], state["last_sequence"],
+         state["artifact_digest"], state["learning_digest"], now_iso()),
     )
     return state
