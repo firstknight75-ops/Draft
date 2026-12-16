@@ -122,7 +122,9 @@ class Brain:
                             ])
                             if migrated_active_baseline != legacy_active_baseline:
                                 raise ValueError("schema 20 migration changed active learning pointers")
-                    if version == 21:
+                    if version == 21 and connection.execute(
+                            "SELECT 1 FROM general_artifact_sequence_attestation WHERE id=1"
+                    ).fetchone() is None:
                         from_schema = 19 if legacy_artifact_baseline is not None else 20
                         attest_artifact_sequence(connection, from_schema)
             else:
