@@ -11,7 +11,7 @@ from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
 from rc3.independent.data import fingerprint, stable
 from rc3.independent.forecast import Forecasts
-from rc3.independent.reconciliation import Reconciliation, _calculation_company, _recalculation_request_details
+from rc3.independent.reconciliation import Reconciliation, _calculation_company, _evidence_locations, _recalculation_request_details
 from rc3.independent.store import Brain
 
 
@@ -365,6 +365,37 @@ class RecalculationOrderingTests(unittest.TestCase):
                                             "record_recalculation", "AUTH-RECORD", new["version"])
         self.assertEqual(output["replacement_output_id"], new["version"])
 
+
+    def test_typed_evidence_locations_cover_supported_snapshot_contracts(self):
+        cases = [
+            ("performance/v1", {"evidence_ids": ["p1", "p2"]}, [
+                (("inputs", "evidence_ids", 0), "p1"),
+                (("inputs", "evidence_ids", 1), "p2"),
+            ]),
+            ("strategic_scenario/v1", {"alternatives": {
+                "B": {"evidence_ids": ["b1"]}, "A": {"evidence_ids": ["a1", "a2"]},
+            }}, [
+                (("inputs", "alternatives", "A", "evidence_ids", 0), "a1"),
+                (("inputs", "alternatives", "A", "evidence_ids", 1), "a2"),
+                (("inputs", "alternatives", "B", "evidence_ids", 0), "b1"),
+            ]),
+            ("portfolio/v1", {"decisions": {
+                "D2": {"evidence_ids": ["d2"]}, "D1": {"evidence_ids": ["d1"]},
+            }}, [
+                (("inputs", "decisions", "D1", "evidence_ids", 0), "d1"),
+                (("inputs", "decisions", "D2", "evidence_ids", 0), "d2"),
+            ]),
+            ("period_schedule/v1", {"initiatives": {
+                "I2": {"evidence_ids": ["i2"]}, "I1": {"evidence_ids": ["i1"]},
+            }}, [
+                (("inputs", "initiatives", "I1", "evidence_ids", 0), "i1"),
+                (("inputs", "initiatives", "I2", "evidence_ids", 0), "i2"),
+            ]),
+        ]
+        for contract, inputs, expected in cases:
+            with self.subTest(contract=contract):
+                self.assertEqual(list(_evidence_locations(inputs, contract)), expected)
+        self.assertEqual(list(_evidence_locations({"evidence_ids": ["ignored"]}, "portfolio_outcome/v1")), [])
 
     def test_calculation_owner_and_request_kind_are_bound_to_persisted_identity(self):
         connection = sqlite3.connect(":memory:")
