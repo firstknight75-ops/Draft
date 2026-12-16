@@ -262,6 +262,22 @@ def verify_artifact_sequence_structure(connection):
     actual_table = " ".join(table["sql"].lower().split()) if table else ""
     if actual_table != expected_table:
         raise TrustBoundaryError("durable artifact sequence table definition changed")
+    attestation_table = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='general_artifact_sequence_attestation'"
+    ).fetchone()
+    expected_attestation_table = (
+        "create table general_artifact_sequence_attestation ( id integer primary key check (id = 1), "
+        "from_schema integer not null check (from_schema in (19,20)), "
+        "artifact_count integer not null check (artifact_count >= 0), "
+        "last_sequence integer not null check (last_sequence >= 0), "
+        "artifact_digest text not null check (length(artifact_digest) = 64), "
+        "learning_digest text not null check (length(learning_digest) = 64), created_at text not null )"
+    )
+    actual_attestation_table = (
+        " ".join(attestation_table["sql"].lower().split()) if attestation_table else ""
+    )
+    if actual_attestation_table != expected_attestation_table:
+        raise TrustBoundaryError("artifact sequence attestation table definition changed")
     expected = {
         "general_artifact_sequence_append": (
             "create trigger general_artifact_sequence_append after insert on general_artifacts "
