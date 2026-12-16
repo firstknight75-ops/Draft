@@ -918,6 +918,39 @@ class TypedEventContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "typed event payload identifier"):
                     validate_envelope(invalid, "A", "reviewer", "reviewer")
 
+    def test_satisfied_dependency_does_not_wake_other_unsatisfied_dependencies(self):
+        events = (
+            ("multi-dep-a", "multi-dep-a-key", "REQ-MULTI-A"),
+            ("multi-dep-b", "multi-dep-b-key", "REQ-MULTI-B"),
+            ("multi-dep-dependent", "multi-dep-dependent-key", "REQ-MULTI-C"),
+        )
+        for event_id, key, requirement in events:
+            self.inbox.enqueue_typed("operator", self.envelope(
+                event_id=event_id, event_type="DataRequired", idempotency_key=key,
+                priority=9,
+                payload={"requirement_id": requirement, "entity_type": "product",
+                         "entity_id": event_id, "evidence_kind": "demand_actual", "details": {}}))
+        with self.brain.db.transaction() as conn:
+            conn.execute("UPDATE workflow_inbox SET state='COMPLETED' WHERE event_id='multi-dep-a'")
+        for event_id, dependency_id, key in (
+            ("multi-dep-edge-a", "multi-dep-a", "multi-dep-edge-a-key"),
+            ("multi-dep-edge-b", "multi-dep-b", "multi-dep-edge-b-key"),
+        ):
+            self.inbox.enqueue_typed("reviewer", self.envelope(
+                event_id=event_id, event_type="DependencyChanged", idempotency_key=key,
+                actor_id="reviewer", priority=0,
+                payload={"dependency_id": dependency_id,
+                         "dependent_event_id": "multi-dep-dependent",
+                         "status": "COMPLETED", "reason": "all prerequisites required"}))
+            self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        status = self.inbox.status("auditor", "multi-dep-dependent")
+        self.assertEqual(status["state"], "WAITING_FOR_DEPENDENCY")
+        self.assertEqual(status["reason"], "DEPENDENCY_NOT_SATISFIED")
+        inspection = self.inbox.dependency_inspect("auditor", "multi-dep-dependent")
+        self.assertEqual(len(inspection["dependencies"]), 2)
+        self.assertEqual(
+            sum(item["state"] == item["required_state"] for item in inspection["dependencies"]), 1)
+
     def test_waiting_dependency_wakes_after_prerequisite_completes(self):
         prerequisite = self.envelope(
             event_id="wake-prerequisite", event_type="DataRequired",
