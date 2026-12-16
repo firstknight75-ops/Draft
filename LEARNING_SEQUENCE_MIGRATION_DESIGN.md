@@ -216,3 +216,10 @@ Authored regressions cover both schema migration entry paths: schema 19 legacy b
 
 
 The migration writer validates the sequence table DDL and the exact allocator/no-replace/immutability trigger contracts before persisting the attestation, inside the same outer migration transaction. Missing or altered schema-20 sequence protection therefore aborts the migration instead of leaving a committed but unusable schema-21 database.
+
+
+### 10.3 Final immutable-attestation hardening
+
+The migration attestation now has a dedicated `BEFORE INSERT` no-replacement guard in addition to update/delete guards. Runtime verification compares normalized complete SQL definitions—not merely required fragments—for both sequence tables and all seven allocator, replacement, and immutability triggers. This rejects a trigger whose expected body is present but whose additional condition changes when it executes.
+
+Authored regressions cover attestation `INSERT OR REPLACE` and a weakened allocator trigger. These tests have not been executed. Runtime acceptance remains pending explicit authorization to run the regression suite.
