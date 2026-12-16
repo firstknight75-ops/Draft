@@ -90,3 +90,12 @@ The latest GitHub read-back confirms:
 - No tests or CI were run. No branch was merged or retargeted.
 
 The 02E workflow remains intentionally unchanged: its existing push trigger targets the legacy `fix/02e-csv-evidence-persistence` branch. Re-targeting or enabling automated PR validation would cause CI execution and therefore requires separate owner authorization under `BRANCHING.md`.
+
+
+## 10. Post-documentation read-back — 2026-12-16
+
+- Latest migration head: `841f6039249fd218f9113cbf2da1bf329ac6b0d0`.
+- Current `dev` head: `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- Compare result: 27 commits ahead, 0 behind; merge base `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- PR #13: OPEN / DRAFT; 19 changed files; mergeable=true; mergeable_state=`clean`.
+- Documentation-only updates in this read-back added the migration exception to `BRANCHING.md` and corrected the reconciliation status report. No source tests or CI were run.
