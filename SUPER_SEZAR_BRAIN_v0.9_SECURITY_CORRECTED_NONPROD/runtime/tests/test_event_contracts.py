@@ -1255,12 +1255,12 @@ class TypedEventContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positive integer"):
             validate_envelope(
                 {**valid, "payload": {**valid["payload"], "revision": 0}},
-                "A", "operator", "reviewer")
+                "A", "reviewer", "reviewer")
         with self.assertRaisesRegex(ValueError, "supplied together"):
             validate_envelope(
                 {**valid, "payload": {**valid["payload"], "entity_type": "product"}},
-                "A", "operator", "reviewer")
+                "A", "reviewer", "reviewer")
         with self.assertRaisesRegex(ValueError, "unsupported context dimension"):
             validate_envelope(
                 {**valid, "payload": {**valid["payload"], "dimension": "unknown"}},
-                "A", "operator", "reviewer")
+                "A", "reviewer", "reviewer")
