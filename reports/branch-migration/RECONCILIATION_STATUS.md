@@ -175,3 +175,30 @@ At this follow-up read:
 - This clean mergeability result is not a code review, test result, acceptance, or authorization to merge.
 
 No tests, generators, `--check` commands or CI were run. No branch was merged, deleted, archived or retargeted.
+
+## 14. Migration-chain and historical-compatibility review — 2026-12-16
+
+### Schema migration chain
+
+A source-only inspection of `Brain.__init__` and the migration scripts confirms a contiguous migration map from schema 0 through schema 18:
+- Schema 0 uses the base `schema.sql`; versions 1 through 17 map one-to-one to `schema_v2.sql` through `schema_v18.sql`.
+- Each inspected migration script declares exactly its expected next `PRAGMA user_version` (2 through 18), and each script contains its own `BEGIN IMMEDIATE` / `COMMIT` wrapper.
+- The runner executes the migration scripts inside the outer `Rc3Database.transaction()`, strips each script's explicit transaction boundary, and advances by reading the resulting `user_version`. Audit-integrity initialization is invoked at the 8-to-9 transition.
+- Schema 18 is additive: it creates the recommendation request receipt table and immutability triggers, then sets version 18. It does not rewrite existing evidence, decisions, or journal rows.
+
+This confirms migration-chain wiring by source inspection only. It does not prove that every historical database shape migrates successfully or that every legacy record remains replayable.
+
+### Historical compatibility gap retained
+
+The current 02F migration test creates evidence, removes the new receipt table, resets the schema marker to 17, and verifies that reopening creates schema 18. It does **not** create a pre-existing decision before the simulated upgrade, nor assert preservation and replay of a legacy decision and its journal history after migration.
+
+The schema change is additive and no destructive transformation is visible in the inspected v18 SQL, but historical decision preservation/replay remains an explicit acceptance gap. A follow-up test should create a legacy decision before the 17-to-18 upgrade, preserve its ID/checksum/journal receipt, reopen the database, replay the old decision, and verify no additional decision or journal mutation occurred. This test is not authored or run in this pass.
+
+### 02H / 02I semantic review
+
+- Snapshot calculation scope recursively removes only exact `evidence_id` and `evidence_ids` keys while retaining the remaining calculation inputs, including nested parameters. Forecast scope retains subject, series kind, training cutoff, window, model publication and ordered forecast-day horizon; forecast history/evidence identities are not included in that scope.
+- The dependency traversal follows exact persisted references across known object tables and checks that the replacement output is reachable from the selected replacement evidence. This is conservative source-level lineage validation, not proof that every handler emits complete dependency edges.
+- The 02I content-addressed output behavior is intentional: a recalculation can reproduce the same version ID. The separate `recalculation_generated` journal event is the temporal attestation; it must be after the latest matching request. The existing 02I test explicitly covers the same-ID case and a newer request racing an in-flight calculation.
+- These behaviors remain unverified by test execution. Unit semantics, malformed legacy journal payloads, SQLite JSON1 availability, and full dependency coverage remain in the execution/acceptance backlog.
+
+No source runtime code was changed in this pass. No tests, generators, `--check` commands or CI were run.
