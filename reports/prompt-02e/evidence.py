@@ -13,9 +13,9 @@ spec = importlib.util.spec_from_file_location("baseline", BASE / "matrix.py")
 baseline = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(baseline)
 CHECK = "--check" in sys.argv
-from route_linkage import build_dispatch_index, cli_route_fields
+from route_linkage import build_route_indexes, cli_route_fields
 
-DISPATCH_INDEX, DISPATCH_SUMMARY = build_dispatch_index(REPORT.parents[1], ROOT)
+DISPATCH_INDEX, REGISTRY_INDEX, DISPATCH_SUMMARY = build_route_indexes(REPORT.parents[1], ROOT)
 ROUTE_DEFAULTS = {
     "dispatch_status": "NOT_APPLICABLE", "dispatch_handler": "", "dispatch_mechanism": "",
     "dispatch_source": "", "dispatch_transaction_boundary": "NOT_CLASSIFIED",
@@ -89,11 +89,33 @@ for file, name in registries.items():
         actions = value if isinstance(value, dict) else {action: value}
         for key, transition in actions.items():
             identity = f"{file}:{name}:{action}/{key}" if isinstance(value, dict) else f"{file}:{name}:{action}"
-            inventory.append(dict(id=identity, source=f"{path}:{node.lineno}", classification="DYNAMIC_ACTION", **ROUTE_DEFAULTS,
-                                  authority=transition[2] if isinstance(transition, tuple) else "See transition actor guard",
-                                  evidence_gate="UNRESOLVED", transaction="Caller action boundary",
-                                  side_effect=str(transition), invocation=name,
-                                  limitation="Registry verified; route-specific applicability incomplete"))
+            route_id = (f"reconciliation:{action}/{key}" if file == "reconciliation.py"
+                        else f"{'management' if file == 'management.py' else 'workflow'}:{key if isinstance(value, dict) else action}")
+            route = REGISTRY_INDEX.get(route_id)
+            if route is None:
+                route_fields = dict(ROUTE_DEFAULTS)
+                authority, evidence_gate, transaction = "UNRESOLVED", "UNRESOLVED", "UNRESOLVED"
+                side_effect = str(transition)
+                limitation = "No exact 02G dynamic-action route; classification remains unresolved."
+            else:
+                route_fields = {
+                    "dispatch_status": "RESOLVED",
+                    "dispatch_handler": route["route_handler"],
+                    "dispatch_mechanism": route["route_mechanism"],
+                    "dispatch_source": route["source_reference"],
+                    "dispatch_transaction_boundary": route["transaction_boundary"],
+                }
+                authority, evidence_gate = route["authority"], route["evidence_gate"]
+                transaction = route["transaction_boundary"]
+                side_effect = f"{route['state']} -> {route['target_state']}"
+                limitation = route["limitation"]
+            inventory.append(dict(
+                id=identity, source=f"{path}:{node.lineno}", classification="DYNAMIC_ACTION",
+                **route_fields, authority=authority, evidence_gate=evidence_gate,
+                transaction=transaction, side_effect=side_effect,
+                invocation=route["public_operation"] if route else name,
+                limitation=limitation,
+            ))
 
 if len({row["id"] for row in inventory}) != len(inventory):
     raise ValueError("duplicate inventory identity")
