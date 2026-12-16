@@ -343,15 +343,29 @@ def _calculation_inputs(body, kind):
     return {**scope, "history": body.get("history")}
 
 
+SNAPSHOT_EVIDENCE_CONTRACTS = {
+    "performance/v1": "flat",
+    "market_intelligence/v1": "flat",
+    "strategic_scenario/v1": "alternatives",
+    "portfolio/v1": "decisions",
+    "period_schedule/v1": "initiatives",
+}
+
+
+def _snapshot_recalculation_supported(snapshot_kind):
+    return snapshot_kind in SNAPSHOT_EVIDENCE_CONTRACTS
+
+
 def _evidence_locations(inputs, snapshot_kind):
-    """Use the calculation contract, not names of arbitrary business keys."""
-    if snapshot_kind == "performance/v1":
+    """Enumerate only explicit, versioned evidence paths; unknown kinds are not auto-recalculable."""
+    contract = SNAPSHOT_EVIDENCE_CONTRACTS.get(snapshot_kind)
+    if contract == "flat":
         collections = [(("inputs", "evidence_ids"), inputs["evidence_ids"])]
+    elif contract:
+        collections = [(("inputs", contract, name, "evidence_ids"), row["evidence_ids"])
+                       for name, row in sorted(inputs[contract].items())]
     else:
-        container = {"strategic_scenario/v1": "alternatives", "portfolio/v1": "decisions",
-                     "period_schedule/v1": "initiatives"}.get(snapshot_kind)
-        collections = [(("inputs", container, name, "evidence_ids"), row["evidence_ids"])
-                       for name, row in sorted(inputs[container].items())] if container else []
+        return
     for path, values in collections:
         if not isinstance(values, list):
             raise ValueError("malformed calculation evidence list")
@@ -522,7 +536,7 @@ def _affected_calculations(conn, predecessors, company, pending_correction=None)
         if obj["kind"] == "forecast":
             references = [(("history", index), eid) for index, eid in enumerate(inputs["history"])]
         else:
-            if inputs["company"] != company:
+            if inputs["company"] != company or not _snapshot_recalculation_supported(inputs["kind"]):
                 continue
             references = _evidence_locations(inputs["inputs"], inputs["kind"])
         bound = [{"path": list(path), "evidence_id": eid, "edges": relevant[eid]}
@@ -1026,7 +1040,20 @@ class Reconciliation:
         objects = []
         for _, obj in sorted(affected.items()):
             kind = obj["kind"]
-            recalc = kind in {"snapshot", "forecast"}
+            recalc = kind == "forecast"
+            if kind == "snapshot":
+                calculation = conn.execute(
+                    "SELECT body FROM intelligence_snapshots WHERE id=?", (obj["object_id"],)
+                ).fetchone()
+                if calculation is None:
+                    raise ValueError("affected calculation snapshot is missing")
+                try:
+                    snapshot_body = json.loads(calculation["body"])
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("affected calculation snapshot is malformed") from exc
+                if fingerprint(snapshot_body) != obj["object_id"]:
+                    raise ValueError("affected calculation snapshot identity mismatch")
+                recalc = _snapshot_recalculation_supported(snapshot_body.get("kind"))
             classification = ("RECALCULATION_REQUIRED" if recalc else "HUMAN_RECONSIDERATION"
                               if kind == "decision" else "EXECUTION_HISTORY_RETAINED"
                               if kind == "execution" else "REVIEW_REQUIRED")
