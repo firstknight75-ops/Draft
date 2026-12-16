@@ -1,0 +1,45 @@
+"""02E must reference exact 02G CLI routes without overstating handler semantics."""
+import json
+import sys
+import unittest
+from pathlib import Path
+
+REPORT = Path(__file__).resolve().parents[1]
+REPO = REPORT.parents[1]
+PACKAGE = REPO / "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD"
+sys.path.insert(0, str(REPORT))
+
+from route_linkage import build_dispatch_index, cli_route_fields
+
+
+class RouteLinkageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.index, cls.summary = build_dispatch_index(REPO, PACKAGE)
+        schema = json.loads((PACKAGE / "contracts/brain.cli.v1.schema.json").read_text())
+        cls.operations = schema["$defs"]["request"]["properties"]["operation"]["enum"]
+
+    def test_every_cli_contract_operation_has_an_exact_dispatch_route(self):
+        self.assertEqual(set(self.operations), set(self.index))
+        self.assertEqual(self.summary["unresolved"], [])
+
+    def test_resolved_route_preserves_handler_and_source(self):
+        operation = self.operations[0]
+        fields = cli_route_fields(operation, self.index)
+        self.assertEqual(fields["dispatch_status"], "RESOLVED")
+        self.assertTrue(fields["dispatch_handler"])
+        self.assertTrue(fields["dispatch_source"])
+        self.assertEqual(
+            fields["dispatch_transaction_boundary"],
+            "NOT_CLASSIFIED_AT_HANDLER_LEVEL",
+        )
+
+    def test_unknown_operation_is_explicitly_unresolved(self):
+        fields = cli_route_fields("unmapped_operation", self.index)
+        self.assertEqual(fields["dispatch_status"], "UNRESOLVED")
+        self.assertEqual(fields["dispatch_handler"], "")
+        self.assertEqual(fields["dispatch_transaction_boundary"], "NOT_CLASSIFIED")
+
+
+if __name__ == "__main__":
+    unittest.main()
