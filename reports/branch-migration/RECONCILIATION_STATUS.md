@@ -66,7 +66,7 @@ The next safe step is a draft PR to DEV for review, followed by explicit authori
 - Draft PR: [#13 — Reconcile Prompt 02E–02I work onto current UIA development line](https://github.com/firstknight75-ops/Draft/pull/13).
 - Source branch: `migration/02e-02i-reconciliation`.
 - Target: `dev`.
-- Latest reviewed comparison: 22 commits ahead, 0 behind; 18 changed files; GitHub reports the PR merge state as clean.
+- Latest read-back: 25 commits ahead, 0 behind; 18 changed files. `dev` remains exactly at the migration branch's recorded base SHA. GitHub reports the PR as open, draft, and mergeable at this read-back.
 - Disposition: OPEN / DRAFT. It is not merged and no acceptance is claimed.
 - No tests or CI have been executed.
 
@@ -78,3 +78,15 @@ The repository's branch protection/ruleset endpoints were readable, but no branc
 A read-only comparison of the current Git tree against `SHA256SUMS` found two pre-existing UIA files omitted from the manifest: `runtime/rc3/independent/value_time.py` and `runtime/tests/test_value_time_contract.py`. Both entries have now been added. The current tree contains 147 tracked Brain files excluding the manifest itself, and the manifest now contains exactly 147 entries with no missing or stale paths. All 13 package files changed/added in this migration were individually hash-checked against their manifest entries; the two newly added legacy-omission entries were calculated from the exact current file contents.
 
 This is static manifest coverage and targeted hash verification only. The full package test suite and the CI integrity job remain NOT RUN.
+
+
+## 9. Read-back correction — 2026-12-16
+
+The latest GitHub read-back confirms:
+- `dev`: `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- `migration/02e-02i-reconciliation`: `2ded29d1ce89db6df33002bcea9ef3e42c760c75`.
+- Comparison: 25 commits ahead, 0 behind; merge base equals the current `dev` head.
+- PR #13: OPEN / DRAFT, 18 changed files, GitHub mergeable state `clean` at read-back.
+- No tests or CI were run. No branch was merged or retargeted.
+
+The 02E workflow remains intentionally unchanged: its existing push trigger targets the legacy `fix/02e-csv-evidence-persistence` branch. Re-targeting or enabling automated PR validation would cause CI execution and therefore requires separate owner authorization under `BRANCHING.md`.
