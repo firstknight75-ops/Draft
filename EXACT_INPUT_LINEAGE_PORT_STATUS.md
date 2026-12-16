@@ -407,3 +407,24 @@ Added `test_recalculation_requires_direct_lineage_and_no_affected_snapshot_paren
 ### Limits
 
 Source review and test authoring only. No tests, CI, migrations, generators, or --check were run. Runtime behavior and full producer-level integration remain unverified pending explicit test authorization.
+
+
+## 15. Active snapshot consumption must reject transitively ineligible evidence
+
+**Status:** SOURCE DEFECT IDENTIFIED AND CORRECTED; REGRESSION AUTHORED — NOT RUN.
+
+### Finding
+
+The active-snapshot guard previously checked only the explicit `decision_snapshot_superseded` journal marker. Evidence correction changes predecessor eligibility, and the dependency graph can identify snapshots and downstream artifacts that still depend on that now-ineligible evidence. However, active consumers such as Portfolio and Scheduling rely on `require_current_snapshot` before consuming strategy, conflict, portfolio, or schedule snapshots. Without a transitive evidence-eligibility check in that guard, an old strategic scenario or portfolio snapshot could remain consumable after its underlying evidence had been superseded.
+
+### Correction
+
+`require_current_snapshot` now performs both checks: explicit snapshot supersession and `require_objects_current(conn, version)`, which traverses exact persisted dependencies and rejects any object that depends on ineligible evidence. Existing active consumers inherit this guard without adding divergent per-engine checks. Historical `read` remains available for audit; the guard applies where a caller explicitly requires a current snapshot.
+
+### Regression authored (not run)
+
+Added `test_current_snapshot_guard_rejects_transitive_ineligible_evidence`. It creates a real evidence correction against an existing performance snapshot and verifies that the snapshot cannot pass the active-current guard afterward.
+
+### Limits
+
+Source review and test authoring only. No tests, CI, migrations, generators, or --check were run. The broader active-consumer call graph still requires review to ensure every execution/approval entry point uses the current-snapshot guard where appropriate.
