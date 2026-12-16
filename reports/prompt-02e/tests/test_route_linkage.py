@@ -52,6 +52,10 @@ class RouteLinkageTests(unittest.TestCase):
             self.assertTrue(route["transaction_boundary"])
             self.assertIn(route["route_family"], {"DYNAMIC_ACTION"})
 
+    def test_all_three_dynamic_registry_families_are_present(self):
+        families = {route_id.split(":", 1)[0] for route_id in self.registry_index}
+        self.assertTrue({"management", "workflow", "reconciliation"}.issubset(families))
+
     def test_duplicate_dynamic_action_routes_fail_closed(self):
         row = {"route_family": "DYNAMIC_ACTION", "route_id": "same_route"}
         with self.assertRaisesRegex(ValueError, "duplicate dynamic action route"):
