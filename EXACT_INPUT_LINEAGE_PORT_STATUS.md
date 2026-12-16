@@ -1,0 +1,97 @@
+# Exact Input & Correction Lineage Port — Implementation Status
+
+**Branch:** `reconciliation/exact-input-lineage-port-v1`  
+**Base:** `migration/02e-02i-reconciliation` at `b045d08780070133908d655fce27548813abb3ec`  
+**Audit/design PR:** #15 remains OPEN / DRAFT / unmerged.  
+**Implementation status:** SOURCE PORT DRAFT — NOT TESTED — NOT ACCEPTED.
+
+## 1. Current branch delta
+
+The branch is eight commits ahead of the migration base and contains four changed paths:
+
+| File | Change | Purpose |
+|---|---|---|
+| `runtime/rc3/independent/reconciliation.py` | Modified | Exact input manifests, typed evidence paths, correction lineage, affected calculation tracing, manifest-bound generation and receipt |
+| `runtime/rc3/db.py` | Modified | Guarded transaction failure cleanup while preserving SQLite validation/security PRAGMAs and nested savepoints |
+| `runtime/tests/test_02i_r_exact_inputs.py` | Added | Eight historical Exact Input adversarial/concurrency/rollback tests |
+| `runtime/tests/test_02i_recalculation_lineage_r3.py` | Added | Nine R3 lineage, multi-predecessor, ordering and transaction recovery tests |
+
+No schema file or migration was changed. Schema 18 and schema 19 remain untouched.
+
+## 2. Implemented source changes (not yet validated by execution)
+
+### Reconciliation
+- Added current-line calculation-input extraction for snapshots and forecasts.
+- Added typed evidence-location enumeration for the currently implemented calculation contracts.
+- Added content-identity and company checks for lineage evidence.
+- Added correction-event and impact-record validation, including predecessor/replacement matching and timestamp parsing.
+- Added correction-chain resolution, cycle/ambiguity/withdrawal rejection, and pending-correction handling while its impact record is being assembled.
+- Added affected-calculation discovery with original path and correction-edge references.
+- Added immutable input manifests and deterministic reconstruction of expected inputs.
+- Added manifest fingerprint, company, correction, object, kind, predecessor and replacement checks.
+- Added generation-event binding to the manifest fingerprint.
+- Added global latest-request lookup per calculation object and receipt checks against the latest request.
+- Added exact dependency verification for every manifest terminal.
+
+### Transaction handling
+- Preserved SQLite minimum-version and JSON1 probes.
+- Preserved `trusted_schema=OFF`, `secure_delete=ON`, and `temp_store=MEMORY`.
+- Preserved the re-entrant lock and nested savepoints.
+- Moved COMMIT/RELEASE under guarded cleanup.
+- Added rollback-or-discard handling with fallback direct connection close and cleanup diagnostics.
+
+## 3. Authored tests (NOT RUN)
+
+The Exact Input suite adds eight cases:
+- additional evidence rejection;
+- nested location/order/multiplicity;
+- legacy unbound request rejection;
+- simultaneous registrations;
+- manifest/receipt rollback;
+- commit-failure recovery;
+- competing manifests and identical content under concurrent writers;
+- exact-comparison failure and retry-key availability.
+
+The R3 lineage suite adds nine cases:
+- three successive corrections and preserved intermediate identities;
+- controlled multi-predecessor coalescence;
+- multiple forecast corrections with calendar inputs preserved;
+- fresh complete manifest requirement;
+- connection-close fallback;
+- commit/rollback failure recovery;
+- precomputed output rejection;
+- newer request invalidation;
+- generation failure rollback and retry.
+
+These are copied/adapted from the preserved historical branch snapshots. They are authored source only. No tests have been executed and no claim of passing is made.
+
+## 4. Explicit unresolved review items
+
+This is a first source port, not final acceptance. Before requesting test authorization or treating the code as complete, review:
+
+1. Correction-event compatibility: whether every retained historical `evidence_correction` row satisfies the new contract/impact requirements, including older journal versions.
+2. Tenant filtering: whether malformed correction events can be safely attributed to a company without allowing a cross-tenant record to poison unrelated operations.
+3. Correction disposition semantics: confirm RESOLVED/SUPERSEDED/withdrawn/rejected behavior against every transition and historical state.
+4. Typed path coverage: currently enumerated contracts must be reconciled with every snapshot-producing engine and its exact persisted input schema. Unknown contracts fail closed; do not assume this list is complete.
+5. Set coalescence: verify only the documented set-valued strategic-scenario collection coalesces; ordered forecast histories and other arrays retain order/multiplicity.
+6. Pending-correction impact sequencing: ensure the temporary pending impact is identical to the impact event ultimately persisted.
+7. Latest request semantics: confirm all legacy and current request event shapes and ensure malformed newer requests cannot be bypassed.
+8. Generation and receipt lifecycle: ensure generation events are transactionally emitted after output persistence and that each receipt is bound to the same latest request and manifest digest.
+9. Transaction manager: review outer COMMIT, nested RELEASE, rollback failure, wrapper close failure and direct-handle disposal paths.
+10. Historical data: confirm old requests without manifests remain unbound and cannot be silently upgraded.
+
+## 5. Safety status
+
+- Runtime source modified: **YES — on this isolated implementation branch only**.
+- Source on `migration/02e-02i-reconciliation`, `dev`, `verify`, or `main`: **NOT MODIFIED**.
+- Tests authored: **YES**.
+- Tests run: **NO**.
+- CI: **NOT RUN**.
+- Generators / `--check`: **NOT RUN**.
+- Migrations: **NOT RUN**.
+- Schema 18/19: **UNCHANGED**.
+- PR #13: **UNCHANGED / OPEN / DRAFT / UNMERGED**.
+- Branches deleted, archived, renamed, rebased or force-updated: **NONE**.
+- Independent acceptance: **NOT PERFORMED**.
+
+The implementation branch is a review candidate only. Do not merge it into the migration branch until the unresolved review items are closed and the user explicitly authorizes the required test execution and acceptance process.
