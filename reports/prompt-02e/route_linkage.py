@@ -3,7 +3,7 @@ import importlib.util
 from pathlib import Path
 
 
-def build_dispatch_index(repository_root, package_root):
+def _load_catalog(repository_root, package_root):
     repository_root = Path(repository_root)
     package_root = Path(package_root)
     source = repository_root / "reports/prompt-02g/route_inventory.py"
@@ -12,9 +12,31 @@ def build_dispatch_index(repository_root, package_root):
         raise ImportError("02G route inventory module is unavailable")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    rows, summary = module.build_catalog(package_root)
-    index = _index_cli_routes(rows)
-    return index, summary
+    return module.build_catalog(package_root)
+
+
+def build_route_indexes(repository_root, package_root):
+    """Return separate exact indexes for CLI dispatch and dynamic action routes."""
+    rows, summary = _load_catalog(repository_root, package_root)
+    return _index_cli_routes(rows), _index_registry_routes(rows), summary
+
+
+def build_dispatch_index(repository_root, package_root):
+    """Backward-compatible CLI-only index used by existing consumers."""
+    cli, _, summary = build_route_indexes(repository_root, package_root)
+    return cli, summary
+
+
+def _index_registry_routes(rows):
+    index = {}
+    for row in rows:
+        if row["route_family"] != "DYNAMIC_ACTION":
+            continue
+        route_id = row["route_id"]
+        if route_id in index:
+            raise ValueError(f"duplicate dynamic action route: {route_id}")
+        index[route_id] = row
+    return index
 
 
 def _index_cli_routes(rows):
