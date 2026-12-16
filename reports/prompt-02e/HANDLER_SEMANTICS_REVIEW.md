@@ -330,3 +330,23 @@ regression test was authored with an authority-denial injection to assert no ful
 
 **Status: SOURCE + TEST AUTHORED — NOT RUN.** No tests, generators, `--check`, or CI
 were executed.
+
+
+## 34. Execution outbox filename boundary — 2026-12-16
+
+Static review found that `FileOutbox.publish` interpolated its request identifier into
+a filesystem path without validating the identifier. The production caller currently
+passes a content-addressed management artifact ID, but the adapter itself did not enforce
+that contract and could be misused with path separators by another caller.
+
+The adapter now accepts only the lowercase 64-character SHA-256 hexadecimal identifier
+format used by immutable management artifact IDs, before constructing the target path.
+A regression test was authored for traversal strings, absolute paths, invalid hex,
+uppercase hex and incorrect lengths.
+
+This closes the adapter's request-filename traversal surface at the API boundary. It does
+not solve the separate outbox/SQLite dual-write problem or prove exactly-once consumption;
+consumer-side deduplication and crash-injection acceptance remain open.
+
+**Status: SOURCE + TEST AUTHORED — NOT RUN.** No tests, generators, `--check`, or CI
+were executed.
