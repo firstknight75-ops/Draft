@@ -1363,6 +1363,8 @@ class ManagementAcceptance(unittest.TestCase):
 
     def test_execution_outbox_recovers_after_publish_before_database_ack(self):
         from unittest.mock import patch
+        if str(RUNTIME) not in sys.path:
+            sys.path.insert(0, str(RUNTIME))
         from rc3.independent.store import Brain
         from rc3.independent.governance_queue import GovernanceQueue
         from rc3.independent.execution_adapter import FileOutbox
