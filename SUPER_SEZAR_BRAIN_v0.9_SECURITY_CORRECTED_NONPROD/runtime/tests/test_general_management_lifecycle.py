@@ -1868,6 +1868,13 @@ class ManagementAcceptance(unittest.TestCase):
                 connection.execute(
                     "UPDATE general_artifact_sequence_attestation SET artifact_count=0 WHERE id=1"
                 )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "INSERT OR REPLACE INTO general_artifact_sequence_attestation "
+                    "(id,from_schema,artifact_count,last_sequence,artifact_digest,learning_digest,created_at) "
+                    "VALUES (1,20,0,0,?,?,'replacement')",
+                    ("0" * 64, "0" * 64)
+                )
 
         restored.execute("DROP TRIGGER general_artifact_sequence_append")
         from rc3.independent.trust_boundary import TrustBoundaryError
@@ -1905,7 +1912,6 @@ class ManagementAcceptance(unittest.TestCase):
             "SELECT id,issue_id,decision_id,kind,body FROM general_artifacts ORDER BY rowid"
         ).fetchall()]
 
-        (RUNTIME / "rc3/independent/schema_v20.sql").read_text(encoding="utf-8")
         connection.executescript(
             (RUNTIME / "rc3/independent/schema_v20.sql").read_text(encoding="utf-8")
         )
@@ -2012,3 +2018,24 @@ class ManagementAcceptance(unittest.TestCase):
         self.assertEqual(state["last_sequence"], 29)
         self.assertEqual(artifact_sequence_snapshot(connection)["artifact_digest"],
                          state["artifact_digest"])
+
+
+    def test_artifact_sequence_verifier_rejects_weakened_trigger_definition(self):
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.store import Brain
+        from rc3.independent.trust_boundary import TrustBoundaryError, verify_database
+
+        evidence, analysis = self.analysis("sequence-trigger-tamper")
+        self.apply("owner", "sequence-trigger-tamper", "open", 0,
+                   self.issue_payload("sequence-trigger-tamper", analysis["version"]))
+        brain = Brain(self.data, self.roles, company="ACME")
+        self.addCleanup(brain.db.close)
+        with brain.db.transaction() as connection:
+            connection.execute("DROP TRIGGER general_artifact_sequence_append")
+            connection.execute(
+                "CREATE TRIGGER general_artifact_sequence_append AFTER INSERT ON general_artifacts "
+                "WHEN NEW.kind='NeverAllocate/v1' "
+                "BEGIN INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id); END"
+            )
+            with self.assertRaisesRegex(TrustBoundaryError, "sequence verification failed"):
+                verify_database(connection)
