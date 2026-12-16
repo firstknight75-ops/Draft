@@ -251,7 +251,7 @@ class ManagementAcceptance(unittest.TestCase):
         self.validate("ExecutionReceipt", result["receipt"])
         return result
 
-    def complete(self, subject, *, portfolio=False, negative=False, entity_type=None):
+    def complete(self, subject, *, portfolio=False, negative=False, entity_type=None, rollback=True):
         proposal, analysis = self.prepare(subject, portfolio=portfolio,entity_type=entity_type)
         approval = {"decision_hash": proposal["decision_hash"]}
         if negative:
@@ -364,20 +364,25 @@ class ManagementAcceptance(unittest.TestCase):
         following = self.apply("owner", subject + "-follow", "open", 0,
                                self.issue_payload(subject, analysis["version"]))
         self.assertEqual(following["body"]["advisory_lesson"]["id"], learn["id"])
-        if negative:
-            token = self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback")
-            self.assertEqual(token, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
-            done = self.step()
-            self.assertEqual(done["state"], "COMPLETED")
-            self.assertEqual(done, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
-            self.enqueue("approver", subject, "rollback_learning", 13, event_id="stable-rollback", error="PermissionError")
-            self.assert_last_governance_failure("ValueError")
+        if rollback:
+            if negative:
+                token = self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback")
+                self.assertEqual(token, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
+                done = self.step()
+                self.assertEqual(done["state"], "COMPLETED")
+                self.assertEqual(done, self.enqueue("approver", subject, "rollback_learning", 14, event_id="stable-rollback"))
+                self.enqueue("approver", subject, "rollback_learning", 13, event_id="stable-rollback", error="PermissionError")
+                self.assert_last_governance_failure("ValueError")
+            else:
+                self.apply("approver", subject, "rollback_learning", 14)
+            after = self.apply("owner", subject + "-after", "open", 0, self.issue_payload(subject, analysis["version"]))
+            self.assertIsNone(after["body"]["advisory_lesson"])
         else:
-            self.apply("approver", subject, "rollback_learning", 14)
-        after = self.apply("owner", subject + "-after", "open", 0, self.issue_payload(subject, analysis["version"]))
-        self.assertIsNone(after["body"]["advisory_lesson"])
+            after = self.apply("owner", subject + "-after", "open", 0, self.issue_payload(subject, analysis["version"]))
+            self.assertEqual(after["body"]["advisory_lesson"]["id"], learn["id"])
         history = self.call("auditor", "management_read", {"issue_id": subject})
-        self.assertEqual(history["issue"]["stage"], "LEARNING_ROLLED_BACK")
+        if rollback:
+            self.assertEqual(history["issue"]["stage"], "LEARNING_ROLLED_BACK")
         self.assertEqual(self.call("auditor", "replay", {"decision_id": proposal["id"]}), proposal["body"])
         for artifact in history["artifacts"]:
             if artifact["kind"] == "DecisionProposal/v1":
@@ -395,6 +400,36 @@ class ManagementAcceptance(unittest.TestCase):
         self.write(restore / "brain.sqlite", (self.data / "lifecycle.sqlite").read_bytes())
         self.assertEqual(self.call("auditor", "management_read", {"issue_id": "commercial-pricing"},
                                    directory=restore), history)
+
+    def test_active_learning_backup_restore_revalidates_publication_ledger(self):
+        history = self.complete("backup-active-learning", rollback=False)
+        lesson = next(item for item in history["artifacts"] if item["kind"] == "LearningProposal/v1")
+        self.call("auditor", "backup", {"name": "active-learning.sqlite"})
+        restore = self.root / "active-learning-recovered"
+        restore.mkdir(mode=0o700)
+        for name in ("principals.json", "deployment.json"):
+            self.write(restore / name, (self.data / name).read_bytes())
+        self.write(restore / "brain.sqlite", (self.data / "active-learning.sqlite").read_bytes())
+
+        sys.path.insert(0, str(RUNTIME))
+        from rc3.independent.management import Management
+        from rc3.independent.trust_boundary import TrustBoundaryError, verify_database
+
+        recovered_db = sqlite3.connect(restore / "brain.sqlite")
+        recovered_db.row_factory = sqlite3.Row
+        self.addCleanup(recovered_db.close)
+        self.assertTrue(verify_database(recovered_db)["verified"])
+        self.assertEqual(
+            Management._active(recovered_db, "ACME", history["issue"]["body"]["classification"]),
+            lesson["id"],
+        )
+
+        recovered_db.execute(
+            "UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
+            ("0" * 64, "ACME", history["issue"]["body"]["classification"]),
+        )
+        with self.assertRaises(TrustBoundaryError):
+            verify_database(recovered_db)
 
     def test_correction_impacts_execution_outcome_and_learning_without_mutation(self):
         subject = "correction-lifecycle"
