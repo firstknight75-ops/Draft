@@ -218,3 +218,11 @@ A focused 02F regression test has been added to `runtime/tests/test_02f_recommen
 The Brain package `SHA256SUMS` entry for this test was recalculated and updated after the source change. The SHA-256 implementation used for that calculation was checked against the standard SHA-256 digest of the string `abc`; this was a hash calculation only, not a project test or integrity-suite run.
 
 **Test status: AUTHORED — NOT RUN.** This closes the identified test-design omission at source level only; compatibility and behavior remain unverified until explicitly authorized test execution.
+
+## 16. Forecast scope dimensional review — 2026-12-16
+
+A further 02H regression test was authored to prove that forecast calculation scope changes when any of the following changes: entity metric, measurement unit, currency, or training-period cutoff. The source review confirms that `subject` carries these dimensions for `entity_observation` forecasts, while `training_end`, `window`, model/publication, series kind and the exact forecast-day sequence are separately included in forecast scope. Demand forecasts retain their company/product subject and daily unit convention.
+
+The new test is recorded in `runtime/tests/test_02h_recalculation_scope.py`, and its SHA256SUMS entry was refreshed. This is test authoring and source inspection only; no test or manifest-check command was run.
+
+Remaining 02H review points: malformed or legacy forecast bodies, overlapping requests against the same output, and dependency traversal edge cases still require explicit regression coverage. 02I journal JSON parsing/JSON1 availability and multi-request interleavings beyond the current concurrency fixture also remain unverified.
