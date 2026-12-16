@@ -495,3 +495,39 @@ This review does not establish that every possible management workflow producer 
 8. Assert portfolio outcome roll-up keeps the exact portfolio/strategy/conflict IDs and exact management decision revision linkage for every measurement, including multiple cases for one portfolio allocation.
 
 No source code was changed during this review section. The test cases above are a required coverage plan, not tests executed or a claim of passing.
+
+## 16. Decision-quality freshness after evidence correction
+
+**Review date:** 2026-12-16  
+**Status:** SOURCE DEFECT FIXED IN BRANCH — REGRESSIONS AUTHORED — TESTS NOT RUN — NOT ACCEPTED.
+
+### Confirmed defect
+
+Source review found three decision-quality entry points that could create a new quality/learning-input record without first checking whether the decision remained current after an evidence correction:
+
+1. `Quality.review_decision()` could freeze a new decision-time quality snapshot for a management decision whose source lineage had become affected.
+2. `Quality.measure()` could create a new `decision_learning_input/v1` snapshot for a completed independent workflow whose decision lineage had since become affected.
+3. `Quality.measure_decision()` could create a new `decision_learning_input/v1` snapshot for a measured management decision whose source lineage had since become affected.
+
+The existing generic management lifecycle guards prevent learning proposal/approval/publication from advancing on affected issue/decision objects, but they do not substitute for freshness checks at these direct quality service entry points. The workflow pre-execution `Quality.review()` already had the correct current-object guard; the three methods above were inconsistent with it.
+
+### Implemented correction
+
+- Added `require_objects_current(conn, decision_id)` to `review_decision()` after decision identity/checksum validation and before recording the frozen quality snapshot.
+- Added `require_objects_current(conn, row["decision_id"])` to workflow `measure()` after validating the workflow, frozen review and decision checksum, before generating a learning-input snapshot.
+- Added `require_objects_current(conn, decision_id)` to management `measure_decision()` after validating the management decision trace, before generating a learning-input snapshot.
+- The guards reject new quality/learning-input records for decisions whose dependency lineage is no longer eligible. They do not rewrite frozen historical decision-quality snapshots, existing outcome artifacts, or execution history. A corrected decision must be re-evaluated and approved as a new current decision revision before a new quality/learning input can be produced.
+
+### Authored regressions (not executed)
+
+Added `QualityCorrectionGuardTests` to `runtime/tests/test_02i_recalculation_lineage_r3.py`:
+
+- `test_decision_time_review_checks_current_lineage`
+- `test_workflow_outcome_quality_measurement_checks_current_lineage`
+- `test_management_outcome_quality_measurement_checks_current_lineage`
+
+These focused tests inject an affected-lineage rejection at the shared guard and assert that each entry point invokes it with the exact decision identity before proceeding. They are authored tests only; no test, CI, migration, generator or check command was run.
+
+### Remaining review boundary
+
+The fix closes the identified direct quality-entry gap at source level. It does not establish production acceptance, and it does not prove that all external learning consumers or historical databases contain representative correction histories. The full correction-to-learning lifecycle still requires the broader integration and adversarial regression pass after the test freeze is lifted.
