@@ -264,12 +264,14 @@ class Portfolio(Intelligence):
                                          if strategic_priorities else [])
             strategic_alignment_order = (sorted(graph, key=lambda key: (
                 -strategic_alignment[key], key)) if strategic_alignment else [])
-            policy_definition = {"horizon": horizon, "unit": unit, "value_time_contract": value_contract, "capacity": capacity,
+            policy_definition = {"horizon": horizon, "unit": unit, "capacity": capacity,
                                  "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                                  "conflict_snapshot_id": conflict_snapshot_id,
                                  "strategy_snapshot_id": strategy_snapshot_id,
                                  "attention_policy_version": attention_policy_version,
                                  "context_version": context_version}
+            if value_contract is not None:
+                policy_definition["value_time_contract"] = value_contract
             policy_approval_status = self._policy_approval(
                 conn, actor, company, "portfolio_allocation", policy_version, policy_definition)
             active_policy_version = policy_version or fingerprint([
