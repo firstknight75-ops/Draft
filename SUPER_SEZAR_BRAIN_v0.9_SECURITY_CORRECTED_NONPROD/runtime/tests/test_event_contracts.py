@@ -933,8 +933,8 @@ class TypedEventContractTests(unittest.TestCase):
         with self.brain.db.transaction() as conn:
             conn.execute("UPDATE workflow_inbox SET state='COMPLETED' WHERE event_id='multi-dep-a'")
         for event_id, dependency_id, key in (
-            ("multi-dep-edge-a", "multi-dep-a", "multi-dep-edge-a-key"),
             ("multi-dep-edge-b", "multi-dep-b", "multi-dep-edge-b-key"),
+            ("multi-dep-edge-a", "multi-dep-a", "multi-dep-edge-a-key"),
         ):
             self.inbox.enqueue_typed("reviewer", self.envelope(
                 event_id=event_id, event_type="DependencyChanged", idempotency_key=key,
