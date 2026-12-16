@@ -350,3 +350,12 @@ consumer-side deduplication and crash-injection acceptance remain open.
 
 **Status: SOURCE + TEST AUTHORED — NOT RUN.** No tests, generators, `--check`, or CI
 were executed.
+
+
+## 35. Typed-event registry test drift corrected — 2026-12-16
+
+The registry currently declares 17 typed event kinds, while an older test still asserted a count of 13 and checked only one member. The stale assertion was replaced with an exact-set assertion covering all 17 registered event names. This makes future additions, removals or renames explicit rather than relying on an obsolete count.
+
+The updated test's SHA-256 entry in the package manifest was refreshed from the exact UTF-8 content. The source and test remain unexecuted; this is a source/test consistency correction only.
+
+**Status: TEST DEFINITION + MANIFEST ENTRY UPDATED — NOT RUN.** No tests, generators, `--check`, or CI were executed.
