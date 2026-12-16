@@ -65,11 +65,13 @@ Copy this section for each candidate.
 Record the exact disposition, rationale, unresolved risks, and links to the PR and evidence. Never overwrite a previous record; append a new record for every new candidate or re-verification.
 
 
-## Governance policy promotion PR
+
+## Governance policy promotion PR — final disposition
 
 - PR: [#12 — Adopt repository governance policy v1.0](https://github.com/firstknight75-ops/Draft/pull/12)
 - Source: `dev`; target: `verify`.
-- Current source head after adding the legacy inventory: `ca767673eeb6371207c9c401175fcbe762510a34`.
+- Final source head: `88d7a91fd6121d40c8af6d66ed8842bc5f6ac85f`.
+- Merged by squash; resulting `verify` merge SHA: `c8c4de805f0724113fbec08f4eb0b3e606658765`.
 - Scope: `BRANCHING.md`, `ACCEPTANCE_LOG.md`, and `LEGACY_BRANCH_INVENTORY.md`.
-- State: OPEN / DRAFT; not merged; acceptance PENDING.
-- No tests or CI were run.
+- Disposition: MERGED TO VERIFY. This adopts the governance documents on the verification line only; it does not promote the 518-commit development baseline to `main`.
+- Tests / CI: NOT_RUN. No product acceptance or production authorization is claimed.
