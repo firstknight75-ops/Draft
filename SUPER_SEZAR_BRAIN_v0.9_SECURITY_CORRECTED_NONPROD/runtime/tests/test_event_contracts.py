@@ -609,9 +609,16 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(second_report["outcome"]["actual"], "4")
         self.assertEqual(shocked["execution"]["reference"], "ERP-EXEC-43")
 
-    def test_registry_contains_all_thirteen_named_types(self):
-        self.assertEqual(len(EVENTS), 13)
-        self.assertIn("EvidenceConflictDetected", EVENTS)
+    def test_registry_matches_all_seventeen_named_types(self):
+        expected = {
+            "ForecastRequested", "CaseSubmitted", "PolicyConflictDetected",
+            "DataRequired", "DataArrived", "ContextVersionChanged",
+            "DependencyChanged", "OutcomeRecorded", "DecisionDrafted",
+            "DecisionEvaluated", "DecisionRecommended", "DecisionApproved",
+            "DecisionRejected", "DecisionExecuted", "DecisionOutcomeMeasured",
+            "DecisionSuperseded", "EvidenceConflictDetected",
+        }
+        self.assertEqual(set(EVENTS), expected)
 
     def test_envelope_rejects_unknown_type_and_schema_version(self):
         with self.assertRaisesRegex(ValueError, "unsupported event type"):
