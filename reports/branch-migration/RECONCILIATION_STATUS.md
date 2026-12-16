@@ -268,3 +268,10 @@ Two additional regression tests were authored: malformed request receipt rejecti
 The package manifest entries for the modified source and test module were recalculated from their exact UTF-8 content. SHA-256 calculation self-check was compared with the standard digest of `abc`; no project test or manifest verification command was run.
 
 **Status: SOURCE + TESTS AUTHORED — NOT RUN.** The multi-correction scenario is a test definition only and has not been executed. No tests, generators, `--check`, CI, or merge were performed.
+
+
+## 20. 02I review-event parsing correction — 2026-12-16
+
+The prior request lookup filtered journal rows through SQLite `json_extract` before validating their payloads. That could cause malformed or non-object review rows to be silently excluded or rejected by SQLite before the intended domain-level validation. Both the attestation scan and latest-request lookup now read the bounded review-event stream first, parse each event in application code, reject malformed review records, and then select request actions. This ensures request selection and generation attestation share the same fail-closed parsing contract.
+
+The Brain source manifest entry for `runtime/rc3/independent/reconciliation.py` was refreshed from the exact UTF-8 source content. This remains source/hash maintenance only; no project checks or tests were run.
