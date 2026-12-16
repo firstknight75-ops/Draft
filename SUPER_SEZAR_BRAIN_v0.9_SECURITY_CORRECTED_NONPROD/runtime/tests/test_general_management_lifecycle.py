@@ -1799,6 +1799,7 @@ class ManagementAcceptance(unittest.TestCase):
 
 
     def test_artifact_sequence_survives_vacuum_and_backup_restore(self):
+        sys.path.insert(0, str(RUNTIME))
         from rc3.independent.management import Management
         from rc3.independent.store import Brain
         from rc3.independent.trust_boundary import verify_database
