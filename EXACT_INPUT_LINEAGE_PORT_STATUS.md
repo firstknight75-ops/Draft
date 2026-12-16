@@ -344,3 +344,24 @@ The regression is authored only. It has NOT BEEN RUN.
 No source defect was established in the inspected successive-correction path, so no runtime source change was made in this review step. The new regression is intended to lock the reviewed behavior. This is source-level evidence only; it does not prove runtime correctness until tests are explicitly authorized and executed.
 
 Historical deployed-journal compatibility remains unproven without representative retained database fixtures. No tests, CI, migrations, generators, or --check commands were run.
+
+
+## 12. Reject stale recalculation requests after a successor correction
+
+**Status:** SOURCE DEFECT IDENTIFIED AND CORRECTED; REGRESSION AUTHORED — NOT RUN.
+
+### Finding
+
+When a later correction superseded the replacement evidence of an earlier correction, the earlier correction's impact remained historically readable. The request path rebuilt its manifest through the full lineage, but did not require the earlier correction's own replacement evidence to remain current. Consequently, a new request could be journaled against a superseded correction even though receipt validation would later reject that replacement as ineligible. This created a non-completable pending request and could distort the latest-request ordering for the calculation object.
+
+### Correction
+
+The exact-input manifest builder now requires the correction's declared replacement evidence to be current before constructing a new manifest. A request against a correction whose replacement has since been superseded, withdrawn, or otherwise made ineligible is rejected at request creation. The check is also re-applied when validating a manifest for receipt, preserving fail-closed behavior if lineage changes after the request.
+
+### Regression authored (not run)
+
+Extended test_later_correction_invalidates_new_receipt_for_prior_replacement to attempt a new recalculation request against the first correction after the second correction supersedes its replacement. The test expects rejection and verifies that the journal checkpoint is unchanged. The existing fresh request/output/receipt path for the second correction remains in the same regression.
+
+### Limits
+
+This is source-reviewed and regression-authored only. No tests, CI, migrations, generators, or --check commands were run. The change does not delete historical impact records or prior receipts; it prevents new requests from being created against stale correction replacements.
