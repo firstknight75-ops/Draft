@@ -45,3 +45,12 @@ records why a direct-branch/dictionary-only scan falsely misses the special
 `event_submit` lambda and why prefix-dispatched families require separate
 inspection. This remains a partial source review; no generated classification
 has been promoted to PASS.
+
+
+## Complete static CLI dispatch map
+
+The [CLI dispatch coverage reconciliation](CLI_DISPATCH_COVERAGE.md) maps all
+100 operation names declared by `brain.cli/v1` to a direct branch, operation
+map, prefix map, or the typed/legacy `event_submit` lambda. This is a
+dispatch-surface reconciliation only. It does not close the handler-level
+authorization, evidence, transaction, side-effect or runtime evidence fields.
