@@ -774,5 +774,64 @@ class RecalculationOrderingTests(unittest.TestCase):
             _recalculation_request_details(row)
 
 
+    def test_later_correction_invalidates_new_receipt_for_prior_replacement(self):
+        correction1, replacement1, original = self.corrected_evidence()
+        self.service.review_impact("rev", correction1, "chain-request-1", original,
+                                   "request_recalculation", "AUTH-REQUEST-1")
+        output1 = Intelligence(self.brain).performance(
+            "aud", "ACME", [replacement1], ["site"]
+        )["version"]
+        receipt1 = self.service.review_impact(
+            "rev", correction1, "chain-receipt-1", original,
+            "record_recalculation", "AUTH-RECEIPT-1", output1,
+        )
+
+        # A subsequent correction supersedes the evidence used by the first receipt.
+        conflict2 = self.ingest(revenue="130", source="second-generation-challenger")
+        conflict_id2 = conflict2["conflict_id"]
+        self.service.transition("rev", conflict_id2, "chain-review-2", "review",
+                                "Review second correction", "AUTH-REVIEW-2", 0)
+        selection2 = self.service.read("aud", conflict_id2)["submissions"][0]["submission_id"]
+        correction2 = self.service.transition(
+            "aud", conflict_id2, "chain-correction-2", "supersede",
+            "Supersede prior replacement", "AUTH-SUPERSEDE-2", 1,
+            effective_at=self.day + "T00:00:00Z", selection=selection2,
+        )
+        replacement2 = correction2["replacement_id"]
+
+        # Replaying the original idempotency key returns only its historical result.
+        before_replay = checkpoint(self.brain, "aud")
+        self.assertEqual(
+            receipt1,
+            self.service.review_impact(
+                "rev", correction1, "chain-receipt-1", original,
+                "record_recalculation", "AUTH-RECEIPT-1", output1,
+            ),
+        )
+        self.assertEqual(checkpoint(self.brain, "aud"), before_replay)
+
+        # A new receipt key cannot re-authorize the now-superseded first replacement.
+        before_stale = checkpoint(self.brain, "aud")
+        with self.assertRaisesRegex(ValueError, "SUPERSEDED"):
+            self.service.review_impact(
+                "rev", correction1, "chain-stale-receipt", original,
+                "record_recalculation", "AUTH-STALE", output1,
+            )
+        self.assertEqual(checkpoint(self.brain, "aud"), before_stale)
+
+        self.service.review_impact(
+            "rev", correction2["correction_id"], "chain-request-2", original,
+            "request_recalculation", "AUTH-REQUEST-2",
+        )
+        output2 = Intelligence(self.brain).performance(
+            "aud", "ACME", [replacement2], ["site"]
+        )["version"]
+        receipt2 = self.service.review_impact(
+            "rev", correction2["correction_id"], "chain-receipt-2", original,
+            "record_recalculation", "AUTH-RECEIPT-2", output2,
+        )
+        self.assertEqual(receipt2["replacement_output_id"], output2)
+
+
 if __name__ == "__main__":
     unittest.main()
