@@ -1,5 +1,6 @@
 """Local trust-boundary primitives shared by the independent Brain runtime."""
 import os
+import sqlite3
 from pathlib import Path
 import stat
 import json
@@ -93,13 +94,8 @@ def verify_database(connection):
             ).fetchall()
             for row in pairs:
                 Management._active(connection, row["company"], row["classification"])
-        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        except (KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
             raise TrustBoundaryError("learning publication/rollback recovery integrity check failed") from exc
-        except Exception as exc:
-            # SQLite JSON/schema errors are not a recoverable partial backup.
-            if exc.__class__.__module__ == "sqlite3":
-                raise TrustBoundaryError("learning publication/rollback recovery integrity check failed") from exc
-            raise
     if version >= 9:
         from . import audit_integrity
         audit_integrity.verify(connection)
