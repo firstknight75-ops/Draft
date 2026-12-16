@@ -117,3 +117,99 @@ remaining unresolved inventory fields can be closed.
 
 **Result: PARTIAL SOURCE REVIEW.** No test, generator, `--check`, CI, merge,
 or production action is represented as completed by this document.
+
+
+## 6. Additional security and operational route families
+
+### Governance policy and authorization
+
+The governed-operation path checks a company-bound deployment, principal role,
+client-supplied tenant/company claims, a unique active policy, effective/expiry
+time, required role, resource/input eligibility, active scoped grants and fresh
+MFA when required. A request stores a fingerprint bound to company, actor,
+operation, resource, input and policy version/hash. Approval is separate from
+the requester, policy-role constrained, grant constrained, time bounded and
+fingerprint checked. Multiple required approvals are counted by distinct
+approver rows. Execution is restricted to the original requester, re-runs
+authorization, checks policy identity and request fingerprint, validates all
+approval evidence, and rechecks entitlements before invoking the governed
+operation. Governance authorization events are hash-linked and audit reads
+verify the chain.
+
+**Source correction made:** request cancellation by its original requester
+records state `CANCELLED`, while auditor revocation records `REVOKED`. The
+response previously returned `REVOKED` for both branches. The handler now
+returns the actual terminal state, and a regression test covers both cases.
+The test is authored but not run.
+
+### Detection policy and candidate lifecycle
+
+- Configuration is reviewer-only, company-bound and requires schema 9+.
+  Thresholds are bounded by currency and the active policy update uses an
+  expected-active compare-and-swap guard.
+- Performance snapshot creation queues a detection event only when an active
+  policy exists.
+- The auditor worker verifies policy/event fingerprints, current snapshot
+  dependencies and current performance evidence before deriving candidates.
+- Candidate confirmation/rejection is reviewer-only and revision-bound.
+  Confirmation requires a designated operator and opens an issue through the
+  management lifecycle; detection does not itself approve or execute a
+  management decision.
+
+### Enterprise context and source mapping
+
+Context creation is limited to operator/reviewer roles and company scope.
+Approval requires a reviewer different from the creator. Publication is
+auditor-only, requires an actor different from both creator and approver, and
+uses expected active revision plus contiguous revision checks. The active
+pointer, publication event and revision record are written in one transaction.
+Completeness assessment requires an explicit nonempty requirements list; it
+does not infer mandatory dimensions. Source mapping profiles are
+company-scoped, revisioned, reject duplicate canonical targets and are
+integrity-checked when read.
+
+### Workflow inbox and worker execution
+
+The legacy and typed enqueue paths require company scope, role-validated action
+or envelope, bounded identifiers, request digest/idempotency checks and
+same-company causal predecessor. The auditor worker validates the stored event
+against immutable inbox columns and the canonical digest before execution.
+Worker claims use bounded leases. Worker processing binds the lease token and
+worker identity, checks the company/event execution key, and records the effect
+ledger receipt and completed state in the same SQLite transaction. A retry
+after an effect commit can return the prior verified receipt rather than
+re-executing the handler. Expired leases are recovered with attempt limits.
+This is a stronger idempotency boundary than merely re-enqueuing the event.
+
+### Decision quality and conflicts of interest
+
+Decision-time quality review is reviewer-only, six-dimension and immutable,
+and must precede execution. Realized outcome measurement is auditor-only and
+requires the closed/measured outcome, frozen decision-time review, evidence
+for external factors and (when supplied) a fully matched forecast horizon.
+Decision-interest declarations are reviewer/auditor-only, bound to exact
+decision checksum and company. A disclosed interest permanently recuses that
+principal for that decision; later lifecycle gates require a current
+unconflicted declaration when the deployment policy enables this control.
+
+### Market evidence
+
+Market intelligence routes are operator/auditor-only, company-bound, and load
+source-authorized market observations with a bounded freshness window and
+explicit product/currency/region/channel/unit/pack-size dimensions. The
+position output is descriptive, discloses evidence sufficiency and limitations,
+and does not itself issue a pricing recommendation.
+
+## 7. Current review boundary after this expansion
+
+The source review now covers the selected route families above in addition to
+the 16 management lifecycle actions and the full static CLI dispatch map.
+It still does not claim a handler-level PASS for every declared operation or
+every dynamic/internal registry. In particular, typed event handlers, all
+reconciliation transition branches, the complete quality/forecast governance
+surface, and remaining read/mutation routes still need exhaustive
+method-by-method classification and negative-case evidence.
+
+No tests, generators, `--check`, or CI were run. The source correction and
+regression test are not considered verified until execution is separately
+authorized and the results are reviewed.
