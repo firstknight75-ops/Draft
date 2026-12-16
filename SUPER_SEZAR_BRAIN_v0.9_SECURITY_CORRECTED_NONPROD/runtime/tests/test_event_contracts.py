@@ -929,6 +929,86 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(failed["state"], "FAILED")
         self.assertEqual(self.inbox.status("auditor", "worker-failed-dependent")["state"], "QUEUED")
 
+    def test_causal_child_unblocks_after_predecessor_retry_completes(self):
+        from unittest.mock import patch
+        from rc3.independent.typed_handlers import TypedEventHandlers
+        prerequisite = self.envelope(
+            event_id="causal-retry-parent", event_type="DataRequired",
+            idempotency_key="causal-retry-parent-key",
+            payload={"requirement_id": "REQ-CAUSAL-PARENT", "entity_type": "product",
+                     "entity_id": "P-CAUSAL-PARENT", "evidence_kind": "demand_actual", "details": {}})
+        dependent = self.envelope(
+            event_id="causal-retry-child", event_type="DataRequired",
+            idempotency_key="causal-retry-child-key", causation_id="causal-retry-parent",
+            payload={"requirement_id": "REQ-CAUSAL-CHILD", "entity_type": "product",
+                     "entity_id": "P-CAUSAL-CHILD", "evidence_kind": "demand_actual", "details": {}})
+        self.inbox.enqueue_typed("operator", prerequisite)
+        self.inbox.enqueue_typed("operator", dependent)
+        claim = self.inbox.worker_claim("auditor", "causal-fail-worker", 30)
+        self.assertEqual(claim["event_id"], "causal-retry-parent")
+        with patch.object(TypedEventHandlers, "execute", side_effect=ValueError("causal parent failure")):
+            failed = self.inbox.worker_process(
+                "auditor", claim["event_id"], claim["worker_id"], claim["lease_token"])
+        self.assertEqual(failed["state"], "FAILED")
+        self.assertEqual(self.inbox.worker_claim("auditor", "causal-block-worker", 30)["state"], "IDLE")
+        blocked = self.inbox.status("auditor", "causal-retry-child")
+        self.assertEqual(blocked["state"], "BLOCKED")
+        self.assertEqual(blocked["reason"], "PREDECESSOR_FAILED")
+
+        retried = self.inbox.retry("auditor", "causal-retry-parent")
+        self.assertEqual(retried["state"], "QUEUED")
+        retry_claim = self.inbox.worker_claim("auditor", "causal-retry-worker", 30)
+        self.assertEqual(retry_claim["event_id"], "causal-retry-parent")
+        completed = self.inbox.worker_process(
+            "auditor", retry_claim["event_id"], retry_claim["worker_id"], retry_claim["lease_token"])
+        self.assertEqual(completed["state"], "COMPLETED")
+        awakened = self.inbox.status("auditor", "causal-retry-child")
+        self.assertEqual(awakened["state"], "QUEUED")
+        self.assertIsNone(awakened["reason"])
+
+    def test_causal_child_keeps_explicit_wait_after_predecessor_recovers(self):
+        from unittest.mock import patch
+        from rc3.independent.typed_handlers import TypedEventHandlers
+        parent = self.envelope(
+            event_id="causal-explicit-parent", event_type="DataRequired",
+            idempotency_key="causal-explicit-parent-key",
+            payload={"requirement_id": "REQ-CAUSAL-EXPLICIT-PARENT", "entity_type": "product",
+                     "entity_id": "P-CAUSAL-EXPLICIT-PARENT", "evidence_kind": "demand_actual", "details": {}})
+        child = self.envelope(
+            event_id="causal-explicit-child", event_type="DataRequired",
+            idempotency_key="causal-explicit-child-key", causation_id="causal-explicit-parent",
+            payload={"requirement_id": "REQ-CAUSAL-EXPLICIT-CHILD", "entity_type": "product",
+                     "entity_id": "P-CAUSAL-EXPLICIT-CHILD", "evidence_kind": "demand_actual", "details": {}})
+        other = self.envelope(
+            event_id="causal-explicit-other", event_type="DataRequired",
+            idempotency_key="causal-explicit-other-key",
+            payload={"requirement_id": "REQ-CAUSAL-EXPLICIT-OTHER", "entity_type": "product",
+                     "entity_id": "P-CAUSAL-EXPLICIT-OTHER", "evidence_kind": "demand_actual", "details": {}})
+        self.inbox.enqueue_typed("operator", parent)
+        self.inbox.enqueue_typed("operator", child)
+        self.inbox.enqueue_typed("operator", other)
+        edge = self.envelope(
+            event_id="causal-explicit-edge", event_type="DependencyChanged",
+            idempotency_key="causal-explicit-edge-key", actor_id="reviewer", priority=0,
+            payload={"dependency_id": "causal-explicit-other",
+                     "dependent_event_id": "causal-explicit-child", "status": "COMPLETED"})
+        self.inbox.enqueue_typed("reviewer", edge)
+        self.assertEqual(self.inbox.step("auditor")["state"], "COMPLETED")
+        claim = self.inbox.worker_claim("auditor", "causal-explicit-fail-worker", 30)
+        self.assertEqual(claim["event_id"], "causal-explicit-parent")
+        with patch.object(TypedEventHandlers, "execute", side_effect=ValueError("parent fails")):
+            self.inbox.worker_process(
+                "auditor", claim["event_id"], claim["worker_id"], claim["lease_token"])
+        self.assertEqual(self.inbox.worker_claim("auditor", "causal-explicit-blocker", 30)["state"], "IDLE")
+        self.assertEqual(self.inbox.status("auditor", "causal-explicit-child")["state"], "BLOCKED")
+        self.assertEqual(self.inbox.retry("auditor", "causal-explicit-parent")["state"], "QUEUED")
+        claim = self.inbox.worker_claim("auditor", "causal-explicit-retry", 30)
+        self.assertEqual(claim["event_id"], "causal-explicit-parent")
+        self.inbox.worker_process("auditor", claim["event_id"], claim["worker_id"], claim["lease_token"])
+        waiting = self.inbox.status("auditor", "causal-explicit-child")
+        self.assertEqual(waiting["state"], "WAITING_FOR_DEPENDENCY")
+        self.assertEqual(waiting["reason"], "DEPENDENCY_NOT_SATISFIED")
+
     def test_retrying_terminal_mismatch_reopens_dependent_wait(self):
         from unittest.mock import patch
         from rc3.independent.typed_handlers import TypedEventHandlers
