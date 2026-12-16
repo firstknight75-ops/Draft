@@ -420,12 +420,12 @@ Expanded `reports/prompt-02e/HANDLER_SEMANTICS_REVIEW.md` to include:
 **Execution boundary:** source and test changes authored only; no tests, generators, `--check`, or CI were run.
 
 
-## 31. Final read-back after governance correction — 2026-12-16
+## 31. GitHub read-back immediately before this report correction — 2026-12-16
 
-- PR #13 remains OPEN / DRAFT / unmerged.
-- Head SHA at this read-back: `5c1222d1312cd8b8d294a53476a43b644deeb9b8`.
-- GitHub reports `mergeable=true` at this read-back; this is a metadata indication, not a merge or acceptance.
-- Compare against `dev`: 114 commits ahead / 0 behind; merge base remains `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- PR #13 was OPEN / DRAFT / unmerged.
+- Head SHA: `7bb8688452ccc1a221e39bf5605b707bec5d49c6`.
+- GitHub reported `mergeable=false`; the reason was not established.
+- Compare against `dev`: 115 commits ahead / 0 behind; merge base remained `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
 - Changed files: 31.
-- Targeted SHA-256 read-back matches current `SHA256SUMS` entries for `governance.py`, `test_governance.py`, `test_02h_recalculation_scope.py`, and `test_02i_recalculation_ordering.py`.
+- Targeted SHA-256 read-back matched current `SHA256SUMS` entries for `governance.py`, `test_governance.py`, `test_02h_recalculation_scope.py`, and `test_02i_recalculation_ordering.py`.
 - No tests, generators, `--check`, CI, merge, branch deletion, or archive operations were performed.
