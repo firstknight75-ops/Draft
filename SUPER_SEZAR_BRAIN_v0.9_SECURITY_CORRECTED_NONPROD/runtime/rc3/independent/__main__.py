@@ -29,6 +29,7 @@ from .interests import DecisionInterests
 from .orchestration import WorkflowInbox
 from .model_governance import ForecastGovernance
 from .governance_queue import GovernanceQueue
+from .execution_adapter import ExecutionOutbox
 from .management import Management
 from .execution_results import ExecutionResults
 from .management_effectiveness import ManagementEffectiveness
@@ -161,6 +162,12 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
         return GovernanceQueue(brain).step(actor, **data)
     if operation == "management_read":
         return Management(brain).read(actor, **data)
+    if operation == "execution_outbox_drain":
+        return ExecutionOutbox(brain).drain(actor, **data)
+    if operation == "execution_outbox_status":
+        return ExecutionOutbox(brain).status(actor, **data)
+    if operation == "execution_outbox_retry":
+        return ExecutionOutbox(brain).retry_failed(actor, **data)
     if operation == "execution_result_report":
         return ExecutionResults(brain).report(actor, **data)
     if operation == "execution_result_verify":
