@@ -199,13 +199,32 @@ class TypedEventHandlers:
                     "VALUES(?,?,?,?,?) ON CONFLICT(event_id,dependency_id) DO UPDATE SET "
                     "required_state=excluded.required_state",
                     (dependent_id, dependency_id, row["company"], payload["status"], now_iso()))
+                invalid_reference = conn.execute(
+                    "SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+                    "ON dep.event_id=d.dependency_id WHERE d.event_id=? "
+                    "AND (d.company!=? OR dep.event_id IS NULL OR dep.company!=d.company) LIMIT 1",
+                    (dependent_id, row["company"])).fetchone()
+                terminal_mismatch = conn.execute(
+                    "SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+                    "ON dep.event_id=d.dependency_id WHERE d.event_id=? AND d.company=? "
+                    "AND dep.state IN ('COMPLETED','FAILED','CANCELLED') "
+                    "AND dep.state!=d.required_state LIMIT 1",
+                    (dependent_id, row["company"])).fetchone()
                 unsatisfied = conn.execute(
                     "SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
-                    "ON dep.event_id=d.dependency_id "
-                    "WHERE d.event_id=? AND d.company=? "
-                    "AND (dep.event_id IS NULL OR dep.company!=d.company OR dep.state!=d.required_state) LIMIT 1",
+                    "ON dep.event_id=d.dependency_id WHERE d.event_id=? "
+                    "AND (d.company!=? OR dep.event_id IS NULL OR dep.company!=d.company "
+                    "OR dep.state!=d.required_state) LIMIT 1",
                     (dependent_id, row["company"])).fetchone()
-                if unsatisfied:
+                if invalid_reference:
+                    conn.execute("UPDATE workflow_inbox SET state='BLOCKED',"
+                                 "reason='DEPENDENCY_REFERENCE_INVALID' WHERE event_id=?",
+                                 (dependent_id,))
+                elif terminal_mismatch:
+                    conn.execute("UPDATE workflow_inbox SET state='BLOCKED',"
+                                 "reason='DEPENDENCY_TERMINAL_MISMATCH' WHERE event_id=?",
+                                 (dependent_id,))
+                elif unsatisfied:
                     conn.execute("UPDATE workflow_inbox SET state='WAITING_FOR_DEPENDENCY',"
                                  "reason='DEPENDENCY_NOT_SATISFIED' WHERE event_id=? "
                                  "AND state IN ('QUEUED','WAITING_FOR_DEPENDENCY')",
