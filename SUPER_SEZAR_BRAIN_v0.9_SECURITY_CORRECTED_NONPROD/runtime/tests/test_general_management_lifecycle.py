@@ -1416,6 +1416,8 @@ class ManagementAcceptance(unittest.TestCase):
         status = ExecutionOutbox(brain).status("auditor", request_id)[0]
         self.assertEqual(status["state"], "PUBLISHED")
         self.assertEqual(status["attempts"], 2)
+        cli_status = self.call("auditor", "execution_outbox_status", {"request_id": request_id})
+        self.assertEqual(cli_status[0]["state"], "PUBLISHED")
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             with self.assertRaises(sqlite3.IntegrityError):
                 conn.execute(
