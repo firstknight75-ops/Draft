@@ -1,11 +1,12 @@
 """Recalculation receipts must preserve the original calculation scope."""
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
-from rc3.independent.reconciliation import Reconciliation, calculation_scope
+from rc3.independent.reconciliation import Reconciliation, calculation_scope, dependencies
 from rc3.independent.store import Brain
 
 
@@ -123,6 +124,53 @@ class RecalculationScopeTests(unittest.TestCase):
         self.assertEqual([row["action"] for row in history],
                          ["request_recalculation", "record_recalculation"])
 
+
+    def test_calculation_scope_rejects_malformed_or_incomplete_forecast_bodies(self):
+        valid = {
+            "subject": ["ACME", "P"], "series_kind": None, "training_end": "2026-12-12",
+            "window": 7, "model": "moving-average-daily/v1", "model_publication": None,
+            "forecast": [{"day": "2026-12-13", "units": "10"},
+                         {"day": "2026-12-14", "units": "11"}],
+        }
+        malformed = [
+            None,
+            {},
+            {**valid, "forecast": []},
+            {**valid, "forecast": [{"day": "2026-12-13"}]},
+            {**valid, "forecast": [{"day": "2026-12-14", "units": "10"}]},
+            {**valid, "forecast": [{"day": "not-a-date", "units": "10"}]},
+            {**valid, "series_kind": []},
+            {**valid, "window": True},
+        ]
+        for body in malformed:
+            with self.subTest(body=body):
+                self.assertIsNone(calculation_scope(body, "forecast"))
+
+    def test_dependency_traversal_is_recursive_and_cycle_safe(self):
+        root = self.ingest()["id"]
+        conn = self.brain.db.connection
+        first_body = {
+            "company": "ACME", "kind": "synthetic/v1",
+            "inputs": {"nested": [{"evidence_ids": [root, "derived-b"]}]},
+        }
+        second_body = {
+            "company": "ACME", "kind": "synthetic/v1",
+            "inputs": {"nested": {"evidence_id": "derived-a"}},
+        }
+        conn.execute("INSERT INTO intelligence_snapshots(id,company,kind,body) VALUES (?,?,?,?)",
+                     ("derived-a", "ACME", "synthetic/v1", json.dumps(first_body)))
+        conn.execute("INSERT INTO intelligence_snapshots(id,company,kind,body) VALUES (?,?,?,?)",
+                     ("derived-b", "ACME", "synthetic/v1", json.dumps(second_body)))
+        found = {item["object_id"] for item in dependencies(conn, [root])}
+        self.assertEqual(found, {"derived-a", "derived-b"})
+
+    def test_dependency_traversal_rejects_malformed_json_reference(self):
+        root = self.ingest()["id"]
+        conn = self.brain.db.connection
+        conn.execute("INSERT INTO intelligence_snapshots(id,company,kind,body) VALUES (?,?,?,?)",
+                     ("malformed-derived", "ACME", "synthetic/v1", "{not-json"))
+        with self.assertRaisesRegex(ValueError, "malformed JSON dependency reference"):
+            dependencies(conn, [root])
 
     def test_forecast_scope_preserves_measure_and_temporal_basis(self):
         original = {
