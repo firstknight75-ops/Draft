@@ -120,6 +120,7 @@ def verify_database(connection):
                 raise ValueError("artifact sequence migration attestation mismatch")
             required_triggers = {
                 "general_artifact_sequence_append",
+                "general_artifact_sequence_no_replace",
                 "general_artifact_sequence_no_update",
                 "general_artifact_sequence_no_delete",
                 "general_artifact_sequence_attestation_no_update",
@@ -127,9 +128,9 @@ def verify_database(connection):
             }
             trigger_rows = connection.execute(
                 "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN "
-                "('general_artifact_sequence_append','general_artifact_sequence_no_update',"
-                "'general_artifact_sequence_no_delete','general_artifact_sequence_attestation_no_update',"
-                "'general_artifact_sequence_attestation_no_delete')"
+                "('general_artifact_sequence_append','general_artifact_sequence_no_replace',"
+                "'general_artifact_sequence_no_update','general_artifact_sequence_no_delete',"
+                "'general_artifact_sequence_attestation_no_update','general_artifact_sequence_attestation_no_delete')"
             ).fetchall()
             trigger_sql = {row["name"]: " ".join(row["sql"].lower().split())
                            for row in trigger_rows}
@@ -139,6 +140,10 @@ def verify_database(connection):
                 "general_artifact_sequence_append": (
                     "after insert on general_artifacts",
                     "insert into general_artifact_sequence (artifact_id) values (new.id)",
+                ),
+                "general_artifact_sequence_no_replace": (
+                    "before insert on general_artifact_sequence",
+                    "raise(abort, 'general artifact sequence cannot be replaced')",
                 ),
                 "general_artifact_sequence_no_update": (
                     "before update on general_artifact_sequence",
