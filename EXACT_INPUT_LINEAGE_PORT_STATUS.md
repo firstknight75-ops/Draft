@@ -808,3 +808,38 @@ For a database already at schema 20 without an independently retained pre-migrat
 ### Execution boundary
 
 No schema migration, source reader cutover, tests, CI, VACUUM, table rebuild, or database operation was performed. This pass is a design and source-inspection result only. Implementation remains pending; learning lifecycle ordering remains NOT ACCEPTED.
+
+
+## 22. Schema 21 durable artifact sequence — implementation and authored regressions
+
+**Review date:** 2026-12-16  
+**Status:** IMPLEMENTED IN WORKING BRANCH — REGRESSIONS AUTHORED — TESTS NOT RUN — NOT ACCEPTED.
+
+### Implementation
+
+- Added `runtime/rc3/independent/schema_v21.sql` with immutable `general_artifact_sequence_attestation` and update/delete guards.
+- Extended the migration runner to upgrade schema 20 → 21. Existing schema-20 sequence values are adopted, not renumbered.
+- For a live schema-19 → 20 → 21 migration, the runner captures the legacy artifact stream in rowid order before schema 20, then compares the exact ordered identity/content digest and active learning index after the schema-20 backfill, all within the existing outer write transaction.
+- Added a schema-21 migration attestation containing the baseline artifact count, last sequence ordinal, ordered artifact digest, learning projection digest, and source schema.
+- Runtime verification checks the sequence/artifact bijection, positive ordinals, immutable attested prefix, trigger presence and definitions, and current learning publication/rollback replay against the active index.
+- The attested artifact digest covers only the migration-time prefix through `last_sequence`; normal future artifacts append beyond that boundary and do not invalidate the historical attestation. Current learning state is replayed and checked independently.
+- Converted the chronology-sensitive `Management` readers: issue artifact history, latest artifact selection, execution result/verification selection, and publication/rollback replay now join to `general_artifact_sequence`.
+- Updated hand-built lifecycle test fixtures to allocate sequence rows through an insert trigger and changed the remaining lifecycle test selector to use the sequence.
+- Updated the management lifecycle test's expected runtime schema from 19 to 21.
+
+### Authored regressions — not run
+
+- Schema 19 legacy rowid stream → schema 20 backfill exact ordered identity/content equivalence.
+- Schema 21 attestation and append-after-attestation prefix stability.
+- Physical rebuild of the artifact table in reverse rowid order while preserving sequence order; long publication/rollback chain must reconstruct the same active lesson.
+- VACUUM followed by latest-artifact selection and backup/restore verification.
+- Sequence and attestation update/delete rejection.
+- Backup verifier rejects a missing/replaced sequence allocator trigger.
+
+These are authored regression cases only. No tests, CI, migration, VACUUM, database rebuild, or backup/restore operation was run.
+
+### Remaining review boundaries
+
+- Existing schema-20 databases have no independent pre-schema-20 baseline unless one was retained externally. The schema-21 attestation therefore adopts and validates their persisted sequence rather than claiming a retroactive independent before/after proof.
+- Source review still needs a final repository-wide inventory of every query touching `general_artifacts`, including any non-management modules, before acceptance.
+- The branch remains NONPROD and unaccepted. Do not merge or clean up historical branches.
