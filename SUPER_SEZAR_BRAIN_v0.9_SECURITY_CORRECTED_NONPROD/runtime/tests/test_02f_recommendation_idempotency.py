@@ -168,3 +168,47 @@ class RecommendationIdempotency(TestCase):
         self.assertEqual(self.brain.db.one(
             "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='recommendation_requests'"
         )[0], 1)
+
+    def test_schema_seventeen_migration_preserves_and_replays_legacy_decision(self):
+        evidence = self.inventory_evidence()
+        legacy = self.brain.recommend("op", evidence)
+        decision_id = legacy["decision_id"]
+        saved = self.brain.db.one("SELECT trace, checksum FROM decisions WHERE id=?", (decision_id,))
+        saved_journal = self.brain.db.one(
+            "SELECT sequence, actor, action, reference, details, recorded_at "
+            "FROM journal WHERE action='recommend' AND reference=?",
+            (decision_id,),
+        )
+        audit_before = checkpoint(self.brain, "aud")
+
+        database_path = self.brain.db.path
+        self.brain.db.close()
+        with sqlite3.connect(database_path) as connection:
+            connection.execute("DROP TABLE recommendation_requests")
+            connection.execute("PRAGMA user_version=17")
+
+        self.brain = Brain(self.directory, self.principals, initialize=True, company="ACME")
+        self.addCleanup(self.brain.db.close)
+        self.assertEqual(self.brain.db.one("PRAGMA user_version")[0], 18)
+
+        restored = self.brain.db.one(
+            "SELECT trace, checksum FROM decisions WHERE id=?", (decision_id,)
+        )
+        restored_journal = self.brain.db.one(
+            "SELECT sequence, actor, action, reference, details, recorded_at "
+            "FROM journal WHERE action='recommend' AND reference=?",
+            (decision_id,),
+        )
+        self.assertEqual(dict(restored), dict(saved))
+        self.assertEqual(dict(restored_journal), dict(saved_journal))
+        self.assertEqual(checkpoint(self.brain, "aud"), audit_before)
+
+        replayed = self.brain.replay("aud", decision_id)
+        self.assertEqual(replayed, legacy["trace"])
+        self.assertEqual(self.brain.db.one("SELECT count(*) FROM decisions")[0], 1)
+        self.assertEqual(self.brain.db.one(
+            "SELECT count(*) FROM journal WHERE action='recommend'"
+        )[0], 1)
+        self.assertEqual(self.brain.db.one(
+            "SELECT count(*) FROM recommendation_requests"
+        )[0], 0)
