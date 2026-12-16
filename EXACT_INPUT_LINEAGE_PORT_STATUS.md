@@ -456,3 +456,42 @@ Expanded test_recalculation_requires_direct_lineage_and_no_affected_snapshot_par
 ### Remaining boundary
 
 This review does not establish that every possible management workflow producer or deployment-specific historical record has been exercised. Historical database compatibility still requires representative journal/database fixtures or a controlled exported dataset. Tests, CI, migrations, generators, and --check remain unrun.
+
+## 15. Follow-up source review — decision, execution and outcome lifecycle
+
+**Review date:** 2026-12-16  
+**Status:** SOURCE REVIEW UPDATED — TESTS NOT RUN — NOT ACCEPTED.
+
+### Decision revision immutability
+
+- Management decision proposals persist a new immutable `decisions` row and a matching `general_decision_revisions` row. The issue points to the current revision; prior decision traces are not overwritten.
+- `_decision()` verifies the decision checksum and binds the trace to the issue, company and exact decision ID.
+- Approval binds to the exact decision checksum and revalidates the linked strategy, conflict, portfolio, optional forecast and schedule dependencies. It also verifies that the recommendation remains in the approved feasible allocation.
+- The dependency graph includes decision traces and revision rows. A corrected source evidence record therefore reaches the affected decision and classifies it as `HUMAN_RECONSIDERATION`; its historical status remains `RETAINED`, and current status becomes `AFFECTED`.
+- Subsequent management actions that authorize or advance execution (approval, assignment, request, dispatch, acknowledgement, claim and corroboration) invoke `require_objects_current` against the issue and decision lineage. Affected decisions cannot continue through those authorization steps as if still current.
+
+### Execution history and outcome measurement
+
+- The impact writer explicitly classifies affected execution records as `EXECUTION_HISTORY_RETAINED`; it does not rewrite or erase dispatch, acknowledgement, claim or corroboration history.
+- The management measurement step is intentionally not treated as a new execution authorization. It can preserve a historically completed execution and its subsequent actual measurement. Its immutable outcome artifact remains linked to the issue and decision revision, the execution corroboration, measured evidence, and (when integrated) the exact strategy/conflict/portfolio snapshot IDs.
+- Closing an issue and publishing learning both call current-object checks over the outcome lineage. This prevents a historical outcome that is now affected by a correction from silently becoming a closed, approved learning basis.
+- Portfolio outcome roll-up independently checks the portfolio, strategy and conflict snapshots are current; checks each outcome artifact's content identity; verifies the linked management decision trace checksum and its exact issue/decision identity; and requires the decision trace to match the exact portfolio, strategy, conflict and recommendation context. The roll-up is non-causal and preserves individual measurement records rather than summing across unlike subjects.
+
+### Separate workflow lifecycle
+
+- The independent decision workflow binds approval and execution to the stored decision checksum and recomputes the current trace before recommendation, approval and execution.
+- Outcome evaluation occurs after execution and is intentionally distinct from pre-execution authorization. It requires a closed case and a verified outcome for the same decision. This path needs an explicit regression proving that a post-execution evidence correction preserves the historical execution/outcome record but does not permit a stale decision to be newly authorized or treated as current.
+- The review did not identify a confirmed source defect in these paths. The remaining uncertainty is behavioral: no tests have been run, and the post-execution correction boundary must be covered by a focused adversarial regression before acceptance.
+
+### Required next regression coverage (authored specification only; not run)
+
+1. Create and approve a decision against a known evidence set; preserve its exact decision ID, revision and checksum.
+2. Record execution authorization and immutable execution receipts.
+3. Correct one evidence input used by the decision after execution.
+4. Assert the impact report retains the original decision and execution objects, classifies the decision for human reconsideration and execution history as retained, and does not mutate the original decision trace/checksum or receipt history.
+5. Assert a fresh pre-execution authorization/dispatch attempt against the affected decision is rejected until a newly evaluated and explicitly approved current decision exists.
+6. Permit historical outcome capture only with the exact original decision and execution chain; assert closure/learning cannot promote affected historical outcome evidence into current learning without the required current review.
+7. Assert a new decision revision references current replacement evidence and does not rewrite the old revision or retroactively change the old decision's information set.
+8. Assert portfolio outcome roll-up keeps the exact portfolio/strategy/conflict IDs and exact management decision revision linkage for every measurement, including multiple cases for one portfolio allocation.
+
+No source code was changed during this review section. The test cases above are a required coverage plan, not tests executed or a claim of passing.
