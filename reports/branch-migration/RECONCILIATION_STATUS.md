@@ -132,11 +132,9 @@ These static findings do not constitute test results or independent acceptance. 
 
 02E remains PARTIAL. The route linkage closes a source-mapping weakness in the generator but does not close the operational entry-point classification, mutating-operation idempotency coverage, or the outstanding 599 NOT_TESTED combinations reported in the existing 02E baseline. No generated current-source evidence is claimed.
 
-## 12. Latest GitHub read-back — 2026-12-16
+## 12. Live PR state and read-back policy — 2026-12-16
 
-- `dev`: `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
-- Migration branch head: `1fbbfbec5fd9b776a79560cd7e2e65747e52ef77`.
-- Compare: 36 commits ahead, 0 behind; merge base equals current `dev`.
-- PR #13: OPEN / DRAFT; 24 changed files; mergeability is currently UNKNOWN (GitHub returned `mergeable=null`, `mergeable_state=unknown`).
-- The mergeability value must not be represented as clean until GitHub recalculates it.
+- PR #13 remains the authoritative live source for its current head SHA, base SHA, changed-file count, ahead/behind count and mergeability. Those values are intentionally not frozen in this report because every report update itself advances the migration branch.
+- At the last API read-back before this report revision, PR #13 was OPEN / DRAFT with 24 changed files; GitHub returned mergeability UNKNOWN (`mergeable=null`, `mergeable_state=unknown`).
+- `dev` was unchanged at `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`; the comparison showed no commits behind `dev`.
 - No tests, generators, check commands, or CI were run. No branches were merged or retargeted.
