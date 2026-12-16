@@ -76,6 +76,30 @@ def verify_database(connection):
     if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
         raise TrustBoundaryError("database integrity check failed")
     version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version >= 8:
+        # Backup/restore must preserve the immutable lesson lifecycle ledger and
+        # its mutable active index as one coherent state. SQLite's online backup
+        # preserves rowids, which are the ordering key used by Management._active.
+        from .management import Management
+        try:
+            pairs = connection.execute(
+                "SELECT company,classification FROM active_issue_lessons "
+                "UNION SELECT i.company,json_extract(a.body,'$.classification') "
+                "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+                "WHERE a.kind='LearningProposal/v1' "
+                "AND json_extract(a.body,'$.track')='issue_advisory/v1' "
+                "AND json_extract(a.body,'$.classification') IS NOT NULL "
+                "ORDER BY company,classification"
+            ).fetchall()
+            for row in pairs:
+                Management._active(connection, row["company"], row["classification"])
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise TrustBoundaryError("learning publication/rollback recovery integrity check failed") from exc
+        except Exception as exc:
+            # SQLite JSON/schema errors are not a recoverable partial backup.
+            if exc.__class__.__module__ == "sqlite3":
+                raise TrustBoundaryError("learning publication/rollback recovery integrity check failed") from exc
+            raise
     if version >= 9:
         from . import audit_integrity
         audit_integrity.verify(connection)
