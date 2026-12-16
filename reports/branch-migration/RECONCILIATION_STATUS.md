@@ -343,3 +343,12 @@ The 02I ordering test module now also covers a JSON-array generation receipt and
 The package SHA256SUMS entries were refreshed for the database connector, the new SQLite test module, the updated 02I test module, and both SQLite deployment documents. Hashes were calculated from the exact fetched UTF-8 file contents; this was manifest authoring, not a full manifest verification.
 
 **Status: SOURCE + TESTS + DOCUMENTATION AUTHORED — NOT RUN.** No tests, generators, `--check` commands, CI, or merge were performed. PR #13 remains OPEN / DRAFT and unmerged.
+
+
+## 27. GitHub read-back after SQLite hardening — 2026-12-16
+
+- PR #13 remains OPEN / DRAFT / unmerged; its head is `27936b97c778c8c537fe93a202ecb0a2f7312fc4`.
+- The current compare against `dev` reports 97 commits ahead and 0 behind, with merge base equal to `dev` at `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- PR metadata reports 27 changed files. GitHub currently reports `mergeable=false`; the reason is not established by this read and must not be treated as a confirmed source conflict or as resolved.
+- Targeted SHA-256 comparisons for the SQLite connector, SQLite test module, SQLite deployment document, operations guide, and expanded 02I test module all match their current `SHA256SUMS` entries.
+- No tests, generators, `--check`, CI, merges, branch deletions, or archive operations were performed.
