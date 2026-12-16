@@ -843,3 +843,16 @@ These are authored regression cases only. No tests, CI, migration, VACUUM, datab
 - Existing schema-20 databases have no independent pre-schema-20 baseline unless one was retained externally. The schema-21 attestation therefore adopts and validates their persisted sequence rather than claiming a retroactive independent before/after proof.
 - Source review still needs a final repository-wide inventory of every query touching `general_artifacts`, including any non-management modules, before acceptance.
 - The branch remains NONPROD and unaccepted. Do not merge or clean up historical branches.
+
+
+### Section 22 amendment — complete chronology-reader inventory
+
+A repository-wide source inventory of all 39 Python modules under `runtime/rc3/independent` found two additional chronology readers outside `management.py`:
+- `management_effectiveness.py` artifact history selection;
+- `portfolio.py` outcome-measurement aggregation.
+
+Both now join `general_artifact_sequence` and order by its sequence. The remaining `rowid` use on `general_artifacts` is intentionally confined to the one-time schema-19 legacy capture immediately before schema-20 backfill. Other `rowid` occurrences found in the runtime concern unrelated tables.
+
+Schema 21 also adds a no-replacement insert guard to prevent `INSERT OR REPLACE` from silently replacing an existing sequence mapping. Runtime verification checks the AUTOINCREMENT table definition and the exact required trigger definitions, not merely trigger names. Added regression coverage adopts pre-existing schema-20 ordinals without renumbering and verifies append-only additions preserve the migration-time attested prefix.
+
+The final source inventory is complete for the 39 independent runtime Python modules; test fixtures and test-only physical rebuild queries are reviewed separately.
