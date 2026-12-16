@@ -4,6 +4,7 @@ from decimal import Decimal, localcontext
 from graphlib import CycleError, TopologicalSorter
 
 from .data import fingerprint
+from .value_time import value_time_contract, require_row_value_contract
 from .intelligence import (Intelligence, number, require_context_assessment,
                            require_current_snapshot, snapshot)
 
@@ -12,8 +13,10 @@ class Portfolio(Intelligence):
     def evaluate(self, actor, company, horizon, unit, capacity, decisions, conflicts,
                  conflict_snapshot_id=None, policy_version=None,
                  attention_policy_version="declared-attention/v1", context_version=None,
-                 context_assessment_version=None, strategy_snapshot_id=None):
+                 context_assessment_version=None, strategy_snapshot_id=None, period_start=None,
+                period_end=None, effective_at=None, value_basis="NET_INCREMENTAL_VALUE"):
         self._scope(actor, company)
+        value_contract = value_time_contract(period_start, period_end, effective_at, unit, value_basis)
         if any(not isinstance(value, str) or not value.strip() for value in (horizon, unit)):
             raise ValueError("horizon and common value unit are required")
         if not isinstance(capacity, dict) or not capacity or not isinstance(decisions, dict) or not 1 <= len(decisions) <= 16:
@@ -70,7 +73,7 @@ class Portfolio(Intelligence):
                 raise ValueError("resource identifiers must be bounded and capacities nonnegative")
             base_fields = {"value", "attention", "resources", "requires", "evidence_ids"}
             optional_fields = {"attention_factors", "strategic_priority", "strategic_alignment",
-                               "objective_ids", "department"}
+                               "objective_ids", "department", "value_unit", "value_basis", "value_period"}
             factor_fields = {"impact", "expected_loss", "risk", "urgency", "dependency_impact", "confidence"}
             if any(not isinstance(key, str) or not key.strip() or len(key) > 128 for key in decisions):
                 raise ValueError("decision identifiers must be bounded, nonblank strings")
@@ -85,6 +88,7 @@ class Portfolio(Intelligence):
                                for dep in row["requires"])
                         or len(row["requires"]) != len(set(row["requires"]))):
                     raise ValueError("prerequisites must be unique, existing decisions and cannot be self-references")
+                require_row_value_contract(row, value_contract, horizon)
                 self._evidence(conn, row["evidence_ids"])
                 graph[key] = set(row["requires"])
                 values[key] = number(row["value"], signed=True)
@@ -188,6 +192,8 @@ class Portfolio(Intelligence):
                     raise ValueError("portfolio and conflict snapshots must use the same context revision")
                 if conflict_bundle["inputs"].get("horizon") != horizon:
                     raise ValueError("portfolio and conflict snapshots must use the same decision horizon")
+                if conflict_bundle["inputs"].get("value_time_contract") != value_contract:
+                    raise ValueError("portfolio and conflict snapshots must use identical UTC period and value semantics")
                 if conflict_bundle["inputs"].get("strategy_snapshot_id") != strategy_snapshot_id:
                     raise ValueError("portfolio, conflict and strategic scenario snapshots must share one strategy source")
                 if conflict_result.get("policy_approval_status") != "APPROVED":
@@ -203,6 +209,7 @@ class Portfolio(Intelligence):
                 for decision_id, decision_row in decisions.items():
                     conflict_row = conflict_issues[decision_id]
                     if (not isinstance(conflict_row, dict)
+                            or (value_contract is not None and any(conflict_row.get(field) != decisions[decision_id].get(field) for field in ("value_unit", "value_basis", "value_period")))
                             or number(conflict_row["value"], signed=True) != values[decision_id]
                             or any(number(conflict_row["resources"].get(resource, 0)) != demand[decision_id][resource]
                                    for resource in limits)):
@@ -257,7 +264,7 @@ class Portfolio(Intelligence):
                                          if strategic_priorities else [])
             strategic_alignment_order = (sorted(graph, key=lambda key: (
                 -strategic_alignment[key], key)) if strategic_alignment else [])
-            policy_definition = {"horizon": horizon, "unit": unit, "capacity": capacity,
+            policy_definition = {"horizon": horizon, "unit": unit, "value_time_contract": value_contract, "capacity": capacity,
                                  "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                                  "conflict_snapshot_id": conflict_snapshot_id,
                                  "strategy_snapshot_id": strategy_snapshot_id,
@@ -267,7 +274,7 @@ class Portfolio(Intelligence):
                 conn, actor, company, "portfolio_allocation", policy_version, policy_definition)
             active_policy_version = policy_version or fingerprint([
                 "unapproved-portfolio-policy/v1", company, policy_definition])
-            inputs = {"horizon": horizon, "unit": unit, "capacity": capacity,
+            inputs = {"horizon": horizon, "unit": unit, "value_time_contract": value_contract, "capacity": capacity,
                       "decisions": decisions, "conflicts": sorted(map(list, exclusions)),
                       "conflict_snapshot_id": conflict_snapshot_id,
                       "strategy_snapshot_id": strategy_snapshot_id,
