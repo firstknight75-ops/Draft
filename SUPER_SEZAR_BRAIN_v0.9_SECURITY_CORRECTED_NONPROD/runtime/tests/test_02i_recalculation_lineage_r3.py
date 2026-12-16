@@ -11,7 +11,7 @@ from rc3.independent.audit_integrity import checkpoint
 from rc3.independent.intelligence import Intelligence
 from rc3.independent.data import fingerprint, stable
 from rc3.independent.forecast import Forecasts
-from rc3.independent.reconciliation import Reconciliation, _calculation_company, _effective_lineage, _evidence_locations, _recalculation_request_details, _snapshot_recalculation_supported
+from rc3.independent.reconciliation import Reconciliation, _calculation_company, _effective_lineage, _evidence_locations, _recalculation_generation_event, _recalculation_request_details, _snapshot_recalculation_supported
 from rc3.independent.store import Brain
 
 
@@ -53,6 +53,46 @@ class RecalculationOrderingTests(unittest.TestCase):
         object_id = original_snapshot["version"]
 
         return correction_id, replacement_id, object_id
+
+    def test_generation_receipt_rejects_manifest_mismatch_and_duplicates(self):
+        with self.brain.db.transaction() as conn:
+            self.brain.event(conn, "op", "evidence_impact_review", "correction-mismatch", {
+                "action": "request_recalculation", "object_id": "calculation-mismatch",
+            })
+            request_sequence = conn.execute(
+                "SELECT sequence FROM journal WHERE action='evidence_impact_review' "
+                "AND reference='correction-mismatch'"
+            ).fetchone()["sequence"]
+            self.brain.event(conn, "op", "recalculation_generated", "version-mismatch", {
+                "request_sequence": request_sequence, "correction_id": "correction-mismatch",
+                "object_id": "calculation-mismatch", "replacement_evidence_id": "replacement",
+                "input_manifest_sha256": "wrong-digest",
+            })
+            with self.assertRaisesRegex(ValueError, "manifest mismatch"):
+                _recalculation_generation_event(
+                    conn, "version-mismatch", request_sequence, "correction-mismatch",
+                    "calculation-mismatch", "replacement", "expected-digest",
+                )
+
+            self.brain.event(conn, "op", "evidence_impact_review", "correction-duplicate", {
+                "action": "request_recalculation", "object_id": "calculation-duplicate",
+            })
+            duplicate_sequence = conn.execute(
+                "SELECT sequence FROM journal WHERE action='evidence_impact_review' "
+                "AND reference='correction-duplicate'"
+            ).fetchone()["sequence"]
+            receipt = {
+                "request_sequence": duplicate_sequence, "correction_id": "correction-duplicate",
+                "object_id": "calculation-duplicate", "replacement_evidence_id": "replacement",
+                "input_manifest_sha256": "expected-digest",
+            }
+            self.brain.event(conn, "op", "recalculation_generated", "version-duplicate", receipt)
+            self.brain.event(conn, "op", "recalculation_generated", "version-duplicate", receipt)
+            with self.assertRaisesRegex(ValueError, "duplicate recalculation generation"):
+                _recalculation_generation_event(
+                    conn, "version-duplicate", duplicate_sequence, "correction-duplicate",
+                    "calculation-duplicate", "replacement", "expected-digest",
+                )
 
     def test_foreign_review_history_is_attributed_before_payload_validation(self):
         with self.brain.db.transaction() as conn:
