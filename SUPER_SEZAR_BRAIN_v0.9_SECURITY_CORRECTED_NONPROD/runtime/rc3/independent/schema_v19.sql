@@ -29,5 +29,17 @@ BEGIN SELECT RAISE(ABORT,'execution outbox request is immutable'); END;
 CREATE TRIGGER execution_outbox_no_delete
 BEFORE DELETE ON execution_outbox
 BEGIN SELECT RAISE(ABORT,'execution outbox history is immutable'); END;
+CREATE TRIGGER execution_outbox_state_transition
+BEFORE UPDATE OF state ON execution_outbox
+WHEN NOT (
+    (OLD.state='PENDING' AND NEW.state='PUBLISHING')
+    OR (OLD.state='PUBLISHING' AND NEW.state IN ('PENDING','PUBLISHING','PUBLISHED','FAILED'))
+    OR (OLD.state='FAILED' AND NEW.state='PENDING')
+)
+BEGIN SELECT RAISE(ABORT,'invalid execution outbox state transition'); END;
+CREATE TRIGGER execution_outbox_published_immutable
+BEFORE UPDATE ON execution_outbox
+WHEN OLD.state='PUBLISHED'
+BEGIN SELECT RAISE(ABORT,'published execution outbox receipt is immutable'); END;
 PRAGMA user_version=19;
 COMMIT;
