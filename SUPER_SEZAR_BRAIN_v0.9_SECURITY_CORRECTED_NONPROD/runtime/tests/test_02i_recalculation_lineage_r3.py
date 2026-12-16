@@ -329,6 +329,37 @@ class RecalculationOrderingTests(unittest.TestCase):
             other.event(conn, "aud", "rollback_probe", "retry", {})
         self.assertNotEqual(checkpoint(self.brain, "aud"), before)
 
+    def test_nested_cleanup_failure_poisoning_prevents_reconnect_inside_outer_transaction(self):
+        damaged = self.brain.db.connection
+        other = Brain(self.brain.db.path.parent, self.principals, company="ACME")
+        self.addCleanup(other.db.close)
+        before = checkpoint(other, "aud")
+
+        with self.assertRaisesRegex(RuntimeError, "aborted after nested cleanup failure"):
+            with self.brain.db.transaction() as outer:
+                self.brain.event(outer, "aud", "nested_poison_probe", "outer", {})
+                try:
+                    with self.brain.db.transaction() as inner:
+                        self.brain.event(inner, "aud", "nested_poison_probe", "inner", {})
+                        damaged.set_authorizer(
+                            lambda action, operation, *_:
+                            sqlite3.SQLITE_DENY
+                            if action == sqlite3.SQLITE_SAVEPOINT and operation == "ROLLBACK"
+                            else sqlite3.SQLITE_OK
+                        )
+                        raise ValueError("force nested rollback failure")
+                except ValueError:
+                    pass
+                with self.assertRaisesRegex(RuntimeError, "active transaction is aborted"):
+                    _ = self.brain.db.connection
+
+        with self.assertRaises(sqlite3.ProgrammingError):
+            damaged.execute("SELECT 1")
+        self.assertEqual(checkpoint(other, "aud"), before)
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) FROM journal WHERE action='nested_poison_probe'"
+        )[0], 0)
+
     def test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation(self):
         correction_id, replacement_id, object_id = self.corrected_evidence()
 
