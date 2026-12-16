@@ -17,7 +17,8 @@ from .authority import require_authority
 from .deployment import bind_company, verify_skill_release
 from .engine import DECISIONS, decision_kind, evaluate_decision
 from .intelligence import snapshot
-from .trust_boundary import verify_private_path, verify_database
+from .trust_boundary import (verify_private_path, verify_database, artifact_sequence_snapshot,
+                             attest_artifact_sequence)
 
 ROLES = {"operator", "reviewer", "auditor", "ai_operator"}
 POLICY_TABLES = {"inventory": "active_policy", "credit": "active_credit_policy"}
@@ -63,6 +64,7 @@ class Brain:
         try:
             if initialize:
                 with self.db.transaction() as connection:
+                    legacy_artifact_baseline = None
                     version = connection.execute("PRAGMA user_version").fetchone()[0]
                     migrations = {0: SCHEMA, 1: SCHEMA.with_name("schema_v2.sql"),
                                   2: SCHEMA.with_name("schema_v3.sql"),
@@ -82,16 +84,51 @@ class Brain:
                                   16: SCHEMA.with_name("schema_v17.sql"),
                                   17: SCHEMA.with_name("schema_v18.sql"),
                                   18: SCHEMA.with_name("schema_v19.sql"),
-                                  19: SCHEMA.with_name("schema_v20.sql")}
+                                  19: SCHEMA.with_name("schema_v20.sql"),
+                                  20: SCHEMA.with_name("schema_v21.sql")}
                     while version in migrations:
+                        if version == 19:
+                            legacy_rows = connection.execute(
+                                "SELECT id,issue_id,decision_id,kind,body FROM general_artifacts ORDER BY rowid"
+                            ).fetchall()
+                            legacy_artifact_baseline = fingerprint([
+                                "general-artifact-sequence/v1",
+                                [[index + 1, row["id"], row["issue_id"], row["decision_id"],
+                                  row["kind"], row["body"]] for index, row in enumerate(legacy_rows)]
+                            ])
+                            legacy_active_rows = connection.execute(
+                                "SELECT company,classification,lesson_id FROM active_issue_lessons "
+                                "ORDER BY company,classification"
+                            ).fetchall()
+                            legacy_active_baseline = fingerprint([
+                                [row["company"], row["classification"], row["lesson_id"]]
+                                for row in legacy_active_rows
+                            ])
                         self._apply_schema(connection, migrations[version])
                         if version == 8:
                             audit_integrity.initialize(connection)
                         version = connection.execute("PRAGMA user_version").fetchone()[0]
+                        if version == 20 and legacy_artifact_baseline is not None:
+                            migrated = artifact_sequence_snapshot(connection)
+                            if migrated["artifact_digest"] != legacy_artifact_baseline:
+                                raise ValueError("schema 20 artifact sequence differs from legacy artifact order")
+                            migrated_active_rows = connection.execute(
+                                "SELECT company,classification,lesson_id FROM active_issue_lessons "
+                                "ORDER BY company,classification"
+                            ).fetchall()
+                            migrated_active_baseline = fingerprint([
+                                [row["company"], row["classification"], row["lesson_id"]]
+                                for row in migrated_active_rows
+                            ])
+                            if migrated_active_baseline != legacy_active_baseline:
+                                raise ValueError("schema 20 migration changed active learning pointers")
+                    if version == 21:
+                        from_schema = 19 if legacy_artifact_baseline is not None else 20
+                        attest_artifact_sequence(connection, from_schema)
             else:
                 version = self.db.one("PRAGMA user_version")[0]
-            if version != 20:
-                raise ValueError(f"upgrade to independent schema 20 before opening this runtime (found {version})")
+            if version != 21:
+                raise ValueError(f"upgrade to independent schema 21 before opening this runtime (found {version})")
             if require_signed_evidence and version < 5:
                 raise ValueError("upgrade to schema 5 before enforcing signed evidence")
             bind_company(self, company, initialize)
