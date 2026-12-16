@@ -286,3 +286,14 @@ Dependency traversal now parses JSON-bearing object fields defensively: invalid 
 The package manifest entries for the reconciliation source and 02I test module were recalculated from their exact UTF-8 contents. No project test, generator, `--check`, CI, or merge was performed.
 
 **Status: SOURCE + TESTS AUTHORED — NOT RUN.**
+
+
+## 22. 02E dynamic-action route classification linkage — 2026-12-16
+
+The 02E inventory previously reconstructed registry rows independently and used generic labels such as `Caller action boundary` or `See transition actor guard`. That did not preserve the more specific source-derived role, handler chain, evidence-gate classification and transaction boundary already present in the 02G route catalog.
+
+The linkage now builds two separate exact indexes from the same 02G catalog: CLI public operations and dynamic action route IDs. Duplicate dynamic route IDs fail closed. For each management, workflow and reconciliation registry entry, 02E now resolves the corresponding 02G route and carries its handler chain, source reference, mechanism, required authority, evidence-gate label and transaction boundary into the inventory. An unmatched registry row remains explicitly UNRESOLVED; the linkage does not convert ACTION_SPECIFIC_REVIEW_REQUIRED into PASS or imply that route mapping proves the handler's complete business semantics.
+
+Two focused tests were authored for dynamic route metadata preservation and duplicate dynamic route rejection. No evidence generator, CSV/JSON output, `--check`, or test was run. Existing generated evidence artifacts remain snapshots from the earlier baseline until separately authorized generation.
+
+**Status: SOURCE + TESTS AUTHORED — NOT RUN.**
