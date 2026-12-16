@@ -118,60 +118,7 @@ def verify_database(connection):
                     or attestation["last_sequence"] != baseline["last_sequence"]
                     or len(attestation["learning_digest"]) != 64):
                 raise ValueError("artifact sequence migration attestation mismatch")
-            sequence_table = connection.execute(
-                "SELECT sql FROM sqlite_master WHERE type='table' AND name='general_artifact_sequence'"
-            ).fetchone()
-            sequence_ddl = " ".join(sequence_table["sql"].lower().split()) if sequence_table else ""
-            if ("sequence integer primary key autoincrement" not in sequence_ddl
-                    or "artifact_id text not null unique" not in sequence_ddl):
-                raise ValueError("durable artifact sequence table definition changed")
-            required_triggers = {
-                "general_artifact_sequence_append",
-                "general_artifact_sequence_no_replace",
-                "general_artifact_sequence_no_update",
-                "general_artifact_sequence_no_delete",
-                "general_artifact_sequence_attestation_no_update",
-                "general_artifact_sequence_attestation_no_delete",
-            }
-            trigger_rows = connection.execute(
-                "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN "
-                "('general_artifact_sequence_append','general_artifact_sequence_no_replace',"
-                "'general_artifact_sequence_no_update','general_artifact_sequence_no_delete',"
-                "'general_artifact_sequence_attestation_no_update','general_artifact_sequence_attestation_no_delete')"
-            ).fetchall()
-            trigger_sql = {row["name"]: " ".join(row["sql"].lower().split())
-                           for row in trigger_rows}
-            if set(trigger_sql) != required_triggers:
-                raise ValueError("artifact sequence protection triggers are missing")
-            required_fragments = {
-                "general_artifact_sequence_append": (
-                    "after insert on general_artifacts",
-                    "insert into general_artifact_sequence (artifact_id) values (new.id)",
-                ),
-                "general_artifact_sequence_no_replace": (
-                    "before insert on general_artifact_sequence",
-                    "raise(abort, 'general artifact sequence cannot be replaced')",
-                ),
-                "general_artifact_sequence_no_update": (
-                    "before update on general_artifact_sequence",
-                    "raise(abort, 'general artifact sequence is immutable')",
-                ),
-                "general_artifact_sequence_no_delete": (
-                    "before delete on general_artifact_sequence",
-                    "raise(abort, 'general artifact sequence is immutable')",
-                ),
-                "general_artifact_sequence_attestation_no_update": (
-                    "before update on general_artifact_sequence_attestation",
-                    "raise(abort, 'artifact sequence attestation is immutable')",
-                ),
-                "general_artifact_sequence_attestation_no_delete": (
-                    "before delete on general_artifact_sequence_attestation",
-                    "raise(abort, 'artifact sequence attestation is immutable')",
-                ),
-            }
-            if any(not all(fragment in trigger_sql[name] for fragment in fragments)
-                   for name, fragments in required_fragments.items()):
-                raise ValueError("artifact sequence protection trigger definition changed")
+            verify_artifact_sequence_structure(connection)
         except (KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
             raise TrustBoundaryError("durable artifact sequence verification failed") from exc
     if version >= 9:
@@ -308,34 +255,47 @@ def verify_artifact_sequence_structure(connection):
     table = connection.execute(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='general_artifact_sequence'"
     ).fetchone()
-    ddl = " ".join(table["sql"].lower().split()) if table else ""
-    if ("sequence integer primary key autoincrement" not in ddl
-            or "artifact_id text not null unique" not in ddl):
+    expected_table = (
+        "create table general_artifact_sequence ( sequence integer primary key autoincrement, "
+        "artifact_id text not null unique references general_artifacts(id) )"
+    )
+    actual_table = " ".join(table["sql"].lower().split()) if table else ""
+    if actual_table != expected_table:
         raise TrustBoundaryError("durable artifact sequence table definition changed")
     expected = {
         "general_artifact_sequence_append": (
-            "after insert on general_artifacts",
-            "insert into general_artifact_sequence (artifact_id) values (new.id)",
+            "create trigger general_artifact_sequence_append after insert on general_artifacts "
+            "begin insert into general_artifact_sequence (artifact_id) values (new.id); end"
         ),
         "general_artifact_sequence_no_replace": (
-            "before insert on general_artifact_sequence",
-            "raise(abort, 'general artifact sequence cannot be replaced')",
+            "create trigger general_artifact_sequence_no_replace before insert on general_artifact_sequence "
+            "when exists ( select 1 from general_artifact_sequence where artifact_id=new.artifact_id ) "
+            "or ( new.sequence > 0 and exists ( select 1 from general_artifact_sequence where sequence=new.sequence ) ) "
+            "begin select raise(abort, 'general artifact sequence cannot be replaced'); end"
         ),
         "general_artifact_sequence_no_update": (
-            "before update on general_artifact_sequence",
-            "raise(abort, 'general artifact sequence is immutable')",
+            "create trigger general_artifact_sequence_no_update before update on general_artifact_sequence "
+            "begin select raise(abort, 'general artifact sequence is immutable'); end"
         ),
         "general_artifact_sequence_no_delete": (
-            "before delete on general_artifact_sequence",
-            "raise(abort, 'general artifact sequence is immutable')",
+            "create trigger general_artifact_sequence_no_delete before delete on general_artifact_sequence "
+            "begin select raise(abort, 'general artifact sequence is immutable'); end"
+        ),
+        "general_artifact_sequence_attestation_no_replace": (
+            "create trigger general_artifact_sequence_attestation_no_replace "
+            "before insert on general_artifact_sequence_attestation "
+            "when exists ( select 1 from general_artifact_sequence_attestation where id=new.id ) "
+            "begin select raise(abort, 'artifact sequence attestation cannot be replaced'); end"
         ),
         "general_artifact_sequence_attestation_no_update": (
-            "before update on general_artifact_sequence_attestation",
-            "raise(abort, 'artifact sequence attestation is immutable')",
+            "create trigger general_artifact_sequence_attestation_no_update "
+            "before update on general_artifact_sequence_attestation "
+            "begin select raise(abort, 'artifact sequence attestation is immutable'); end"
         ),
         "general_artifact_sequence_attestation_no_delete": (
-            "before delete on general_artifact_sequence_attestation",
-            "raise(abort, 'artifact sequence attestation is immutable')",
+            "create trigger general_artifact_sequence_attestation_no_delete "
+            "before delete on general_artifact_sequence_attestation "
+            "begin select raise(abort, 'artifact sequence attestation is immutable'); end"
         ),
     }
     names = ",".join("'" + name + "'" for name in expected)
@@ -343,10 +303,7 @@ def verify_artifact_sequence_structure(connection):
         "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (" + names + ")"
     ).fetchall()
     actual = {row["name"]: " ".join(row["sql"].lower().split()) for row in rows}
-    if set(actual) != set(expected) or any(
-        not all(fragment in actual[name] for fragment in fragments)
-        for name, fragments in expected.items()
-    ):
+    if actual != expected:
         raise TrustBoundaryError("artifact sequence protection trigger definition changed")
     return True
 
