@@ -83,9 +83,12 @@ This is a first source port, not final acceptance. Before requesting test author
 7. Latest request semantics: confirm all legacy and current request event shapes and ensure malformed newer requests cannot be bypassed.
 8. Generation and receipt lifecycle: ensure generation events are transactionally emitted after output persistence and that each receipt is bound to the same latest request and manifest digest.
 9. Transaction manager: review outer COMMIT, nested RELEASE, rollback failure, wrapper close failure and direct-handle disposal paths.
-10. Historical data: confirm old requests without manifests remain unbound and cannot be silently upgraded.\n11. Cross-tenant malformed history: the lineage reader validates correction-event structure before it can always determine whether a malformed row belongs to another company. A malformed foreign-tenant correction may therefore fail closed for a current-tenant operation; refine attribution without allowing malformed current-tenant history to be skipped.\n12. Correction-event compatibility: `_effective_lineage` currently requires exactly one impact record for each established correction and the current contract marker. Verify this against the full retained journal history before considering backward compatibility closed.
+10. Historical data: confirm old requests without manifests remain unbound and cannot be silently upgraded.
+11. Cross-tenant malformed history: the lineage reader validates correction-event structure before it can always determine whether a malformed row belongs to another company. A malformed foreign-tenant correction may therefore fail closed for a current-tenant operation; refine attribution without allowing malformed current-tenant history to be skipped.
+12. Correction-event compatibility: `_effective_lineage` currently requires exactly one impact record for each established correction and the current contract marker. Verify this against the full retained journal history before considering backward compatibility closed.
 13. Calculation-owner enforcement is now explicit for snapshots and forecasts, but it has not been exercised against the full production-shaped dependency graph. The new test is authored only.
-14. Forecast subject structure and legacy forecast versions must be checked against every retained model/series contract before declaring company attribution complete.\n15. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
+14. Forecast subject structure and legacy forecast versions must be checked against every retained model/series contract before declaring company attribution complete.
+15. Authored test modules are copied from historical branches and may require import/path adaptation to the current test discovery conventions. They have not been run.
 
 ## 5. Safety status
 
