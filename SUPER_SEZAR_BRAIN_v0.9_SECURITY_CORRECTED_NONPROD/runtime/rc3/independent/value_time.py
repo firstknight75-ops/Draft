@@ -24,14 +24,17 @@ def utc_instant(value, field):
 
 
 def value_time_contract(period_start, period_end, effective_at, value_unit, value_basis):
-    supplied = (period_start is not None, period_end is not None, effective_at is not None,
-                value_unit is not None)
-    if any(supplied) and not all(supplied):
-        raise ValueError("period_start, period_end, effective_at and value_unit must be supplied together")
-    if not any(supplied):
-        if value_basis != VALUE_BASIS:
-            raise ValueError("unsupported monetary value basis")
+    temporal = (period_start is not None, period_end is not None, effective_at is not None)
+    if any(temporal) and not all(temporal):
+        raise ValueError("period_start, period_end and effective_at must be supplied together")
+    if value_basis != VALUE_BASIS:
+        raise ValueError("value_basis must be NET_INCREMENTAL_VALUE")
+    if not any(temporal):
+        if value_unit is not None and (not isinstance(value_unit, str) or not _CURRENCY.fullmatch(value_unit)):
+            raise ValueError("value_unit must be a three-letter uppercase currency code")
         return None
+    if not isinstance(value_unit, str) or not _CURRENCY.fullmatch(value_unit):
+        raise ValueError("value_unit must be a three-letter uppercase currency code")
     start = utc_instant(period_start, "period_start")
     end = utc_instant(period_end, "period_end")
     effective = utc_instant(effective_at, "effective_at")
