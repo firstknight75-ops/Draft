@@ -34,3 +34,14 @@ review, decision workflow, and management queue routes. This is a partial
 manual review only. It does not change the generated inventory's unresolved
 CLI fields, replace current-source regeneration, or establish behavioral
 acceptance.
+
+
+## Expanded handler-level semantics review
+
+The [02E handler semantics review](HANDLER_SEMANTICS_REVIEW.md) now includes
+the management lifecycle action matrix, filesystem outbox transaction semantics,
+and explicit limitations around at-least-once external publication. It also
+records why a direct-branch/dictionary-only scan falsely misses the special
+`event_submit` lambda and why prefix-dispatched families require separate
+inspection. This remains a partial source review; no generated classification
+has been promoted to PASS.
