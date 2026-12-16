@@ -99,3 +99,39 @@ The 02E workflow remains intentionally unchanged: its existing push trigger targ
 - Compare result: 27 commits ahead, 0 behind; merge base `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
 - PR #13: OPEN / DRAFT; 19 changed files; mergeable=true; mergeable_state=`clean`.
 - Documentation-only updates in this read-back added the migration exception to `BRANCHING.md` and corrected the reconciliation status report. No source tests or CI were run.
+
+## 11. 02E ↔ 02G source linkage and static review — 2026-12-16
+
+### 02E entry-point inventory enhancement
+
+The 02E generator now imports the 02G route catalog builder and cross-references every CLI contract operation against the exact dispatch map. Its inventory rows carry:
+- dispatch status (RESOLVED / UNRESOLVED);
+- exact handler expression and dispatch mechanism;
+- source reference;
+- the route catalog's transaction-boundary classification.
+
+The generator deliberately retains authorization, evidence applicability, and side-effect semantics as unresolved. CLI handler-level transaction semantics remain NOT_CLASSIFIED_AT_HANDLER_LEVEL; this is a route cross-reference, not a behavioral acceptance claim.
+
+Added:
+- `reports/prompt-02e/route_linkage.py`
+- `reports/prompt-02e/tests/test_route_linkage.py`
+
+Updated:
+- `reports/prompt-02e/evidence.py`
+- `reports/prompt-02e/ENTRYPOINT_DISCOVERY_METHODOLOGY.md`
+- `reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.md`
+- `reports/prompt-02g/README.md`
+
+The current-source CSV/JSON/Markdown evidence outputs have **not** been generated or checked. The 02E and 02G generator/tests/CI remain NOT RUN.
+
+### Static source review — 02F / 02H / 02I
+
+- **02F / Schema 18:** the migration chain maps version 17 to `schema_v18.sql`; the new receipt table is unique by request key, references the persisted decision, and rejects updates/deletes. The keyed recommendation path writes decision, journal event and receipt in one database transaction; replay validates scope, actor, request fingerprint, decision checksum and corresponding journal receipt. This is source inspection only; concurrency, migration and rollback tests remain NOT RUN.
+- **02H:** snapshot scope retains company, kind and non-evidence calculation inputs; forecast scope retains subject, series kind, training cutoff, window, model/publication and exact forecast days. Evidence identity references are excluded recursively. Scope mismatch is rejected before a review receipt is committed. Test execution remains NOT RUN.
+- **02I:** generation attestation is invoked from snapshot and forecast creation paths. It binds a newly generated output to the latest matching recalculation request and replacement evidence dependency; recording the recalculation additionally checks output kind, scope, journal ordering and single-record semantics. Concurrency and failure-path tests remain NOT RUN.
+
+These static findings do not constitute test results or independent acceptance. Historical compatibility and complete legacy-record coverage remain unverified.
+
+### Current evidence state
+
+02E remains PARTIAL. The route linkage closes a source-mapping weakness in the generator but does not close the operational entry-point classification, mutating-operation idempotency coverage, or the outstanding 599 NOT_TESTED combinations reported in the existing 02E baseline. No generated current-source evidence is claimed.
