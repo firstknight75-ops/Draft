@@ -13,12 +13,20 @@ def build_dispatch_index(repository_root, package_root):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     rows, summary = module.build_catalog(package_root)
-    index = {
-        row["public_operation"]: row
-        for row in rows
-        if row["route_family"] == "CLI" and row["public_operation"]
-    }
+    index = _index_cli_routes(rows)
     return index, summary
+
+
+def _index_cli_routes(rows):
+    index = {}
+    for row in rows:
+        if row["route_family"] != "CLI" or not row["public_operation"]:
+            continue
+        operation = row["public_operation"]
+        if operation in index:
+            raise ValueError(f"duplicate CLI dispatch route: {operation}")
+        index[operation] = row
+    return index
 
 
 def cli_route_fields(operation, dispatch_index):
