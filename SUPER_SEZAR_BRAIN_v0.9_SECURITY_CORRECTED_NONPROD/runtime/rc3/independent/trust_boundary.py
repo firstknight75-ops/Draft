@@ -79,8 +79,7 @@ def verify_database(connection):
     version = connection.execute("PRAGMA user_version").fetchone()[0]
     if version >= 8:
         # Backup/restore must preserve the immutable lesson lifecycle ledger and
-        # its mutable active index as one coherent state. SQLite's online backup
-        # preserves rowids, which are the ordering key used by Management._active.
+        # its mutable active index as one coherent state.
         from .management import Management
         try:
             pairs = connection.execute(
@@ -100,6 +99,34 @@ def verify_database(connection):
                 Management._active(connection, row["company"], row["classification"])
         except (KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
             raise TrustBoundaryError("learning publication/rollback recovery integrity check failed") from exc
+    if version >= 21:
+        try:
+            state = artifact_sequence_snapshot(connection)
+            attestation = connection.execute(
+                "SELECT * FROM general_artifact_sequence_attestation WHERE id=1"
+            ).fetchone()
+            if (attestation is None
+                    or attestation["artifact_count"] != state["artifact_count"]
+                    or attestation["artifact_digest"] != state["artifact_digest"]
+                    or attestation["learning_digest"] != state["learning_digest"]):
+                raise ValueError("artifact sequence attestation mismatch")
+            required_triggers = {
+                "general_artifact_sequence_append",
+                "general_artifact_sequence_no_update",
+                "general_artifact_sequence_no_delete",
+                "general_artifact_sequence_attestation_no_update",
+                "general_artifact_sequence_attestation_no_delete",
+            }
+            present = {row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN "
+                "('general_artifact_sequence_append','general_artifact_sequence_no_update',"
+                "'general_artifact_sequence_no_delete','general_artifact_sequence_attestation_no_update',"
+                "'general_artifact_sequence_attestation_no_delete')"
+            ).fetchall()}
+            if present != required_triggers:
+                raise ValueError("artifact sequence protection triggers are missing")
+        except (KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
+            raise TrustBoundaryError("durable artifact sequence verification failed") from exc
     if version >= 9:
         from . import audit_integrity
         audit_integrity.verify(connection)
@@ -170,3 +197,69 @@ def verify_database(connection):
 
 def verify_local(brain):
     return verify_database(brain.db.connection)
+
+
+def artifact_sequence_snapshot(connection):
+    """Validate and digest the durable artifact order and learning projection."""
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version < 20:
+        raise TrustBoundaryError("durable artifact sequence schema is required")
+    artifact_count = connection.execute("SELECT COUNT(*) FROM general_artifacts").fetchone()[0]
+    sequence_count = connection.execute("SELECT COUNT(*) FROM general_artifact_sequence").fetchone()[0]
+    missing = connection.execute(
+        "SELECT a.id FROM general_artifacts a LEFT JOIN general_artifact_sequence s "
+        "ON s.artifact_id=a.id WHERE s.artifact_id IS NULL LIMIT 1"
+    ).fetchone()
+    orphan = connection.execute(
+        "SELECT s.artifact_id FROM general_artifact_sequence s LEFT JOIN general_artifacts a "
+        "ON a.id=s.artifact_id WHERE a.id IS NULL LIMIT 1"
+    ).fetchone()
+    if artifact_count != sequence_count or missing is not None or orphan is not None:
+        raise TrustBoundaryError("durable artifact sequence is not a bijection")
+    rows = connection.execute(
+        "SELECT s.sequence,a.id,a.issue_id,a.decision_id,a.kind,a.body "
+        "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
+        "ORDER BY s.sequence"
+    ).fetchall()
+    ordered = [[row["sequence"], row["id"], row["issue_id"], row["decision_id"],
+                row["kind"], row["body"]] for row in rows]
+    artifact_digest = fingerprint(["general-artifact-sequence/v1", ordered])
+    pairs = connection.execute(
+        "SELECT company,classification FROM active_issue_lessons "
+        "UNION SELECT i.company,json_extract(a.body,'$.classification') "
+        "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+        "WHERE a.kind='LearningProposal/v1' "
+        "AND json_extract(a.body,'$.track')='issue_advisory/v1' "
+        "AND json_extract(a.body,'$.classification') IS NOT NULL "
+        "UNION SELECT i.company,json_extract(i.body,'$.classification') "
+        "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
+        "WHERE a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
+        "AND json_extract(i.body,'$.classification') IS NOT NULL "
+        "ORDER BY company,classification"
+    ).fetchall()
+    from .management import Management
+    learning = []
+    for pair in pairs:
+        active = Management._active(connection, pair["company"], pair["classification"])
+        learning.append([pair["company"], pair["classification"], active])
+    learning_digest = fingerprint(["learning-active-projection/v1", learning])
+    return {"artifact_count": artifact_count, "artifact_digest": artifact_digest,
+            "learning_digest": learning_digest}
+
+
+def attest_artifact_sequence(connection, from_schema):
+    state = artifact_sequence_snapshot(connection)
+    existing = connection.execute(
+        "SELECT id FROM general_artifact_sequence_attestation WHERE id=1"
+    ).fetchone()
+    if existing is not None:
+        raise TrustBoundaryError("artifact sequence migration attestation already exists")
+    from .util import now_iso
+    connection.execute(
+        "INSERT INTO general_artifact_sequence_attestation "
+        "(id,from_schema,artifact_count,artifact_digest,learning_digest,created_at) "
+        "VALUES (1,?,?,?,?,?)",
+        (from_schema, state["artifact_count"], state["artifact_digest"],
+         state["learning_digest"], now_iso()),
+    )
+    return state
