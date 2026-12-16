@@ -301,6 +301,38 @@ def calculation_scope(body, kind):
     return None
 
 
+def _calculation_company(conn, object_id, kind):
+    """Return the persisted calculation owner's company after verifying its content identity."""
+    if kind == "snapshot":
+        row = conn.execute(
+            "SELECT company,kind,body FROM intelligence_snapshots WHERE id=?", (object_id,)
+        ).fetchone()
+        if row is None:
+            raise ValueError("affected calculation snapshot is missing")
+        try:
+            body = json.loads(row["body"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("affected calculation snapshot is malformed") from exc
+        if (fingerprint(body) != object_id or body.get("company") != row["company"]
+                or not isinstance(row["company"], str) or not row["company"]):
+            raise ValueError("affected calculation snapshot identity or company mismatch")
+        return row["company"]
+    if kind == "forecast":
+        row = conn.execute("SELECT body FROM forecast_versions WHERE id=?", (object_id,)).fetchone()
+        if row is None:
+            raise ValueError("affected forecast is missing")
+        try:
+            body = json.loads(row["body"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("affected forecast is malformed") from exc
+        subject = body.get("subject") if isinstance(body, dict) else None
+        if (fingerprint(body) != object_id or not isinstance(subject, list) or not subject
+                or not isinstance(subject[0], str) or not subject[0]):
+            raise ValueError("affected forecast identity or company is malformed")
+        return subject[0]
+    raise ValueError("unsupported calculation object kind")
+
+
 def _calculation_inputs(body, kind):
     scope = calculation_scope(body, kind)
     if scope is None:
@@ -478,6 +510,8 @@ def _affected_calculations(conn, predecessors, company, pending_correction=None)
         body = json.loads(conn.execute(f"SELECT body FROM {table} WHERE id=?", (identifier,)).fetchone()[0])
         if fingerprint(body) != identifier:
             raise ValueError("affected calculation content does not match its identity")
+        if _calculation_company(conn, identifier, obj["kind"]) != company:
+            continue
         inputs = _calculation_inputs(body, obj["kind"])
         if inputs is None:
             continue
@@ -499,6 +533,8 @@ def _input_manifest(conn, body, kind, correction_id, object_id, impact):
     if inputs is None:
         raise ValueError("unsupported recalculation input manifest")
     if kind == "forecast":
+        if not inputs.get("subject") or inputs["subject"][0] != impact["company"]:
+            raise ValueError("forecast company does not match correction company")
         history = inputs["history"]
         if not isinstance(history, list):
             raise ValueError("malformed forecast evidence history")
@@ -969,7 +1005,12 @@ class Reconciliation:
                   "authorization_reference": result["authorization_reference"],
                   "correction_reason": result["rationale"], "disposition": result["state"]}
         self.brain.event(conn, actor, "evidence_correction", correction, detail)
-        affected = {obj["object_id"]: obj for obj in dependencies(conn, old)}
+        affected = {}
+        for obj in dependencies(conn, old):
+            if obj["kind"] in {"snapshot", "forecast"}:
+                if _calculation_company(conn, obj["object_id"], obj["kind"]) != item["company"]:
+                    continue
+            affected[obj["object_id"]] = obj
         if new and old:
             affected.update(_affected_calculations(conn, set(old), item["company"], {
                 "correction_id": correction, "company": item["company"],
