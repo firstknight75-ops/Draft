@@ -212,6 +212,7 @@ class Scheduling(Intelligence):
             if opportunity_node_budget is not None:
                 policy_definition["opportunity_node_budget"] = opportunity_node_budget
             if portfolio_snapshot_id is not None:
+                require_current_snapshot(conn, portfolio_snapshot_id)
                 portfolio = self.read(actor, portfolio_snapshot_id)
                 if (portfolio["kind"] != "portfolio/v1" or portfolio["company"] != company
                         or not portfolio["result"].get("allocation_eligible")
