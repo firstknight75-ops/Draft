@@ -27,7 +27,7 @@ class Rc3Database:
             raise RuntimeError("SQLite 3.31.0 or newer is required for trusted_schema enforcement")
         try:
             row = connection.execute(
-                "SELECT json_valid('{}'), json_extract('{\\"value\\":1}', '$.value'), "
+                "SELECT json_valid('{}'), json_extract('[1]', '$[0]'), "
                 "(SELECT value FROM json_each('[1]'))"
             ).fetchone()
         except sqlite3.DatabaseError as exc:
