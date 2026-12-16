@@ -1607,6 +1607,32 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {"operation": {"enum": ["portfolio_evaluate", "conflict_evaluate"]}},
+            "required": ["operation"]
+          },
+          "then": {
+            "required": ["input"],
+            "properties": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "period_start": {"type": "string", "format": "date-time"},
+                  "period_end": {"type": "string", "format": "date-time"},
+                  "effective_at": {"type": "string", "format": "date-time"},
+                  "value_unit": {"type": "string", "pattern": "^[A-Z]{3}$"},
+                  "value_basis": {"const": "NET_INCREMENTAL_VALUE"}
+                },
+                "dependentRequired": {
+                  "period_start": ["period_end", "effective_at"],
+                  "period_end": ["period_start", "effective_at"],
+                  "effective_at": ["period_start", "period_end"]
+                }
+              }
+            }
+          }
         }
       ]
     },
