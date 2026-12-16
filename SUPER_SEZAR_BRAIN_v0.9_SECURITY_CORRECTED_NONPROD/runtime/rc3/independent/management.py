@@ -804,11 +804,41 @@ class Management:
         lesson = proposal["body"]
         if self._active(conn, issue["company"], lesson["classification"]) != proposal["id"]:
             raise ValueError("advisory lesson no longer active")
-        if lesson["replaces"]:
+        restored = lesson["replaces"]
+        restore_status = "NO_PREDECESSOR"
+        if restored:
+            try:
+                previous = self.artifact(conn, restored)
+                if (previous["kind"] != "LearningProposal/v1"
+                        or previous["body"].get("track") != "issue_advisory/v1"
+                        or previous["body"].get("classification") != lesson["classification"]):
+                    raise ValueError("previous lesson identity or classification mismatch")
+                previous_issue = self.issue(conn, previous["issue_id"])
+                if previous_issue["company"] != issue["company"]:
+                    raise ValueError("previous lesson belongs to another company")
+                previous_outcome, _ = self._learning_chain(conn, previous_issue, previous)
+                require_objects_current(conn, restored)
+                validate_evidence(self.brain, conn, previous_outcome["body"])
+                published = conn.execute(
+                    "SELECT 1 FROM general_artifacts WHERE issue_id=? AND kind='LearningPublication/v1' "
+                    "AND json_extract(body, '$.proposal_id')=? LIMIT 1",
+                    (previous["issue_id"], restored),
+                ).fetchone()
+                if published is None:
+                    raise ValueError("previous lesson has no publication record")
+            except (ValueError, PermissionError):
+                # A historical lesson remains immutable, but an invalid predecessor
+                # must never be reactivated by rollback.
+                restored = None
+                restore_status = "PREVIOUS_LESSON_NOT_CURRENT"
+            else:
+                restore_status = "PREVIOUS_LESSON_RESTORED"
+        if restored:
             conn.execute("UPDATE active_issue_lessons SET lesson_id=? WHERE company=? AND classification=?",
-                         (lesson["replaces"], issue["company"], lesson["classification"]))
+                         (restored, issue["company"], lesson["classification"]))
         else:
             conn.execute("DELETE FROM active_issue_lessons WHERE company=? AND classification=?",
                          (issue["company"], lesson["classification"]))
         return self._save(conn, issue, "LearningRollback/v1",
-                          {"proposal_id": proposal["id"], "restored": lesson["replaces"], "reviewer": actor})
+                          {"proposal_id": proposal["id"], "restored": restored,
+                           "restore_status": restore_status, "reviewer": actor})
