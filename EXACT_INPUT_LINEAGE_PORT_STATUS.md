@@ -705,6 +705,14 @@ Since `Brain.backup` verifies both the source and the SQLite online-backup desti
 
 The existing full-lifecycle backup/restore regression remains in place. The new test preserves an active lesson across backup/restore rather than testing only a post-rollback empty pointer.
 
+
+
+### Additional unresolved ordering risk — SQLite rowid is not a permanent sequence
+
+The online backup API preserves rowids in the backup copy, so the tested backup/restore path retains the current ordering. However, `general_artifacts.id` is a TEXT primary key, not an `INTEGER PRIMARY KEY`. SQLite does not guarantee that an implicit rowid remains stable across operations such as `VACUUM` for tables without an INTEGER PRIMARY KEY. Since `Management._active` (and `Management._latest`) currently use `ORDER BY rowid`, a database rebuild/VACUUM could reorder lifecycle history and make a valid long publication/rollback chain appear broken or, in an adverse ordering, be reconstructed incorrectly.
+
+This is not fixed by the current backup verifier. The safe architectural correction is an explicit immutable monotonic artifact/lifecycle sequence persisted in the schema and used by lifecycle reconstruction and latest-artifact selection, with a migration that backfills legacy rows deterministically and verifies the resulting chain before activation. The PR's current no-schema-change scope is preserved; this item remains an explicit blocker for durable recovery across database rebuilds and must not be represented as closed.
+
 ### Recovery boundaries and limitations
 
 - No dedicated restore CLI/API exists in the reviewed command dispatcher. The current regression restores the SQLite online-backup artifact into a private deployment directory and retains the matching principals/deployment configuration. A supported operator-facing restore workflow remains to be specified before production use.
