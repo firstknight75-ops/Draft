@@ -3,6 +3,7 @@ import json
 
 from rc3.util import now_iso
 from .data import stable
+from .authority import require_authority
 from .forecast import Forecasts
 from .operations import Cases
 from .reconciliation import Reconciliation
@@ -80,6 +81,9 @@ class TypedEventHandlers:
                 raise ValueError("open company-scoped data requirement not found")
             evidence = self.brain.evidence(conn, payload["evidence_id"], payload["evidence_kind"])
             self.brain.check_company(evidence["data"]["company"])
+            # A matching, current evidence record is not sufficient when the
+            # deployment requires registered source authority.
+            require_authority(self.brain, conn, evidence, payload["evidence_kind"])
             if requirement["evidence_kind"] != payload["evidence_kind"]:
                 raise ValueError("arrived evidence kind does not satisfy requirement")
             identity_fields = {"product": "product", "customer": "customer",
