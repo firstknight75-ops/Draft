@@ -108,15 +108,30 @@ class WorkflowInbox:
             ).fetchone())
 
     @staticmethod
-    def _wake_dependents(conn, completed_event_id):
+    def _resolve_dependents(conn, dependency_event_id):
+        # A terminal dependency can satisfy, or permanently contradict, the
+        # required state. Resolve only after considering the complete edge set.
         conn.execute(
-            "UPDATE workflow_inbox SET state='QUEUED',reason=NULL WHERE state='WAITING_FOR_DEPENDENCY' "
-            "AND reason='DEPENDENCY_NOT_SATISFIED' AND event_id IN "
-            "(SELECT event_id FROM event_dependencies WHERE dependency_id=?) "
-            "AND NOT EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
+            "UPDATE workflow_inbox SET state='BLOCKED',reason='DEPENDENCY_TERMINAL_MISMATCH' "
+            "WHERE state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED' "
+            "AND event_id IN (SELECT event_id FROM event_dependencies "
+            "WHERE dependency_id=? AND company=workflow_inbox.company) "
+            "AND EXISTS (SELECT 1 FROM event_dependencies d JOIN workflow_inbox dep "
             "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+            "AND d.company=workflow_inbox.company AND dep.company=d.company "
+            "AND dep.state IN ('COMPLETED','FAILED','CANCELLED') "
             "AND dep.state!=d.required_state)",
-            (completed_event_id,))
+            (dependency_event_id,))
+        conn.execute(
+            "UPDATE workflow_inbox SET state='QUEUED',reason=NULL "
+            "WHERE state='WAITING_FOR_DEPENDENCY' AND reason='DEPENDENCY_NOT_SATISFIED' "
+            "AND event_id IN (SELECT event_id FROM event_dependencies "
+            "WHERE dependency_id=? AND company=workflow_inbox.company) "
+            "AND NOT EXISTS (SELECT 1 FROM event_dependencies d LEFT JOIN workflow_inbox dep "
+            "ON dep.event_id=d.dependency_id WHERE d.event_id=workflow_inbox.event_id "
+            "AND d.company=workflow_inbox.company "
+            "AND (dep.event_id IS NULL OR dep.company!=d.company OR dep.state!=d.required_state))",
+            (dependency_event_id,))
 
     def step(self, actor):
         self.brain.require(actor, "auditor")
@@ -188,8 +203,8 @@ class WorkflowInbox:
             conn.execute("UPDATE workflow_inbox SET state=?,receipt=?,reason=?,attempts=attempts+1,"
                          "started_at=?,processed_at=? WHERE event_id=?",
                          (state, stable(receipt) if receipt else None, reason, now_iso(), now_iso(), row["event_id"]))
-            if state == "COMPLETED":
-                self._wake_dependents(conn, row["event_id"])
+            if state in ("COMPLETED", "FAILED", "CANCELLED"):
+                self._resolve_dependents(conn, row["event_id"])
             self.brain.event(conn, actor, "inbox_processed", row["event_id"],
                              {"sequence": row["sequence"], "state": state})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (row["event_id"],)).fetchone())
@@ -285,6 +300,7 @@ class WorkflowInbox:
                              "lease_expires_at=NULL,execution_key=? WHERE event_id=?",
                              (saved["receipt"], now.isoformat().replace("+00:00", "Z"),
                               execution_key, event_id))
+                self._resolve_dependents(conn, event_id)
                 return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?",
                                                   (event_id,)).fetchone())
             body = json.loads(row["request"])
@@ -330,7 +346,7 @@ class WorkflowInbox:
                          "processed_at=?,worker_id=NULL,attempt_id=NULL,lease_token=NULL,"
                          "lease_expires_at=NULL,execution_key=? WHERE event_id=?",
                          (encoded, now_iso(), execution_key, event_id))
-            self._wake_dependents(conn, event_id)
+            self._resolve_dependents(conn, event_id)
             self.brain.event(conn, actor, "inbox_worker_completed", event_id,
                              {"worker_id": worker_id, "attempt_id": row["attempt_id"],
                               "execution_key": execution_key})
@@ -354,6 +370,8 @@ class WorkflowInbox:
                 conn.execute("UPDATE workflow_inbox SET state=?,reason='LEASE_EXPIRED_RECOVERED',"
                              "worker_id=NULL,attempt_id=NULL,lease_token=NULL,lease_expires_at=NULL "
                              "WHERE event_id=?", (state, row["event_id"]))
+                if state == "FAILED":
+                    self._resolve_dependents(conn, row["event_id"])
                 recovered.append({"event_id": row["event_id"], "state": state})
             if recovered:
                 self.brain.event(conn, actor, "inbox_worker_recovery", self.brain.company,
@@ -435,6 +453,14 @@ class WorkflowInbox:
             conn.execute("UPDATE workflow_inbox SET state='QUEUED',receipt=NULL,reason=NULL,"
                          "worker_id=NULL,attempt_id=NULL,lease_token=NULL,lease_expires_at=NULL WHERE event_id=?",
                          (event_id,))
+            # A retried prerequisite is no longer terminal; dependent events
+            # blocked solely by its prior terminal mismatch must wait again.
+            conn.execute("UPDATE workflow_inbox SET state='WAITING_FOR_DEPENDENCY',"
+                         "reason='DEPENDENCY_NOT_SATISFIED' WHERE state='BLOCKED' "
+                         "AND reason='DEPENDENCY_TERMINAL_MISMATCH' AND event_id IN "
+                         "(SELECT event_id FROM event_dependencies WHERE dependency_id=? "
+                         "AND company=workflow_inbox.company)",
+                         (event_id,))
             self.brain.event(conn, actor, "inbox_retry", event_id, {"previous_state": row["state"]})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
 
@@ -448,6 +474,7 @@ class WorkflowInbox:
                 raise ValueError("event is not cancellable in its current state")
             conn.execute("UPDATE workflow_inbox SET state='CANCELLED',reason='CANCELLED_BY_AUDITOR' WHERE event_id=?",
                          (event_id,))
+            self._resolve_dependents(conn, event_id)
             self.brain.event(conn, actor, "inbox_cancel", event_id, {"previous_state": row["state"]})
             return self._result(conn.execute("SELECT * FROM workflow_inbox WHERE event_id=?", (event_id,)).fetchone())
 
