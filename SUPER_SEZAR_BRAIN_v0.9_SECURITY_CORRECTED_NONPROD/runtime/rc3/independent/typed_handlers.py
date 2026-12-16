@@ -110,23 +110,29 @@ class TypedEventHandlers:
             entity_type = payload.get("entity_type") or ""
             entity_id = payload.get("entity_id") or ""
             published = conn.execute(
-                "SELECT revision,snapshot_id FROM active_enterprise_context "
-                "WHERE company=? AND dimension=? AND entity_type=? AND entity_id=?",
+                "SELECT a.revision,a.snapshot_id,s.revision AS snapshot_revision "
+                "FROM active_enterprise_context a JOIN enterprise_context_snapshots s "
+                "ON s.company=a.company AND s.id=a.snapshot_id "
+                "WHERE a.company=? AND a.dimension=? AND a.entity_type=? AND a.entity_id=?",
                 (row["company"], payload["dimension"], entity_type, entity_id)).fetchone()
-            previous = conn.execute(
-                "SELECT MAX(revision) FROM context_revisions WHERE company=? AND dimension=? "
-                "AND entity_type=? AND entity_id=?",
-                (row["company"], payload["dimension"], entity_type, entity_id)).fetchone()[0] or 0
-            if published is not None and published["revision"] == payload["revision"]:
-                pass  # EnterpriseContext.publish committed this revision atomically.
-            else:
-                if payload["revision"] != previous + 1:
-                    raise ValueError("context revision must be the next contiguous revision")
-                conn.execute(
-                    "INSERT INTO context_revisions(company,dimension,entity_type,entity_id,revision,event_id,reason,created_at) "
-                    "VALUES(?,?,?,?,?,?,?,?)",
-                    (row["company"], payload["dimension"], entity_type, entity_id,
-                     payload["revision"], row["event_id"], payload.get("reason"), now_iso()))
+            if (published is None or published["revision"] != payload["revision"]
+                    or published["snapshot_revision"] != payload["revision"]):
+                raise ValueError("context version change must reference an actively published revision")
+            revision_record = conn.execute(
+                "SELECT 1 FROM context_revisions WHERE company=? AND dimension=? "
+                "AND entity_type=? AND entity_id=? AND revision=? AND event_id=?",
+                (row["company"], payload["dimension"], entity_type, entity_id,
+                 payload["revision"], published["snapshot_id"])).fetchone()
+            if revision_record is None:
+                raise ValueError("active context revision has no publication history")
+            publication = conn.execute(
+                "SELECT action FROM enterprise_context_events WHERE company=? AND snapshot_id=? "
+                "ORDER BY sequence DESC LIMIT 1",
+                (row["company"], published["snapshot_id"])).fetchone()
+            if publication is None or publication["action"] != "PUBLISHED":
+                raise ValueError("active context snapshot is not in published state")
+            # This event is notification-only: EnterpriseContext.publish owns the
+            # immutable revision history and active pointer. Never synthesize either here.
             # Invalidate only queued work explicitly bound to this exact context entity.
             rows = conn.execute(
                 "SELECT event_id,request FROM workflow_inbox WHERE company=? AND event_id!=? "
