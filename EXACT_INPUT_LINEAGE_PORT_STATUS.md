@@ -283,7 +283,7 @@ These cases extend the suite's producer coverage beyond the existing performance
 
 ### Correction-disposition source review
 
-The lineage resolver accepts only a unique, unambiguous chain. `RESOLVED` and `SUPERSEDED` corrections with a replacement advance the chain. `WITHDRAWN` and `REJECTED` corrections, or any correction without a usable replacement, terminate automatic recalculation with an explicit failure. Cycles, multiple competing edges, malformed impact ownership, missing evidence and ambiguous history are rejected. The separate `retain` disposition does not manufacture a replacement edge.
+The lineage resolver accepts only a unique, unambiguous chain. Historical correction journal records with a replacement and disposition `RESOLVED` or `SUPERSEDED` advance the chain. Correction records with `WITHDRAWN` or `REJECTED`, or without a usable replacement, terminate automatic recalculation. In the current public transition API, `supersede` creates a replacement correction; `withdraw` creates a correction without a replacement; `reject` rejects the challenger submission and preserves the existing evidence (it is not an evidence-withdrawal correction); `retain` likewise does not manufacture a replacement edge. Cycles, multiple competing edges, malformed impact ownership, missing evidence and ambiguous history are rejected.
 
 **Remaining review gap:** tests should explicitly exercise the public transition path for withdrawal and rejection when a previously affected calculation exists, proving that no later request/receipt can make the old evidence executable again. Existing source logic blocks these dispositions; public-path regression coverage is not yet demonstrated here.
 
@@ -294,3 +294,22 @@ The lineage resolver accepts only a unique, unambiguous chain. `RESOLVED` and `S
 - Forecast kind coverage: three accepted kinds, with newly authored recalculation cases for the two non-default kinds.
 - Correction disposition: source reviewed; public-path withdrawal/rejection regression cases remain to be authored.
 - Tests / CI: NOT RUN.
+
+
+## 10. Withdrawal classification defect corrected
+
+### Finding
+
+The public `withdraw` path creates an evidence-correction event with `replacement_id = null`. Before this change, impact classification marked every forecast and every supported snapshot kind as `RECALCULATION_REQUIRED`, regardless of whether a replacement existed. The later request path necessarily failed because a valid exact-input manifest cannot be built without replacement evidence. This exposed a misleading and non-completable workflow.
+
+### Source correction
+
+Impact classification now marks a forecast or supported snapshot as `RECALCULATION_REQUIRED` only when the correction has a non-null replacement evidence ID. A withdrawal with no replacement is classified `REVIEW_REQUIRED`, remains `review_required = true`, and may be acknowledged, but cannot enter the automatic recalculation request/receipt path. Historical calculation records remain retained.
+
+### Authored regression case (not run)
+
+Added `test_withdrawn_evidence_routes_affected_snapshot_to_human_review` to `test_02i_recalculation_lineage_r3.py`. It exercises the public transition path, verifies the affected snapshot is human-review-only, verifies a recalculation request is refused as outside scope, and verifies explicit acknowledgement remains available.
+
+### Current readiness
+
+This closes the source-level classification inconsistency for withdrawn evidence. It does not establish runtime behavior until the authored regression suite is run with explicit authorization. A matching forecast-withdrawal test remains desirable to ensure both output kinds share the same rule.
