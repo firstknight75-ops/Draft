@@ -931,6 +931,10 @@ class ManagementAcceptance(unittest.TestCase):
         connection.row_factory = sqlite3.Row
         self.addCleanup(connection.close)
         connection.execute(
+            "CREATE TABLE journal (sequence INTEGER PRIMARY KEY, action TEXT, reference TEXT, "
+            "details TEXT, recorded_at TEXT)"
+        )
+        connection.execute(
             "CREATE TABLE active_issue_lessons (company TEXT, classification TEXT, lesson_id TEXT, "
             "PRIMARY KEY(company, classification))"
         )
