@@ -203,5 +203,25 @@ class RecalculationScopeTests(unittest.TestCase):
                 )
 
 
+    def test_snapshot_scope_rejects_malformed_or_incomplete_envelopes(self):
+        valid = {
+            "company": "ACME",
+            "kind": "performance/v1",
+            "inputs": {"evidence_ids": ["e-1"], "dimensions": ["site"]},
+        }
+        malformed = (
+            None,
+            {},
+            {"company": "ACME", "kind": "performance/v1"},
+            {"company": "", "kind": "performance/v1", "inputs": {}},
+            {"company": "ACME", "kind": "", "inputs": {}},
+            {"company": "ACME", "kind": "performance/v1", "inputs": []},
+            {"company": "ACME", "kind": "performance/v1", "inputs": None},
+        )
+        self.assertIsNotNone(calculation_scope(valid, "snapshot"))
+        for body in malformed:
+            with self.subTest(body=body):
+                self.assertIsNone(calculation_scope(body, "snapshot"))
+
 if __name__ == "__main__":
     unittest.main()
