@@ -638,22 +638,27 @@ def _recalculation_review_details(row):
 
 
 def _recalculation_request_details(row, details=None):
-    """Validate request fields while keeping legacy requests explicitly unbound."""
+    """Validate current requests and classify older unbound requests without upgrading them."""
     details = _recalculation_review_details(row) if details is None else details
     if (details.get("action") != "request_recalculation"
-            or any(not isinstance(details.get(field), str) or not details[field]
-                   for field in ("object_id", "replacement_evidence_id"))
-            or details.get("output_kind") not in {"snapshot", "forecast"}):
+            or not isinstance(details.get("object_id"), str) or not details["object_id"]):
         raise ValueError("malformed recalculation request journal event")
     manifest = details.get("input_manifest")
     digest = details.get("input_manifest_sha256")
     if manifest is None:
-        if not isinstance(details.get("scope"), dict) or not details["scope"]:
-            raise ValueError("malformed recalculation request journal event")
-    elif (not isinstance(manifest, dict) or manifest.get("lineage_version") != 1
-          or not isinstance(digest, str) or fingerprint(manifest) != digest):
+        # Historical requests may predate the explicit replacement/kind/scope
+        # fields. They remain readable as unbound history, never as receipts.
+        if digest is not None:
+            raise ValueError("malformed legacy recalculation request journal event")
+        return details
+    if (not isinstance(details.get("replacement_evidence_id"), str)
+            or not details["replacement_evidence_id"]
+            or details.get("output_kind") not in {"snapshot", "forecast"}
+            or not isinstance(manifest, dict) or manifest.get("lineage_version") != 1
+            or not isinstance(digest, str) or fingerprint(manifest) != digest):
         raise ValueError("malformed recalculation input manifest")
     return details
+
 
 def _recalculation_generation_event(conn, version, request_sequence, correction_id, object_id,
                                      replacement, manifest_sha256=None):
