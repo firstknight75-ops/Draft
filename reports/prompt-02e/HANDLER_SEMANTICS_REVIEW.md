@@ -426,3 +426,24 @@ Required correction:
 
 **Status: SOURCE DEFECT IDENTIFIED — CORRECTION AND REGRESSION TEST NOT YET
 COMMITTED.** No tests, generators, `--check`, or CI were run.
+
+
+## 40. Causal predecessor recovery — source correction and regression coverage
+
+Added a transaction-scoped `_resolve_causal_dependents` routine alongside the
+existing explicit dependency resolver. When a predecessor becomes failed,
+cancelled, or blocked, eligible direct causal children are marked
+`BLOCKED / PREDECESSOR_FAILED`. When that predecessor completes, only children
+blocked for that reason are reconsidered; they return to `QUEUED` only if all
+explicit dependencies are already satisfied, otherwise they remain
+`WAITING_FOR_DEPENDENCY`.
+
+The resolver is wired into synchronous processing, worker success/failure,
+effect-ledger replay, lease exhaustion in both claim and recovery paths,
+retry-limit exhaustion during step, and cancellation. These transitions share
+the enclosing database transaction, so a worker claim cannot interleave between
+the predecessor state change and child reconciliation.
+
+Two regression tests were authored: predecessor failure → child blocked →
+predecessor retry → predecessor completion → child queued; and the same recovery
+while a separate explicit dependency remains unsatisfied. Tests have not been run.
