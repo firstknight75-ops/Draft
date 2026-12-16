@@ -388,3 +388,12 @@ Regression tests were authored for matching FAILED, matching CANCELLED, mismatch
 The terminal-resolution integration was extended to the durable worker paths as well: a worker execution failure now resolves dependents immediately, and lease expiry that exhausts the attempt limit does the same during claim-time recovery. This closes the distinction between the synchronous inbox step and the worker execution model. A dedicated worker-path regression test was added for a prerequisite whose required terminal state is `FAILED`.
 
 Source and test manifest digests were refreshed. These changes remain unexecuted and are not yet runtime-verified.
+
+
+### 38. Mixed causal/dependency cycle detection — 2026-12-16
+
+The dependency-cycle guard previously traversed only `event_dependencies`. A mixed cycle could therefore escape detection when one edge was a `causation_id`/`predecessor_id` relationship and the other was a declared state dependency. The recursive traversal now builds one prerequisite-edge relation from both sources and rejects a new dependency edge if its prerequisite closure reaches the dependent event. The edge insertion remains inside the typed event transaction, so a rejected cycle leaves no dependency row behind.
+
+A regression test was authored for the mixed-cycle shape: child causally follows parent, while a proposed dependency would make parent wait for child. Test not run.
+
+**Status: SOURCE + REGRESSION TEST + REVIEW RECORD UPDATED — NOT RUN.**
