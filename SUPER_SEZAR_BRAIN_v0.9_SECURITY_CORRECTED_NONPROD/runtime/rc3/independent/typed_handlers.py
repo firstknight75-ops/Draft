@@ -169,9 +169,14 @@ class TypedEventHandlers:
                 if dependent_id == row["event_id"]:
                     raise ValueError("dependency event cannot depend on itself")
                 dependent = conn.execute(
-                    "SELECT company FROM workflow_inbox WHERE event_id=?", (dependent_id,)).fetchone()
+                    "SELECT company,state,reason FROM workflow_inbox WHERE event_id=?",
+                    (dependent_id,)).fetchone()
                 if dependent is None or dependent["company"] != row["company"]:
                     raise ValueError("dependent event must exist in the same company")
+                if (dependent["state"] not in ("QUEUED", "WAITING_FOR_DEPENDENCY")
+                        or (dependent["state"] == "WAITING_FOR_DEPENDENCY"
+                            and dependent["reason"] != "DEPENDENCY_NOT_SATISFIED")):
+                    raise ValueError("dependent event must be pending before dependency changes")
                 if dependent_id == dependency_id:
                     raise ValueError("dependency cycle")
                 cycle = conn.execute(
