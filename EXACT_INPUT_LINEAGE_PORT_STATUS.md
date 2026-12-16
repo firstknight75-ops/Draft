@@ -252,3 +252,45 @@ Before test authorization, add or explicitly disposition:
 2. forecast recalculation coverage for `entity_observation`;
 3. repository-wide identification of any additional recalculation-eligible producers, including the actual producer (if any) for `market_intelligence/v1`;
 4. a documented decision on whether unsupported affected snapshots remain human-review-only in every correction disposition.
+
+
+## 9. Repository producer inventory and expanded authored coverage
+
+The earlier Section 8 producer note is refined by a repository-tree review and direct source inspection:
+
+| Producer / path | Output kind | Shared persistence path | Recalculation attestation |
+|---|---|---|---|
+| `Intelligence.performance()` | `performance/v1` | `intelligence.snapshot()` | Yes |
+| `Intelligence` strategic-scenario calculation | `strategic_scenario/v1` | `intelligence.snapshot()` | Yes |
+| `MarketIntelligence` operations (position, competitors, index, signals) | `market_intelligence/v1` | `market_intelligence._save()` → `intelligence.snapshot()` | Yes |
+| `Portfolio` decision portfolio | `portfolio/v1` | `intelligence.snapshot()` | Yes |
+| `Portfolio` outcome publication | `portfolio_outcome/v1` | `intelligence.snapshot()` | Yes, but automatic recalculation is intentionally unsupported |
+| `Scheduling` period schedule | `period_schedule/v1` | `intelligence.snapshot()` | Yes |
+| `Forecasts._create()` | forecast version | direct `forecast_versions` persistence | Yes |
+
+The shared snapshot helper inserts the immutable version and calls `attest_recalculation` inside the caller's transaction. Forecast uses its own persistence path and invokes the same attestation function in that transaction.
+
+`decision_learning_input/v1` is validated as an optional quality-input snapshot by the learning proposal path in `store.py`; this review did not find a producer for that kind in the inspected runtime source. It remains explicitly unsupported for automatic correction-driven recalculation. Do not infer a producer or typed evidence contract from the consumer-side validation alone.
+
+### New authored tests (not run)
+
+Added to `test_02i_recalculation_lineage_r3.py`:
+
+- `test_market_intelligence_producer_uses_exact_input_attestation`: creates a market-position snapshot, corrects one source observation, requests recalculation, generates a fresh snapshot through the market-intelligence producer, and records its receipt.
+- `test_forecast_recalculation_supports_business_and_entity_series`: exercises both non-default forecast series kinds, rejects a pre-request calculation as a stale receipt, then records a fresh post-request forecast.
+
+These cases extend the suite's producer coverage beyond the existing performance and demand-actual forecast flows. They are authored only; no execution result is claimed.
+
+### Correction-disposition source review
+
+The lineage resolver accepts only a unique, unambiguous chain. `RESOLVED` and `SUPERSEDED` corrections with a replacement advance the chain. `WITHDRAWN` and `REJECTED` corrections, or any correction without a usable replacement, terminate automatic recalculation with an explicit failure. Cycles, multiple competing edges, malformed impact ownership, missing evidence and ambiguous history are rejected. The separate `retain` disposition does not manufacture a replacement edge.
+
+**Remaining review gap:** tests should explicitly exercise the public transition path for withdrawal and rejection when a previously affected calculation exists, proving that no later request/receipt can make the old evidence executable again. Existing source logic blocks these dispositions; public-path regression coverage is not yet demonstrated here.
+
+### Readiness update
+
+- Producer inventory: materially expanded and direct source paths checked; no claim of proof for future or external producers.
+- Snapshot kind coverage: five explicit contracts; two explicitly excluded.
+- Forecast kind coverage: three accepted kinds, with newly authored recalculation cases for the two non-default kinds.
+- Correction disposition: source reviewed; public-path withdrawal/rejection regression cases remain to be authored.
+- Tests / CI: NOT RUN.
