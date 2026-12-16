@@ -249,6 +249,27 @@ def calculation_scope(body, kind):
     return None
 
 
+def _has_recalculation_generation(conn, version, request_sequence, correction_id, object_id, replacement):
+    """Validate persisted generation receipts before treating one as an attestation."""
+    for event in events(conn, "recalculation_generated", version):
+        try:
+            details = json.loads(event["details"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("malformed recalculation generation journal event") from exc
+        if (not isinstance(details, dict)
+                or type(details.get("request_sequence")) is not int
+                or details["request_sequence"] < 1
+                or any(not isinstance(details.get(field), str) or not details[field]
+                       for field in ("correction_id", "object_id", "replacement_evidence_id"))):
+            raise ValueError("malformed recalculation generation journal event")
+        if (details["request_sequence"] == request_sequence
+                and details["correction_id"] == correction_id
+                and details["object_id"] == object_id
+                and details["replacement_evidence_id"] == replacement):
+            return True
+    return False
+
+
 def attest_recalculation(brain, conn, actor, kind, version, body):
     """Record actual calculation against pending requests without changing content IDs."""
     requests = conn.execute(
@@ -272,8 +293,8 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
                    for item in dependencies(conn, [replacement])):
             continue
         request_sequence = row["sequence"]
-        if not any(json.loads(event["details"])["request_sequence"] == request_sequence
-                   for event in events(conn, "recalculation_generated", version)):
+        if not _has_recalculation_generation(
+                conn, version, request_sequence, key[0], key[1], replacement):
             brain.event(conn, actor, "recalculation_generated", version, {
                 "request_sequence": request_sequence, "correction_id": key[0], "object_id": key[1],
                 "replacement_evidence_id": replacement,
