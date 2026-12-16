@@ -511,6 +511,63 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertEqual(output["replacement_output_id"], new["version"])
 
 
+    def test_forecast_recalculation_supports_business_and_entity_series(self):
+        forecasts = Forecasts(self.brain)
+        cases = ("business_actual", "entity_observation")
+        for kind in cases:
+            with self.subTest(series_kind=kind):
+                days = [f"2026-12-{index:02d}" for index in range(1, 6)]
+
+                def ingest(day, value, source):
+                    if kind == "business_actual":
+                        row = {"company": "ACME", "product": "P-" + kind, "day": day,
+                               "metric": "sales_units", "unit": "each", "units": value}
+                    else:
+                        row = {"company": "ACME", "entity_type": "warehouse", "entity_id": "W-" + kind,
+                               "day": day, "observed_at": day + "T12:00:00Z",
+                               "metric": "throughput", "unit": "cases", "currency": "NONE",
+                               "observed_value": value}
+                    return self.brain.ingest(
+                        "op", kind, source, [row], {key: key for key in row}, "2026-12-13"
+                    )
+
+                originals = [ingest(day, "10", "original-" + kind)["records"][0]["id"] for day in days]
+                original_forecast = forecasts.create("op", originals, 2, 2, kind=kind)
+                conflict = ingest(days[2], "20", "challenger-" + kind)["records"][0]
+                self.assertIsNotNone(conflict["conflict_id"])
+                conflict_id = conflict["conflict_id"]
+                self.service.transition("rev", conflict_id, "review-" + kind, "review",
+                                        "Reviewed", "AUTH", 0)
+                selection = self.service.read("aud", conflict_id)["submissions"][0]["submission_id"]
+                correction = self.service.transition(
+                    "aud", conflict_id, "correct-" + kind, "supersede", "Corrected", "AUTH", 1,
+                    effective_at=days[2] + "T00:00:00Z", selection=selection,
+                )
+                corrected = list(originals)
+                corrected[2] = correction["replacement_id"]
+
+                # A calculation created before the request cannot satisfy that later request.
+                pre_request = forecasts.create("op", corrected, 2, 2, kind=kind)
+                self.service.review_impact(
+                    "rev", correction["correction_id"], "request-" + kind,
+                    original_forecast["version"], "request_recalculation", "AUTH",
+                )
+                with self.assertRaisesRegex(ValueError, "after the latest"):
+                    self.service.review_impact(
+                        "rev", correction["correction_id"], "stale-receipt-" + kind,
+                        original_forecast["version"], "record_recalculation", "AUTH",
+                        pre_request["version"],
+                    )
+
+                fresh = forecasts.create("op", corrected, 2, 2, kind=kind)
+                receipt = self.service.review_impact(
+                    "rev", correction["correction_id"], "fresh-receipt-" + kind,
+                    original_forecast["version"], "record_recalculation", "AUTH",
+                    fresh["version"],
+                )
+                self.assertEqual(receipt["replacement_output_id"], fresh["version"])
+                self.assertEqual(fresh.get("series_kind"), kind)
+
     def test_typed_evidence_locations_cover_supported_snapshot_contracts(self):
         cases = [
             ("performance/v1", {"evidence_ids": ["p1", "p2"]}, [
