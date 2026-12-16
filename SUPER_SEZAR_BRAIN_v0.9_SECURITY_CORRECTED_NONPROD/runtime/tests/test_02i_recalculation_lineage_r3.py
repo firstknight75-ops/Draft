@@ -511,6 +511,34 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertEqual(output["replacement_output_id"], new["version"])
 
 
+    def test_withdrawn_evidence_routes_affected_snapshot_to_human_review(self):
+        original = self.ingest()
+        snapshot = Intelligence(self.brain).performance("aud", "ACME", [original["id"]], ["site"])
+        conflict = self.ingest(revenue="120", source="withdraw-challenger")
+        conflict_id = conflict["conflict_id"]
+        self.service.transition("rev", conflict_id, "withdraw-review", "review",
+                                "Reviewed", "AUTH", 0)
+        correction = self.service.transition(
+            "aud", conflict_id, "withdraw-correction", "withdraw", "Evidence withdrawn",
+            "AUTH", 1, effective_at=self.day + "T00:00:00Z",
+        )
+        self.assertIsNone(correction["replacement_id"])
+        impact = self.service.impacts("aud", correction["correction_id"])
+        affected = next(item for item in impact["objects"] if item["object_id"] == snapshot["version"])
+        self.assertEqual(affected["classification"], "REVIEW_REQUIRED")
+        self.assertFalse(affected["recalculation_required"])
+        self.assertTrue(affected["review_required"])
+        with self.assertRaisesRegex(ValueError, "outside the applicable review scope"):
+            self.service.review_impact(
+                "rev", correction["correction_id"], "withdraw-request", snapshot["version"],
+                "request_recalculation", "AUTH",
+            )
+        acknowledged = self.service.review_impact(
+            "rev", correction["correction_id"], "withdraw-acknowledge", snapshot["version"],
+            "acknowledge", "AUTH",
+        )
+        self.assertEqual(acknowledged["action"], "acknowledge")
+
     def test_market_intelligence_producer_uses_exact_input_attestation(self):
         from rc3.independent.market_intelligence import MarketIntelligence
 
