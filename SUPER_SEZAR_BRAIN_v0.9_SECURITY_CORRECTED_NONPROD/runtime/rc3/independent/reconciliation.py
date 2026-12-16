@@ -249,8 +249,28 @@ def calculation_scope(body, kind):
     return None
 
 
-def _has_recalculation_generation(conn, version, request_sequence, correction_id, object_id, replacement):
-    """Validate persisted generation receipts before treating one as an attestation."""
+def _recalculation_request_details(row):
+    """Parse and validate one persisted recalculation request before using it."""
+    try:
+        details = json.loads(row["details"])
+    except (TypeError, ValueError) as exc:
+        raise ValueError("malformed recalculation request journal event") from exc
+    if (not isinstance(details, dict)
+            or details.get("action") != "request_recalculation"
+            or any(not isinstance(details.get(field), str) or not details[field]
+                   for field in ("object_id", "replacement_evidence_id"))
+            or details.get("output_kind") not in {"snapshot", "forecast"}
+            or not isinstance(details.get("scope"), dict)
+            or not details["scope"]
+            or type(row["sequence"]) is not int
+            or row["sequence"] < 1
+            or not isinstance(row["reference"], str) or not row["reference"]):
+        raise ValueError("malformed recalculation request journal event")
+    return details
+
+
+def _recalculation_generation_event(conn, version, request_sequence, correction_id, object_id, replacement):
+    """Return only a structurally valid, identity-matched post-request generation receipt."""
     for event in events(conn, "recalculation_generated", version):
         try:
             details = json.loads(event["details"])
@@ -262,12 +282,19 @@ def _has_recalculation_generation(conn, version, request_sequence, correction_id
                 or any(not isinstance(details.get(field), str) or not details[field]
                        for field in ("correction_id", "object_id", "replacement_evidence_id"))):
             raise ValueError("malformed recalculation generation journal event")
-        if (details["request_sequence"] == request_sequence
+        if (event["sequence"] > request_sequence
+                and details["request_sequence"] == request_sequence
                 and details["correction_id"] == correction_id
                 and details["object_id"] == object_id
                 and details["replacement_evidence_id"] == replacement):
-            return True
-    return False
+            return event
+    return None
+
+
+def _has_recalculation_generation(conn, version, request_sequence, correction_id, object_id, replacement):
+    return _recalculation_generation_event(
+        conn, version, request_sequence, correction_id, object_id, replacement
+    ) is not None
 
 
 def attest_recalculation(brain, conn, actor, kind, version, body):
@@ -281,13 +308,13 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
     if scope is None:
         return
     for row in requests:
-        details = json.loads(row["details"])
+        details = _recalculation_request_details(row)
         key = row["reference"], details["object_id"]
         if key in seen:
             continue
         seen.add(key)
-        replacement = details.get("replacement_evidence_id")
-        if not replacement or details.get("output_kind") != kind or details.get("scope") != scope:
+        replacement = details["replacement_evidence_id"]
+        if details["output_kind"] != kind or details["scope"] != scope:
             continue
         if not any(item["object_id"] == version and item["kind"] == kind
                    for item in dependencies(conn, [replacement])):
@@ -559,12 +586,17 @@ class Reconciliation:
 
     @staticmethod
     def _latest_recalculation_request(conn, correction_id, object_id):
-        return conn.execute(
-            "SELECT sequence FROM journal WHERE action='evidence_impact_review' AND reference=? "
-            "AND json_extract(details, '$.object_id')=? "
-            "AND json_extract(details, '$.action')='request_recalculation' ORDER BY sequence DESC LIMIT 1",
-            (correction_id, object_id),
-        ).fetchone()
+        rows = conn.execute(
+            "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' "
+            "AND reference=? AND json_extract(details, '$.action')='request_recalculation' ORDER BY sequence DESC",
+            (correction_id,),
+        )
+        latest = None
+        for row in rows:
+            details = _recalculation_request_details(row)
+            if details["object_id"] == object_id and latest is None:
+                latest = row
+        return latest
 
     def review_impact(self, actor, correction_id, request_id, object_id, action, authorization_reference,
                       replacement_output_id=None):
@@ -608,9 +640,9 @@ class Reconciliation:
                 newer_scope = calculation_scope(newer, obj["kind"])
                 if prior_scope is None or prior_scope != newer_scope:
                     raise ValueError("replacement output must match calculation scope")
-                generated = next((row for row in events(conn, "recalculation_generated", replacement_output_id)
-                                  if row["sequence"] > latest["sequence"] and
-                                  json.loads(row["details"])["request_sequence"] == latest["sequence"]), None)
+                generated = _recalculation_generation_event(
+                    conn, replacement_output_id, latest["sequence"], correction_id, object_id, replacement
+                )
                 if generated is None:
                     raise ValueError("replacement output must be generated after the latest recalculation request")
                 if any(item.get("request_sequence") == latest["sequence"]
