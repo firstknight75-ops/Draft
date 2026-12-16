@@ -875,6 +875,49 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(blocked["state"], "BLOCKED")
         self.assertEqual(blocked["reason"], "DEPENDENCY_TERMINAL_MISMATCH")
 
+    def test_dependency_added_after_terminal_mismatch_blocks_immediately_and_cannot_retry(self):
+        from unittest.mock import patch
+        from rc3.independent.typed_handlers import TypedEventHandlers
+        prerequisite=self.envelope(event_id="late-terminal-prerequisite",event_type="DataRequired",idempotency_key="late-terminal-prerequisite-key",
+            payload={"requirement_id":"REQ-LATE-TERMINAL","entity_type":"product","entity_id":"P-LATE-TERMINAL","evidence_kind":"demand_actual","details":{}})
+        dependent=self.envelope(event_id="late-terminal-dependent",event_type="DataRequired",idempotency_key="late-terminal-dependent-key",
+            payload={"requirement_id":"REQ-LATE-DEPENDENT","entity_type":"product","entity_id":"P-LATE-DEPENDENT","evidence_kind":"demand_actual","details":{}})
+        self.inbox.enqueue_typed("operator",prerequisite);self.inbox.enqueue_typed("operator",dependent)
+        with patch.object(TypedEventHandlers,"execute",side_effect=ValueError("forced terminal failure")):
+            failed=self.inbox.step("auditor")
+        self.assertEqual(failed["event_id"],"late-terminal-prerequisite");self.assertEqual(failed["state"],"FAILED")
+        edge=self.envelope(event_id="late-terminal-edge",event_type="DependencyChanged",idempotency_key="late-terminal-edge-key",
+            actor_id="reviewer",priority=0,payload={"dependency_id":"late-terminal-prerequisite","dependent_event_id":"late-terminal-dependent","status":"COMPLETED"})
+        self.inbox.enqueue_typed("reviewer",edge);self.assertEqual(self.inbox.step("auditor")["state"],"COMPLETED")
+        blocked=self.inbox.status("auditor","late-terminal-dependent")
+        self.assertEqual(blocked["state"],"BLOCKED");self.assertEqual(blocked["reason"],"DEPENDENCY_TERMINAL_MISMATCH")
+        with self.assertRaisesRegex(ValueError,"terminal explicit dependency"):self.inbox.retry("auditor","late-terminal-dependent")
+        self.assertEqual(self.inbox.status("auditor","late-terminal-dependent")["state"],"BLOCKED")
+
+    def test_causal_recovery_preserves_terminal_explicit_dependency_conflict(self):
+        from unittest.mock import patch
+        from rc3.independent.typed_handlers import TypedEventHandlers
+        parent=self.envelope(event_id="mixed-parent",event_type="DataRequired",idempotency_key="mixed-parent-key",
+            payload={"requirement_id":"REQ-MIXED-PARENT","entity_type":"product","entity_id":"P-MIXED-PARENT","evidence_kind":"demand_actual","details":{}})
+        child=self.envelope(event_id="mixed-child",event_type="DataRequired",idempotency_key="mixed-child-key",causation_id="mixed-parent",
+            payload={"requirement_id":"REQ-MIXED-CHILD","entity_type":"product","entity_id":"P-MIXED-CHILD","evidence_kind":"demand_actual","details":{}})
+        other=self.envelope(event_id="mixed-other",event_type="DataRequired",idempotency_key="mixed-other-key",
+            payload={"requirement_id":"REQ-MIXED-OTHER","entity_type":"product","entity_id":"P-MIXED-OTHER","evidence_kind":"demand_actual","details":{}})
+        for event in (parent,child,other):self.inbox.enqueue_typed("operator",event)
+        with patch.object(TypedEventHandlers,"execute",side_effect=ValueError("forced other failure")):
+            self.assertEqual(self.inbox.step("auditor")["state"],"FAILED")
+        edge=self.envelope(event_id="mixed-edge",event_type="DependencyChanged",idempotency_key="mixed-edge-key",actor_id="reviewer",priority=0,
+            payload={"dependency_id":"mixed-other","dependent_event_id":"mixed-child","status":"COMPLETED"})
+        self.inbox.enqueue_typed("reviewer",edge);self.assertEqual(self.inbox.step("auditor")["state"],"COMPLETED")
+        child_state=self.inbox.status("auditor","mixed-child")
+        self.assertEqual(child_state["state"],"BLOCKED");self.assertEqual(child_state["reason"],"DEPENDENCY_TERMINAL_MISMATCH")
+        self.assertEqual(self.inbox.retry("auditor","mixed-parent")["state"],"QUEUED")
+        claim=self.inbox.worker_claim("auditor","mixed-parent-recovery",30);self.assertEqual(claim["event_id"],"mixed-parent")
+        completed=self.inbox.worker_process("auditor",claim["event_id"],claim["worker_id"],claim["lease_token"])
+        self.assertEqual(completed["state"],"COMPLETED")
+        child_state=self.inbox.status("auditor","mixed-child")
+        self.assertEqual(child_state["state"],"BLOCKED");self.assertEqual(child_state["reason"],"DEPENDENCY_TERMINAL_MISMATCH")
+
     def test_cancelled_dependency_wakes_cancelled_state_requirement(self):
         prerequisite = self.envelope(
             event_id="cancel-prerequisite", event_type="DataRequired",
