@@ -13,6 +13,13 @@ spec = importlib.util.spec_from_file_location("baseline", BASE / "matrix.py")
 baseline = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(baseline)
 CHECK = "--check" in sys.argv
+from route_linkage import build_dispatch_index, cli_route_fields
+
+DISPATCH_INDEX, DISPATCH_SUMMARY = build_dispatch_index(REPORT.parents[1], ROOT)
+ROUTE_DEFAULTS = {
+    "dispatch_status": "NOT_APPLICABLE", "dispatch_handler": "", "dispatch_mechanism": "",
+    "dispatch_source": "", "dispatch_transaction_boundary": "NOT_CLASSIFIED",
+}
 
 
 def emit(name, content):
@@ -46,6 +53,7 @@ for path, tree in trees.items():
             inventory.append(dict(
                 id=f"{path}:{owner}{node.name}", source=f"{path}:{node.lineno}",
                 classification="INTERNAL_CANDIDATE" if private else "PUBLIC_NAMED_CANDIDATE",
+                **ROUTE_DEFAULTS,
                 authority="UNRESOLVED", evidence_gate="UNRESOLVED",
                 transaction="UNRESOLVED", side_effect="UNRESOLVED", invocation="UNRESOLVED",
                 limitation="Candidate only; operational status and caller require review.",
@@ -60,11 +68,18 @@ operations = contract["$defs"]["request"]["properties"]["operation"]["enum"]
 if not operations:
     raise ValueError("CLI request enum not found")
 for op in operations:
-    inventory.append(dict(id=f"cli:{op}", source=f"{dispatch_path}:{cli_literals.get(op, dispatch.lineno)}",
-                          classification="CLI_DECLARED", authority="UNRESOLVED",
-                          evidence_gate="UNRESOLVED", transaction="UNRESOLVED",
-                          side_effect="UNRESOLVED", invocation="brain.cli/v1",
-                          limitation="Runtime literal located" if op in cli_literals else "Dynamic dispatch unresolved"))
+    dispatch = cli_route_fields(op, DISPATCH_INDEX)
+    route = DISPATCH_INDEX.get(op)
+    inventory.append(dict(
+        id=f"cli:{op}",
+        source=(dispatch["dispatch_source"] or f"{dispatch_path}:{dispatch.lineno}"),
+        classification="CLI_DECLARED",
+        **dispatch,
+        authority="UNRESOLVED", evidence_gate="UNRESOLVED", transaction="UNRESOLVED",
+        side_effect="UNRESOLVED", invocation="brain.cli/v1",
+        limitation=("Exact CLI dispatch cross-reference found; handler authorization/evidence/side-effect semantics remain separate"
+                    if route else "CLI declaration has no exact 02G dispatch mapping"),
+    ))
 
 registries = {"management.py": "STEPS", "workflow.py": "TRANSITIONS", "reconciliation.py": "TRANSITIONS"}
 for file, name in registries.items():
@@ -76,7 +91,7 @@ for file, name in registries.items():
         actions = value if isinstance(value, dict) else {action: value}
         for key, transition in actions.items():
             identity = f"{file}:{name}:{action}/{key}" if isinstance(value, dict) else f"{file}:{name}:{action}"
-            inventory.append(dict(id=identity, source=f"{path}:{node.lineno}", classification="DYNAMIC_ACTION",
+            inventory.append(dict(id=identity, source=f"{path}:{node.lineno}", classification="DYNAMIC_ACTION", **ROUTE_DEFAULTS,
                                   authority=transition[2] if isinstance(transition, tuple) else "See transition actor guard",
                                   evidence_gate="UNRESOLVED", transaction="Caller action boundary",
                                   side_effect=str(transition), invocation=name,
@@ -88,8 +103,12 @@ csv_file("OPERATIONAL_ENTRYPOINT_INVENTORY.csv", inventory)
 counts = Counter(row["classification"] for row in inventory)
 json_file("ENTRYPOINT_INVENTORY_VALIDATION.json", {
     "status": "PARTIAL", "runtime_files_scanned": len(files), "inventory_records": len(inventory),
-    "counts": dict(counts), "unresolved_cli_dispatch": sorted(set(operations) - cli_literals.keys()),
-    "limitation": "Candidates and aliases do not prove operational roles, entry-point completeness or action coverage.",
+    "counts": dict(counts),
+    "dispatch_catalog_status": DISPATCH_SUMMARY["status"],
+    "cli_dispatch_resolved": len(DISPATCH_INDEX),
+    "cli_dispatch_unresolved": sorted(set(operations) - set(DISPATCH_INDEX)),
+    "dispatch_catalog_limitation": DISPATCH_SUMMARY["limitation"],
+    "limitation": "Candidates and aliases do not prove operational roles, entry-point completeness, handler authorization, evidence applicability or action coverage.",
 })
 
 old = baseline.read(BASE / "CONSUMER_ELIGIBILITY_MATRIX.csv")
