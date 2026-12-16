@@ -778,3 +778,33 @@ A schema migration must backfill existing artifacts in a deterministic legacy or
 - Source review only. No tests, CI, migrations, generators, `--check`, VACUUM, database rebuild, or production database operation was run.
 - No schema migration was made in this pass because the current branch's additive RC3 database wrapper does not own the base schema bootstrap; a safe correction must be designed against the actual migration runner and existing deployed schema versions, not improvised in the application layer.
 - Learning lifecycle is **NOT ACCEPTED** until the explicit sequence migration, legacy backfill, replay validation, and authorized regression execution are completed.
+
+
+## 21. Permanent artifact sequence migration — design completed
+
+**Review date:** 2026-12-16  
+**Status:** DESIGN DOCUMENTED — SCHEMA 20 FOUNDATION IDENTIFIED — APPLICATION CUTOVER NOT IMPLEMENTED — NO TESTS RUN.
+
+### Important source correction
+
+Further inspection found that the current branch already contains schema 20's `general_artifact_sequence` table, AUTOINCREMENT sequence, legacy `rowid` backfill, AFTER INSERT allocator trigger, and no-update/no-delete triggers. The earlier Section 20 wording that a sequence table still needed to be introduced is superseded: the table exists. The unresolved defect is that management readers still use `rowid` and do not consume the persisted sequence.
+
+### Design decision
+
+Use the existing `general_artifact_sequence` as the sole chronology source for every `general_artifacts` reader. Do not create a parallel sequence or renumber schema-20 values.
+
+The design is recorded in `LEARNING_SEQUENCE_MIGRATION_DESIGN.md` and specifies:
+- schema 21 adoption/validation and immutable migration attestation;
+- exact artifact-stream and learning-state equivalence proofs;
+- separate paths for live pre-schema-20 databases and databases already at schema 20;
+- conversion of `_active`, `_latest`, history and execution-result selectors;
+- fail-closed handling for missing/orphaned mappings, broken chains, pointer drift and altered triggers;
+- regression coverage including long publication/rollback chains, concurrent inserts, backup/restore, VACUUM and table-rebuild simulation.
+
+### Evidence limitation
+
+For a database already at schema 20 without an independently retained pre-migration export/attestation, schema 21 can verify the persisted sequence's integrity and its agreement with the current learning ledger/index. It cannot manufacture an independent pre-schema-20 snapshot after the fact. The migration report must state this limitation rather than overclaim a before/after proof.
+
+### Execution boundary
+
+No schema migration, source reader cutover, tests, CI, VACUUM, table rebuild, or database operation was performed. This pass is a design and source-inspection result only. Implementation remains pending; learning lifecycle ordering remains NOT ACCEPTED.
