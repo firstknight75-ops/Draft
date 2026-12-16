@@ -365,3 +365,30 @@ The review deliberately does not change generated CLI classifications from `UNRE
 - PR #13 was OPEN / DRAFT / unmerged; GitHub reported `mergeable=true`.
 - The branch compared as 100 commits ahead and 0 behind `dev`; merge base remained `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
 - GitHub reported 27 changed files at that read-back. The report update itself is a further documentation-only commit, so refresh branch counts/head before any promotion decision.
+
+
+## 29. Expanded 02E dispatch coverage and 02H/02I malformed-input coverage — 2026-12-16
+
+### 02E static CLI dispatch reconciliation
+
+Added `reports/prompt-02e/CLI_DISPATCH_COVERAGE.md`. Static source reconciliation maps all 100 operations declared in `brain.cli/v1` to direct branches, the generic operation map, evidence/detection prefix maps, or the special `event_submit` lambda. This closes the dispatch-name mapping exercise only. It does not establish handler-level authorization/evidence/transaction/side-effect acceptance for all 100 operations. The operational inventory links both this map and the expanded handler review.
+
+### Management lifecycle and outbox review
+
+Expanded `HANDLER_SEMANTICS_REVIEW.md` to cover all 16 management lifecycle actions and their role, evidence, revision and state guards. The filesystem outbox was examined directly: it uses immutable request IDs, canonical bytes, atomic hard-link publication, file and directory fsync, and same-content collision checks. Publication is not part of the SQLite atomic commit. The source supports retrying the same immutable request after interruption, but does not establish exactly-once consumption by an external executor. Consumer-side request-ID deduplication and crash-injection acceptance remain open.
+
+### 02H and 02I authored test additions
+
+- 02H: added malformed/incomplete snapshot-envelope cases to `test_02h_recalculation_scope.py`.
+- 02I: added malformed historical generation-receipt cases for boolean/zero sequence, blank object/replacement identifiers, missing fields, and non-JSON string payloads to `test_02i_recalculation_ordering.py`.
+- Targeted SHA-256 read-back for both modified test files matches the current `SHA256SUMS` entries.
+
+**Execution boundary:** these are authored tests only. No tests, generators, `--check`, or CI were run.
+
+### GitHub read-back before this report-only commit
+
+- PR #13: OPEN / DRAFT / unmerged; GitHub reported `mergeable=false` (reason not established).
+- Head SHA: `0d774cc1a95d6ad936f8eb44b62c61452be106ca`.
+- Compare against `dev`: 107 ahead / 0 behind; merge base remains `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- Changed files: 29.
+- No changes to `dev`, `verify`, or `main`; no branch deletion/archive.
