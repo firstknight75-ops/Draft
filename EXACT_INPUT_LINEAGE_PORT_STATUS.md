@@ -863,3 +863,8 @@ The final source inventory is complete for the 39 independent runtime Python mod
 The final chronology-reader inventory across all 39 independent runtime Python modules is complete. All chronology-sensitive `general_artifacts` readers in `management.py`, `management_effectiveness.py`, and `portfolio.py` now use `general_artifact_sequence`. The only remaining `general_artifacts` `rowid` ordering in runtime code is the deliberate pre-migration capture in `store.py` at schema 19, used solely to prove that schema 20 backfills the same legacy order. No chronology-sensitive reader remains on `rowid`.
 
 The authored test additions now include both migration entry paths: schema 19 legacy backfill and schema 20 existing-ordinal adoption without renumbering. The schema-19 fixture also verifies that later append-only artifacts do not change the migration-time attested prefix. The schema-20 fixture preserves deliberately non-contiguous existing ordinals.
+
+
+### Section 22 migration atomicity hardening
+
+The migration attestation path now validates the sequence table DDL and the exact allocator/immutability trigger contracts before inserting the attestation, while the schema migration's outer transaction is still open. A missing or altered schema-20 sequence trigger therefore aborts the migration transaction rather than committing schema 21 and failing only during subsequent runtime open.
