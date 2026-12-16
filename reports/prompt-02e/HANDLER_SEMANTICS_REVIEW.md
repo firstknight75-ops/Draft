@@ -359,3 +359,14 @@ The registry currently declares 17 typed event kinds, while an older test still 
 The updated test's SHA-256 entry in the package manifest was refreshed from the exact UTF-8 content. The source and test remain unexecuted; this is a source/test consistency correction only.
 
 **Status: TEST DEFINITION + MANIFEST ENTRY UPDATED — NOT RUN.** No tests, generators, `--check`, or CI were executed.
+
+
+## 36. Multi-prerequisite readiness is evaluated as a complete set — 2026-12-16
+
+The typed `DependencyChanged` handler previously toggled a dependent event based only on the dependency in the current event. When a dependent was already waiting on an unsatisfied prerequisite, a later satisfied prerequisite could incorrectly move it back to `QUEUED` even though another prerequisite remained unsatisfied. The worker claim query would still prevent execution, but the persisted state and pending-work view became misleading.
+
+The handler now evaluates all dependency rows for the dependent event after each change. It remains `WAITING_FOR_DEPENDENCY` while any prerequisite is absent, cross-company, or not in its required state, and is re-queued only when the complete prerequisite set is satisfied. A regression test deliberately registers the unsatisfied dependency first and the satisfied dependency second, asserting that the dependent remains waiting with both relationships preserved.
+
+Source, test, and manifest entries were updated. No tests or runtime checks were executed; behavior remains unverified until the authorized test run.
+
+**Status: SOURCE + REGRESSION TEST + MANIFEST UPDATED — NOT RUN.**
