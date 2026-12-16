@@ -81,7 +81,8 @@ class Brain:
                                   15: SCHEMA.with_name("schema_v16.sql"),
                                   16: SCHEMA.with_name("schema_v17.sql"),
                                   17: SCHEMA.with_name("schema_v18.sql"),
-                                  18: SCHEMA.with_name("schema_v19.sql")}
+                                  18: SCHEMA.with_name("schema_v19.sql"),
+                                  19: SCHEMA.with_name("schema_v20.sql")}
                     while version in migrations:
                         self._apply_schema(connection, migrations[version])
                         if version == 8:
@@ -89,11 +90,14 @@ class Brain:
                         version = connection.execute("PRAGMA user_version").fetchone()[0]
             else:
                 version = self.db.one("PRAGMA user_version")[0]
-            if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19):
-                raise ValueError(f"unsupported independent schema version: {version}")
+            if version != 20:
+                raise ValueError(f"upgrade to independent schema 20 before opening this runtime (found {version})")
             if require_signed_evidence and version < 5:
                 raise ValueError("upgrade to schema 5 before enforcing signed evidence")
             bind_company(self, company, initialize)
+            # Validate the migrated or restored durable artifact order before
+            # any management operation can consume it.
+            verify_database(self.db.connection)
         except BaseException:
             self.db.close()
             raise
