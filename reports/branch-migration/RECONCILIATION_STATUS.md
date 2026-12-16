@@ -138,3 +138,40 @@ These static findings do not constitute test results or independent acceptance. 
 - At the last API read-back before this report revision, PR #13 was OPEN / DRAFT with 24 changed files; GitHub returned mergeability UNKNOWN (`mergeable=null`, `mergeable_state=unknown`).
 - `dev` was unchanged at `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`; the comparison showed no commits behind `dev`.
 - No tests, generators, check commands, or CI were run. No branches were merged or retargeted.
+
+## 13. Follow-up source review — 2026-12-16
+
+### 02E / 02G linkage review
+
+A read-only review of the current source confirms that:
+- `evidence.py` runs the route-catalog builder against the explicitly supplied current package root; its own inventory scan and CLI schema reads are rooted in the documented package-root working directory.
+- `route_linkage.py` indexes only exact `CLI` routes by their declared `public_operation`; it copies the exact handler, mechanism, source reference and transaction-boundary label without upgrading `NOT_CLASSIFIED_AT_HANDLER_LEVEL` into a verified transaction claim.
+- The focused linkage test checks full set equality between current CLI contract operations and catalog operations, verifies the exact unclassified transaction label, and keeps unknown operations explicitly unresolved.
+- The generator output files have not been regenerated. The checked-in `ENTRYPOINT_INVENTORY_VALIDATION.json` is therefore still a prior baseline snapshot (32 runtime files / 321 records / 55 CLI declarations), not evidence that the newly linked generator has run against this branch's current source.
+
+### 02F deeper review
+
+- The current SQLite transaction wrapper starts outer transactions with `BEGIN IMMEDIATE`; this serializes competing writers before the idempotency receipt lookup and decision creation.
+- The idempotency key digest is scoped by company and actor; a separate request fingerprint binds the operation, evidence ID and kind. Reuse by the same actor/company for a different request is rejected.
+- Decision row, recommendation journal event and immutable request receipt are written under the same outer transaction. Receipt-insert failure should roll back the decision and journal event.
+- The focused 02F test module contains authored cases for concurrent same-key calls across independent Brain instances, rollback/retry, persistence across reopen, conflicting evidence after first decision, immutable receipts, invalid keys, distinct keys and schema 17-to-18 migration. These are test definitions only: none have been executed in this review.
+
+### 02I ordering review
+
+- The attestation hook records a `recalculation_generated` journal event only when output kind, normalized calculation scope and replacement-evidence dependency match a recalculation request.
+- The scan considers only the latest request for each correction/object pair; the recording path separately requires the latest request sequence, a generation event strictly after it, matching scope and a single recorded result.
+- This is source-level reasoning only. Multi-request interleavings, duplicate output generation, missing dependencies and rollback behavior remain unverified by execution.
+
+### Baseline count verification
+
+The 599 `NOT_TESTED` count is supported by the existing `reports/prompt-02e/MATRIX_RECONCILIATION.json` and the preserved 02D baseline `reports/prompt-02d/logs/matrix.json`. The count is inherited unchanged across the 02E before/after matrix snapshot; it is not a new test result and does not mean 599 tests were run.
+
+### Current GitHub read-back
+
+At this follow-up read:
+- PR #13 is OPEN / DRAFT; GitHub reports `mergeable=true` and `mergeable_state=clean`.
+- The head is `53eebb56c40e26f3995e3940e4f96a8521117d80`; `dev` remains `8f4b1fb9d6f75afdec7a725d40ba43b59e3ba273`.
+- Compare reports 38 commits ahead, 0 behind; merge base equals the current `dev` head. PR reports 24 changed files.
+- This clean mergeability result is not a code review, test result, acceptance, or authorization to merge.
+
+No tests, generators, `--check` commands or CI were run. No branch was merged, deleted, archived or retargeted.
