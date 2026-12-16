@@ -297,3 +297,16 @@ The linkage now builds two separate exact indexes from the same 02G catalog: CLI
 Two focused tests were authored for dynamic route metadata preservation and duplicate dynamic route rejection. No evidence generator, CSV/JSON output, `--check`, or test was run. Existing generated evidence artifacts remain snapshots from the earlier baseline until separately authorized generation.
 
 **Status: SOURCE + TESTS AUTHORED — NOT RUN.**
+
+
+## 23. 02H forecast-body and dependency-graph hardening — 2026-12-16
+
+Calculation-scope extraction now rejects malformed snapshot envelopes and incomplete forecast artifacts. Forecast scope requires a nonempty subject, supported model, valid bounded window, valid optional publication object, supported series kind, ISO training cutoff, and a nonempty contiguous daily horizon with units present. This prevents a partial or malformed historical forecast body from producing a misleading scope identity.
+
+Before a recalculation can be recorded, both the original and replacement output rows must exist and their content fingerprints must match their stored IDs. Missing or tampered output rows now fail with explicit errors instead of raising an incidental indexing exception or comparing untrusted bodies.
+
+The 02H test module now includes authored cases for malformed forecast bodies, recursive nested dependency discovery, cycle-safe traversal, and malformed JSON dependency rejection. These tests are definitions only and have not been executed.
+
+The Brain package manifest entries for the changed reconciliation source and 02H test module were recalculated from their exact UTF-8 contents. No tests, generators, `--check`, CI, or merge were performed.
+
+**Status: SOURCE + TESTS AUTHORED — NOT RUN.**
