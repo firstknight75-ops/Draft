@@ -1360,3 +1360,64 @@ class ManagementAcceptance(unittest.TestCase):
             )
         self.call("auditor", "management_read", {"issue_id": subject}, error="ValueError")
 
+
+    def test_execution_outbox_recovers_after_publish_before_database_ack(self):
+        from unittest.mock import patch
+        from rc3.independent.store import Brain
+        from rc3.independent.governance_queue import GovernanceQueue
+        from rc3.independent.execution_adapter import ExecutionOutbox, FileOutbox
+
+        decision, _ = self.prepare("outbox-crash-recovery")
+        self.apply("approver", "outbox-crash-recovery", "approve", 2,
+                   {"decision_hash": decision["decision_hash"]})
+        self.apply("approver", "outbox-crash-recovery", "assign", 3,
+                   {"owner": "owner", "responsibilities": ["execute"], "deadline": stamp(300)})
+        self.apply("owner", "outbox-crash-recovery", "request", 4, {"adapter": "file-outbox/v1"})
+        self.outbox.mkdir(mode=0o700)
+        self.enqueue("auditor", "outbox-crash-recovery", "dispatch", 5)
+
+        brain = Brain(self.data, self.roles, company="ACME")
+        self.addCleanup(brain.db.close)
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            request_id = conn.execute(
+                "SELECT request_id FROM management_execution WHERE issue_id=?",
+                ("outbox-crash-recovery",)).fetchone()[0]
+
+        original_publish = FileOutbox.publish
+
+        def publish_then_interrupt(adapter, identifier, envelope):
+            original_publish(adapter, identifier, envelope)
+            raise SystemExit("simulated interruption after durable file publication")
+
+        with patch.object(FileOutbox, "publish", new=publish_then_interrupt):
+            with self.assertRaisesRegex(SystemExit, "simulated interruption"):
+                GovernanceQueue(brain).step("auditor")
+
+        published_file = self.outbox / (request_id + ".json")
+        self.assertTrue(published_file.is_file())
+        original_bytes = published_file.read_bytes()
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            row = conn.execute(
+                "SELECT state,attempts FROM execution_outbox WHERE request_id=?",
+                (request_id,)).fetchone()
+            self.assertEqual(row, ("PUBLISHING", 1))
+            sent_at = conn.execute(
+                "SELECT sent_at FROM management_execution WHERE request_id=?",
+                (request_id,)).fetchone()[0]
+            self.assertIsNone(sent_at)
+            conn.execute(
+                "UPDATE execution_outbox SET lease_expires_at='2000-01-01T00:00:00Z' "
+                "WHERE request_id=?", (request_id,))
+
+        recovered = ExecutionOutbox(brain).drain("auditor", request_id=request_id, limit=1)
+        self.assertEqual(recovered["items"][0]["state"], "PUBLISHED")
+        self.assertEqual(len(list(self.outbox.glob("*.json"))), 1)
+        self.assertEqual(published_file.read_bytes(), original_bytes)
+        status = ExecutionOutbox(brain).status("auditor", request_id)[0]
+        self.assertEqual(status["state"], "PUBLISHED")
+        self.assertEqual(status["attempts"], 2)
+        with sqlite3.connect(self.data / "brain.sqlite") as conn:
+            sent_at = conn.execute(
+                "SELECT sent_at FROM management_execution WHERE request_id=?",
+                (request_id,)).fetchone()[0]
+        self.assertTrue(sent_at)
