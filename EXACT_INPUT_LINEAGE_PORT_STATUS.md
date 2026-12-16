@@ -531,3 +531,42 @@ These focused tests inject an affected-lineage rejection at the shared guard and
 ### Remaining review boundary
 
 The fix closes the identified direct quality-entry gap at source level. It does not establish production acceptance, and it does not prove that all external learning consumers or historical databases contain representative correction histories. The full correction-to-learning lifecycle still requires the broader integration and adversarial regression pass after the test freeze is lifted.
+
+
+## 16. Learning lifecycle integrity — stale predecessor rollback
+
+**Review date:** 2026-12-16  
+**Status:** SOURCE DEFECT IDENTIFIED AND PATCHED — REGRESSION AUTHORED — TESTS NOT RUN — NOT ACCEPTED.
+
+### Scope reviewed
+
+Reviewed the learning lifecycle in `runtime/rc3/independent/management.py`, including issue-time advisory selection, proposal creation, approval, publication, active lesson pointer updates, and rollback. Also reviewed the correction dependency registry and the existing management lifecycle regression suite.
+
+### Findings
+
+1. **Historical learning is append-only.** Proposals, approvals, publications and rollback records are immutable general artifacts. The rollback path changes the active pointer; it does not delete prior learning artifacts or rewrite their bodies.
+2. **Publication uses compare-before-update semantics.** A proposal captures the active lesson it intends to replace. Publication checks that the active pointer still equals that captured predecessor before updating it. This prevents a stale competing proposal from overwriting a newer active lesson.
+3. **New issue advisory use is guarded.** Issue creation calls `require_objects_current` for the selected active lesson. The dependency registry includes learning proposals and their artifact/predecessor references, allowing correction-affected lessons to be rejected rather than silently used as current advice.
+4. **Rollback defect confirmed.** The prior implementation restored `lesson["replaces"]` directly, without revalidating that predecessor's exact outcome/review chain and evidence eligibility. A predecessor that became stale after the successor was published could therefore be reactivated.
+5. **Successive lesson conflicts.** The active pointer compare in publication prevents two proposals based on the same old active lesson from both publishing sequentially. The second publication fails after the first changes the pointer. Rollback must not bypass this guard by reviving an invalid predecessor.
+
+### Source correction
+
+Rollback now validates a predecessor before restoring it:
+- verifies artifact identity, learning contract, track, classification and company;
+- revalidates the predecessor's exact outcome/review chain through `_learning_chain`;
+- rechecks dependency currentness and source evidence validity;
+- requires an immutable publication artifact for the predecessor.
+
+If any of these checks fails, rollback clears the active pointer rather than reactivating a stale lesson. The prior lesson remains in immutable history. The rollback artifact records `restore_status=PREVIOUS_LESSON_NOT_CURRENT` and `restored=null`; valid predecessors are restored with `PREVIOUS_LESSON_RESTORED`. With no predecessor, it records `NO_PREDECESSOR`.
+
+### Regression authored
+
+Added `test_rollback_does_not_reactivate_superseded_learning_basis` to `runtime/tests/test_general_management_lifecycle.py`. It models a predecessor whose learning chain has become non-current and asserts that rollback clears the active pointer while preserving a rollback artifact that records the reason/status. This test is authored only and **NOT RUN**.
+
+### Remaining boundaries
+
+- No test execution, CI, generators, `--check`, migrations or production database inspection was performed.
+- The new regression covers the stale-predecessor rollback branch; successful predecessor restoration remains covered by the existing lifecycle scenario but has not been executed in this work.
+- The learning dependency graph is source-reviewed. Runtime proof that every historical producer and every old persisted artifact shape is represented remains outstanding.
+- Learning proposal, approval, publication and rollback are not an independent acceptance of the full learning subsystem.
