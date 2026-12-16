@@ -9,13 +9,14 @@ REPO = REPORT.parents[1]
 PACKAGE = REPO / "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD"
 sys.path.insert(0, str(REPORT))
 
-from route_linkage import build_dispatch_index, cli_route_fields
+from route_linkage import build_dispatch_index, build_route_indexes, cli_route_fields
 
 
 class RouteLinkageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.index, cls.summary = build_dispatch_index(REPO, PACKAGE)
+        _, cls.registry_index, cls.route_summary = build_route_indexes(REPO, PACKAGE)
         schema = json.loads((PACKAGE / "contracts/brain.cli.v1.schema.json").read_text())
         cls.operations = schema["$defs"]["request"]["properties"]["operation"]["enum"]
 
@@ -39,6 +40,23 @@ class RouteLinkageTests(unittest.TestCase):
         self.assertEqual(fields["dispatch_status"], "UNRESOLVED")
         self.assertEqual(fields["dispatch_handler"], "")
         self.assertEqual(fields["dispatch_transaction_boundary"], "NOT_CLASSIFIED")
+
+    def test_dynamic_registry_routes_are_indexed_without_semantic_overclaim(self):
+        self.assertTrue(self.registry_index)
+        for route_id, route in self.registry_index.items():
+            self.assertTrue(route_id)
+            self.assertTrue(route["route_handler"])
+            self.assertTrue(route["source_reference"])
+            self.assertTrue(route["required_role"])
+            self.assertTrue(route["evidence_gate"])
+            self.assertTrue(route["transaction_boundary"])
+            self.assertIn(route["route_family"], {"DYNAMIC_ACTION"})
+
+    def test_duplicate_dynamic_action_routes_fail_closed(self):
+        row = {"route_family": "DYNAMIC_ACTION", "route_id": "same_route"}
+        with self.assertRaisesRegex(ValueError, "duplicate dynamic action route"):
+            from route_linkage import _index_registry_routes
+            _index_registry_routes([row, dict(row)])
 
     def test_duplicate_cli_dispatch_routes_fail_closed(self):
         row = {
