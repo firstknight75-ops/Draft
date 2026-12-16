@@ -67,7 +67,7 @@ class GovernanceQueue:
         self.brain.require(actor, "auditor")
         outbox = ExecutionOutbox(self.brain)
         # Recover already committed delivery intents before processing new work.
-        recovered = outbox.drain(actor, limit=20)
+        outbox.drain(actor, limit=20)
         with self.brain.db.transaction() as conn:
             row = conn.execute(
                 "SELECT e.*, p.state AS prior_state FROM governance_events e"
