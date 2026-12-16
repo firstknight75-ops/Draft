@@ -226,3 +226,21 @@ A further 02H regression test was authored to prove that forecast calculation sc
 The new test is recorded in `runtime/tests/test_02h_recalculation_scope.py`, and its SHA256SUMS entry was refreshed. This is test authoring and source inspection only; no test or manifest-check command was run.
 
 Remaining 02H review points: malformed or legacy forecast bodies, overlapping requests against the same output, and dependency traversal edge cases still require explicit regression coverage. 02I journal JSON parsing/JSON1 availability and multi-request interleavings beyond the current concurrency fixture also remain unverified.
+
+## 17. 02E duplicate-dispatch fail-closed guard and 02I ordering review — 2026-12-16
+
+### 02E / 02G linkage hardening
+
+Static review found that `build_dispatch_index` previously built a dictionary comprehension keyed by `public_operation`. If the 02G catalog ever emitted duplicate CLI rows for one operation, a later row silently overwrote an earlier row. The exact-set test could still pass, masking an ambiguous dispatch catalog.
+
+The linkage now builds the index explicitly and raises `ValueError` on a duplicate CLI `public_operation`. A focused regression test was authored for that fail-closed behavior. This does not claim that the catalog has been regenerated or that the test has been run.
+
+### 02I source review
+
+The attestation path executes inside the snapshot/forecast database transaction. The transaction uses the repository's existing SQLite write-serialization model (`BEGIN IMMEDIATE`); a later recalculation request cannot commit between output persistence and its generation-attestation event. The same deterministic output ID can receive a separate generation event for a later request because the request sequence, rather than the output content ID alone, is the attestation discriminator. The existing authored 02I tests cover precomputed-output rejection, a newer request racing an in-flight calculation, and rollback/retry when generation-event insertion fails.
+
+SQLite JSON1 is already a runtime dependency of the reconciliation implementation (including `json_each` and `json_extract` in existing evidence eligibility and review queries); this is not a new dependency introduced by 02I. Deployment acceptance must still establish the minimum supported SQLite build and verify JSON1 availability in the target on-premise environment.
+
+Remaining source/test-design gaps: malformed or structurally incomplete historical `recalculation_generated` journal details are not covered by a focused regression; multi-correction/multi-object request interleavings are not covered beyond the existing same-object newer-request race; and no runtime test has been executed. These remain open rather than being treated as accepted.
+
+**Execution status:** no tests, generators, `--check` commands, or CI were run in this review pass.
