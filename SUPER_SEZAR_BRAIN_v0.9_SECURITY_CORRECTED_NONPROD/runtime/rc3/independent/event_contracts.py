@@ -86,7 +86,8 @@ def validate_envelope(envelope, company, actor, role):
     for field in ("workflow_id", "evidence_id", "kind", "owner", "department",
                   "requirement_id", "entity_type", "entity_id", "evidence_kind",
                   "decision_id", "case_id", "outcome_id", "replacement_id",
-                  "execution_ref", "conflict_id", "dimension", "reason"):
+                  "execution_ref", "conflict_id", "dimension", "reason",
+                  "dependency_id", "dependent_event_id"):
         value = payload.get(field)
         if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 512):
             raise ValueError("invalid typed event payload identifier")
