@@ -71,3 +71,10 @@ The next safe step is a draft PR to DEV for review, followed by explicit authori
 - No tests or CI have been executed.
 
 The repository's branch protection/ruleset endpoints were readable, but no branch-protection write capability is available through the connected GitHub integration. Therefore branch protection is still pending and must be configured with an admin-capable GitHub session before the repository can rely on technical enforcement.
+
+
+## 8. Integrity-manifest coverage correction
+
+A read-only comparison of the current Git tree against `SHA256SUMS` found two pre-existing UIA files omitted from the manifest: `runtime/rc3/independent/value_time.py` and `runtime/tests/test_value_time_contract.py`. Both entries have now been added. The current tree contains 147 tracked Brain files excluding the manifest itself, and the manifest now contains exactly 147 entries with no missing or stale paths. All 13 package files changed/added in this migration were individually hash-checked against their manifest entries; the two newly added legacy-omission entries were calculated from the exact current file contents.
+
+This is static manifest coverage and targeted hash verification only. The full package test suite and the CI integrity job remain NOT RUN.
