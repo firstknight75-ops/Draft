@@ -1202,3 +1202,65 @@ class TypedEventContractTests(unittest.TestCase):
                     conn.execute(f"UPDATE workflow_inbox SET {column}=? WHERE event_id=?",
                                  ({"company":"A","actor":"operator",
                                    "predecessor_id":None}[column], "forecast-event-1"))
+
+
+    def test_context_version_changed_is_notification_only_and_requires_active_publication(self):
+        from rc3.independent.context import EnterpriseContext
+
+        context = EnterpriseContext(self.brain)
+        created = context.create(
+            "operator", "A", "product", {"sku": "P-CONTEXT"},
+            entity_type="product", entity_id="P-CONTEXT",
+            expected_revision=0, reason="typed event fixture")
+        context.approve("reviewer", "A", created["snapshot_id"], reason="independent review")
+        context.publish("auditor", "A", created["snapshot_id"],
+                        expected_active_revision=0, reason="publish fixture")
+        before = self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM context_revisions")["n"]
+        event = self.envelope(
+            event_id="context-published-notification",
+            event_type="ContextVersionChanged", actor_id="reviewer",
+            idempotency_key="context-published-notification-key",
+            payload={"dimension": "product", "revision": 1,
+                     "entity_type": "product", "entity_id": "P-CONTEXT",
+                     "reason": "published"})
+        self.inbox.enqueue_typed("reviewer", event)
+        result = self.inbox.step("auditor")
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM context_revisions")["n"], before)
+
+        stale = self.envelope(
+            event_id="context-unpublished-revision",
+            event_type="ContextVersionChanged", actor_id="reviewer",
+            idempotency_key="context-unpublished-revision-key",
+            payload={"dimension": "product", "revision": 2,
+                     "entity_type": "product", "entity_id": "P-CONTEXT"})
+        self.inbox.enqueue_typed("reviewer", stale)
+        rejected = self.inbox.step("auditor")
+        self.assertEqual(rejected["state"], "FAILED")
+        self.assertIn("actively published revision", rejected["reason"])
+        self.assertEqual(self.brain.db.one(
+            "SELECT COUNT(*) AS n FROM context_revisions")["n"], before)
+        active = self.brain.db.one(
+            "SELECT revision FROM active_enterprise_context "
+            "WHERE company='A' AND dimension='product' "
+            "AND entity_type='product' AND entity_id='P-CONTEXT'")
+        self.assertEqual(active["revision"], 1)
+
+    def test_context_version_changed_contract_rejects_zero_revision_and_partial_entity(self):
+        valid = self.envelope(
+            event_type="ContextVersionChanged", actor_id="reviewer",
+            payload={"dimension": "product", "revision": 1})
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            validate_envelope(
+                {**valid, "payload": {**valid["payload"], "revision": 0}},
+                "A", "operator", "reviewer")
+        with self.assertRaisesRegex(ValueError, "supplied together"):
+            validate_envelope(
+                {**valid, "payload": {**valid["payload"], "entity_type": "product"}},
+                "A", "operator", "reviewer")
+        with self.assertRaisesRegex(ValueError, "unsupported context dimension"):
+            validate_envelope(
+                {**valid, "payload": {**valid["payload"], "dimension": "unknown"}},
+                "A", "operator", "reviewer")
