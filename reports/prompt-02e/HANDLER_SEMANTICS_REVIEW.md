@@ -478,3 +478,15 @@ the deliberately corrupted historical row, then restores it before exercising
 the production paths.
 
 **Status: SOURCE + REGRESSION TESTS + MANIFEST + REVIEW RECORD UPDATED — NOT RUN.**
+
+
+### 41A. Preflight covers causal children already waiting on explicit prerequisites
+
+Extended invalid/missing and terminal causal-predecessor preflight to include
+events already in `WAITING_FOR_DEPENDENCY`, not only `QUEUED`. This prevents
+legacy rows with a second outstanding explicit dependency from masking a
+missing, cross-company, or failed causal predecessor. The causal prerequisite
+is independently mandatory regardless of the child's explicit-dependency
+state.
+
+Source and manifest updated. No tests run.
