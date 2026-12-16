@@ -71,6 +71,7 @@ class Quality(Intelligence):
             trace = json.loads(decision["trace"])
             if fingerprint(trace) != decision["checksum"]:
                 raise ValueError("decision integrity check failed")
+            require_objects_current(conn, row["decision_id"])
             company = trace["evidence"]["data"]["company"]
             self._scope(actor, company)
             if self.brain.require_interest_declaration:
@@ -209,6 +210,7 @@ class Quality(Intelligence):
             if (fingerprint(trace) != row["checksum"] or trace.get("contract") != "DecisionRevision/v1"
                     or trace.get("decision_id") != decision_id or trace.get("company") != row["company"]):
                 raise ValueError("management decision trace integrity failure")
+            require_objects_current(conn, decision_id)
             if actor == row["proposer"]:
                 raise PermissionError("independent reviewer required")
             self._scope(actor, row["company"])
@@ -252,6 +254,7 @@ class Quality(Intelligence):
             if (fingerprint(trace) != row["checksum"] or trace.get("contract") != "DecisionRevision/v1"
                     or trace.get("decision_id") != decision_id or trace.get("company") != row["company"]):
                 raise ValueError("management decision trace integrity failure")
+            require_objects_current(conn, decision_id)
             self._scope(actor, row["company"])
             if self.brain.require_interest_declaration:
                 DecisionInterests(self.brain).require_unconflicted(
