@@ -4,6 +4,7 @@ import sqlite3
 
 from .data import fingerprint, stable
 from .management import Management, STEPS
+from .execution_adapter import ExecutionOutbox
 
 
 class GovernanceQueue:
@@ -64,6 +65,9 @@ class GovernanceQueue:
 
     def step(self, actor):
         self.brain.require(actor, "auditor")
+        outbox = ExecutionOutbox(self.brain)
+        # Recover already committed delivery intents before processing new work.
+        recovered = outbox.drain(actor, limit=20)
         with self.brain.db.transaction() as conn:
             row = conn.execute(
                 "SELECT e.*, p.state AS prior_state FROM governance_events e"
@@ -72,19 +76,28 @@ class GovernanceQueue:
                 " AND (e.predecessor_id IS NULL OR p.state IN ('COMPLETED','DEAD','BLOCKED'))"
                 " ORDER BY (e.state='RETRY'),e.sequence LIMIT 1", (self._company(),)).fetchone()
             if row is None:
-                return {"state": "IDLE"}
-            result = None
-            reason = None
-            attempts = row["attempts"] + 1
-            if row["predecessor_id"] is not None and row["prior_state"] != "COMPLETED":
-                state, reason = "BLOCKED", "predecessor did not complete"
+                record = {"state": "IDLE"}
             else:
-                state, reason, result = self._process(conn, row, attempts)
-            conn.execute("UPDATE governance_events SET state=?,attempts=?,result=?,reason=? WHERE id=?",
-                         (state, attempts, stable(result) if result is not None else None, reason, row["id"]))
-            self.brain.event(conn, actor, "management_step", row["issue_id"],
-                             {"event_id": row["id"], "state": state, "attempts": attempts})
-            return self._record(self._read(conn, row["id"]))
+                result = None
+                reason = None
+                attempts = row["attempts"] + 1
+                if row["predecessor_id"] is not None and row["prior_state"] != "COMPLETED":
+                    state, reason = "BLOCKED", "predecessor did not complete"
+                else:
+                    state, reason, result = self._process(conn, row, attempts)
+                conn.execute("UPDATE governance_events SET state=?,attempts=?,result=?,reason=? WHERE id=?",
+                             (state, attempts, stable(result) if result is not None else None, reason, row["id"]))
+                self.brain.event(conn, actor, "management_step", row["issue_id"],
+                                 {"event_id": row["id"], "state": state, "attempts": attempts})
+                record = self._record(self._read(conn, row["id"]))
+        if row is not None and row["action"] == "dispatch" and record["state"] == "COMPLETED":
+            artifact = (record.get("result") or {}).get("artifact") or {}
+            request_id = artifact.get("id")
+            if request_id:
+                record["outbox_delivery"] = outbox.drain(actor, request_id=request_id, limit=1)
+        elif recovered["count"]:
+            record["outbox_recovery"] = recovered
+        return record
 
     def _process(self, conn, row, attempts):
         event = {"event_id": row["id"], "issue_id": row["issue_id"], "action": row["action"],
