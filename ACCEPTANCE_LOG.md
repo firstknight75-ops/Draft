@@ -75,3 +75,22 @@ Record the exact disposition, rationale, unresolved risks, and links to the PR a
 - Scope: `BRANCHING.md`, `ACCEPTANCE_LOG.md`, and `LEGACY_BRANCH_INVENTORY.md`.
 - Disposition: MERGED TO VERIFY. This adopts the governance documents on the verification line only; it does not promote the 518-commit development baseline to `main`.
 - Tests / CI: NOT_RUN. No product acceptance or production authorization is claimed.
+
+
+## Governance operating model v1.1 — proposed, not yet adopted
+
+| Field | Value |
+|---|---|
+| Record | GOV-002 |
+| Policy | 1.1 proposal |
+| Source branch | `governance/repository-operating-model-v1-1` |
+| Candidate SHA at creation | `00071ba81d662c12a7bf5006d4aa147fec913020` (inventory commit; governance document commit immediately precedes it) |
+| Target | `dev` |
+| Scope | `REPOSITORY_GOVERNANCE.md`, `BRANCH_INVENTORY_CURRENT.md` |
+| Status | PENDING owner review; not merged |
+| Tests / CI / generators / migrations | NOT_RUN; none authorized |
+| Product acceptance | NOT CLAIMED |
+| Branch cleanup | NOT PERFORMED |
+| Rationale | Consolidates A–H delivery gates, no-loss decision preservation, capability workstreams, source/test/acceptance state vocabulary, and a refreshed branch/PR inventory. |
+
+This record must be updated with the PR number, final candidate SHA, review disposition and merge SHA only after those events occur. The proposal supplements `BRANCHING.md` v1.0 and does not claim that branch protections are enabled.
