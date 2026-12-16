@@ -922,6 +922,51 @@ class ManagementAcceptance(unittest.TestCase):
             self.assertTrue({outcome["id"], learning["body"]["review_id"],
                              learning["id"], approval["id"], publication["id"]} <= stored_ids)
 
+    def test_rollback_does_not_reactivate_superseded_learning_basis(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from rc3.independent.management import Management
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        self.addCleanup(connection.close)
+        connection.execute(
+            "CREATE TABLE active_issue_lessons (company TEXT, classification TEXT, lesson_id TEXT, "
+            "PRIMARY KEY(company, classification))"
+        )
+        connection.execute(
+            "INSERT INTO active_issue_lessons VALUES (?,?,?)",
+            ("ACME", "deviation", "new-lesson"),
+        )
+        manager = Management(SimpleNamespace(require_interest_declaration=False))
+        issue = {"id": "new-issue", "company": "ACME"}
+        proposal = {"id": "new-lesson", "body": {
+            "classification": "deviation", "replaces": "old-lesson"
+        }}
+        previous = {"id": "old-lesson", "issue_id": "old-issue",
+                    "kind": "LearningProposal/v1",
+                    "body": {"track": "issue_advisory/v1", "classification": "deviation"}}
+        saved = {}
+
+        with patch.object(manager, "_latest", return_value=proposal), \
+             patch.object(manager, "artifact", return_value=previous), \
+             patch.object(manager, "issue", return_value={"id": "old-issue", "company": "ACME"}), \
+             patch.object(manager, "_learning_chain",
+                          side_effect=ValueError("learning proposal outcome is no longer current")), \
+             patch.object(manager, "_save", side_effect=lambda conn, issue, kind, body:
+                          saved.update({"kind": kind, "body": body}) or {"id": "rollback"}):
+            manager.rollback_learning(connection, "reviewer", issue, {}, {})
+
+        active = connection.execute(
+            "SELECT lesson_id FROM active_issue_lessons WHERE company=? AND classification=?",
+            ("ACME", "deviation"),
+        ).fetchone()
+        self.assertIsNone(active)
+        self.assertEqual(saved["kind"], "LearningRollback/v1")
+        self.assertIsNone(saved["body"]["restored"])
+        self.assertEqual(saved["body"]["restore_status"], "PREVIOUS_LESSON_NOT_CURRENT")
+        self.assertEqual(saved["body"]["proposal_id"], "new-lesson")
+
     def test_responsibility_status_aggregation_matrix(self):
         sys.path.insert(0, str(RUNTIME))
         from rc3.independent.execution_results import aggregate_responsibility_status
