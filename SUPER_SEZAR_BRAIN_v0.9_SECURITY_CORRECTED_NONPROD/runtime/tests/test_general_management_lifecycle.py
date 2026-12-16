@@ -1847,3 +1847,23 @@ class ManagementAcceptance(unittest.TestCase):
                 "ORDER BY sequence"
             ).fetchall()
         ])
+
+        with brain.db.transaction() as connection:
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "UPDATE general_artifact_sequence SET sequence=sequence+100 "
+                    "WHERE artifact_id=?", (before[0][1],)
+                )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "DELETE FROM general_artifact_sequence WHERE artifact_id=?", (before[0][1],)
+                )
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute(
+                    "UPDATE general_artifact_sequence_attestation SET artifact_count=0 WHERE id=1"
+                )
+
+        restored.execute("DROP TRIGGER general_artifact_sequence_append")
+        from rc3.independent.trust_boundary import TrustBoundaryError
+        with self.assertRaisesRegex(TrustBoundaryError, "sequence verification failed"):
+            verify_database(restored)
