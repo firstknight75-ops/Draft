@@ -533,3 +533,12 @@ retry its signed receipt if it races the local publication acknowledgement.
 No consumer implementation or external deduplication acceptance is claimed.
 
 **Status: SOURCE + SCHEMA 19 + CLI CONTRACT + REGRESSION + REVIEW RECORD UPDATED — NOT RUN.**
+
+
+## 43. Execution outbox lease fencing and timestamp ordering — 2026-12-16
+
+A further source review identified a timestamp-ordering edge case in SQLite lease comparisons. The claim query compares ISO-8601 timestamp text lexicographically; Python's default ISO formatter can omit the fractional component when it is zero. Mixed-width values can therefore sort incorrectly at a whole-second boundary. Lease timestamps are now emitted in fixed-width UTC microsecond form for both the current-time cutoff and expiry value.
+
+The publisher exception path now checks the conditional lease-token update's affected-row count. If another worker reclaimed the lease, the stale publisher reports LEASE_LOST and does not claim that it returned the row to PENDING or FAILED.
+
+An authored regression checks fixed-width lexical ordering at whole-second and fractional-second values. This is source and test-definition review only; the regression has NOT RUN. Competing-worker scheduling, actual process interruption at each filesystem durability boundary, and real filesystem behavior remain unverified.
