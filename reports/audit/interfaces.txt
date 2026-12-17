@@ -1,0 +1,163 @@
+__init__.py
+__main__.py invoke, main, dispatch_validated
+analytics.py Analytics, __init__, compare, _performance, _market, scenarios, market_trend
+audit_integrity.py _identity, _link, initialize, append, verify, checkpoint
+authority.py source_config, ingest_signed, require_authority
+catalog.py skill_manifest, calendar_day, verified_entry, Catalog, __init__, create, _knowledge, change, _reject_conflict, promote_skill, context, retrieve
+cli_contract.py CLIContractError, _contract_path, load_request_validator, validate_request
+confidence.py assess_record, Confidence, __init__, assess
+conflict.py dependency_components, dependency_result, ConflictEngine, evaluate, explain
+context.py _text, _now, _time, EnterpriseContext, __init__, _company, _scope, _event, create, approve, publish, get, assess_completeness, create_mapping, get_mapping
+data.py entity_fields, normalized_measurements, stable, fingerprint, decimal_string, intake, csv_rows
+deployment.py settings, bind_company, totp_at, mfa_counter, consume_mfa, verify_skill_release
+detection.py observe, Detection, operations_status, __init__, _require, configure, step, _detect, review, list
+engine.py decision_kind, evaluate_credit, evaluate_decision, evaluate, explain
+entitlement.py utc, authorize
+event_contracts.py validate_envelope
+execution_adapter.py new_timestamp, lease_timestamp, FileOutbox, ExecutionOutbox, check_receipt, verify_historical_receipt, __init__, ensure_ready, cleanup_stale_temporary_files, publish, __init__, enqueue, drain, status, retry_failed
+execution_results.py _verify_authority, aggregate_responsibility_status, verify_stored_execution_result, ExecutionResults, __init__, report, verify
+explanation.py _string_list, _legacy_confidence, _facts, _reasons, _assumptions, _confidence_limits, _evidence_gaps, _risks, build_explanation
+forecast.py errors, predict, Forecasts, __init__, _observations, create, _create, read, score, _score
+governance.py _now, _stamp, Governance, __init__, protected, _company, _role, _scope, _event, _latest_state, _policy, _granted, _authorize, _request_hash, _resource, authorize, policy_create, policy_submit, policy_approve, policy_read, grant, grant_approve, grant_revoke, request, _request, approve, reject, execute, revoke, policy_revoke, audit_read, record_denial, verify_audit, inspect
+governance_queue.py GovernanceQueue, __init__, _company, _submit, _read, _record, enqueue, step, _process
+intelligence.py number, snapshot, require_current_snapshot, require_context_assessment, record_snapshot_successor, Intelligence, __init__, approve_policy, _policy_approval, _scope, _evidence, read, performance, _aggregate, _revenue_bridge, explain, evaluate
+interests.py DecisionInterests, _verify_row, declare, require_unconflicted, read
+management.py check_fields, label, day, build_learning_basis, Management, __init__, read, issue, artifact, _save, _latest, apply, open, _validate_decision_intelligence, propose, _decision, approve, reject, assign, _assigned, request, dispatch, acknowledge, claim, corroborate, _receive, measure, close, _active, _learning_chain, learn, approve_learning, publish_learning, rollback_learning
+management_effectiveness.py ManagementEffectiveness, __init__, _day, _scope, _case_history, _latest_event_at_cutoff, _artifact_event_map, _capture, _compute, evaluate, read, replay, compare, _rate_delta, assert_not_future, group_by, full_month
+market_intelligence.py MarketIntelligence, __init__, _date, _decimal, _load, _dimensions, _authority_status, _context, _median, _pct, _save, market_position, market_competitors, market_index, market_signals, read
+measurement.py validate_plan, collect, validate_evidence
+model_governance.py ForecastGovernance, __init__, _scoped, _forecast, _active, propose, change, operational, _proposal
+operations.py ingest_csv, Cases, __init__, create, _create, change, _change, _outcome, summary
+orchestration.py WorkflowInbox, __init__, enqueue, enqueue_typed, _resolve_dependents, _resolve_causal_dependents, _block_invalid_prerequisites, step, worker_claim, worker_process, worker_recover, context_revision, dependency_inspect, status, history, retry, cancel, replay, pending, _result
+portfolio.py Portfolio, evaluate, outcomes, explain, _better, _bundle
+quality.py Quality, review, measure, report, review_decision, measure_decision, report_decision, _workflow
+reconciliation.py clock, events, bodies, legacy_key, history, state, inactive, active_for_ingestion, eligibility, require_current, strings, dependencies, require_objects_current, identity_ids, has_open_identity, stage, require_text, _without_evidence_references, calculation_scope, _calculation_company, _calculation_inputs, _snapshot_recalculation_supported, _recalculation_eligible, _evidence_locations, _lineage_evidence_any_company, _lineage_evidence, _effective_lineage, _affected_calculations, _input_manifest, _expected_inputs, _manifest_matches, _manifest_dependencies, _foreign_impact_review_event, _recalculation_review_details, _recalculation_request_details, _recalculation_generation_event, _has_recalculation_generation, attest_recalculation, Reconciliation, resolve, __init__, _scope, _read, read, list, inspect, _replay, register_policy, _policy, transition, _correct, _impact, impacts, _latest_recalculation_request, review_impact
+scheduling.py solve, opportunities, Scheduling, upper_bound, search, evaluate, explain
+store.py Brain, __init__, _apply_schema, _private, require, check_company, verify_skill, event, ingest, _ingest, _conflict, evidence, proposal, active, policy, _evaluate, recommend, _current_trace, _record_decision, recorded_trace, explanation_trace, replay, propose, proposal_read, change, _regress, monitor, backup
+trust.py TrustError, NoRedirect, _TrustPayload, https_transport, MappingCipher, TrustWorkspace, redirect_request, __init__, send, __init__, seal, unseal, __init__, _transform, request, _restore
+trust_boundary.py TrustBoundaryError, verify_private_path, safe_child, read_private, _learning_projection_pairs, verify_database, verify_local, artifact_sequence_snapshot, verify_artifact_sequence_structure, attest_artifact_sequence
+typed_handlers.py TypedEventHandlers, __init__, execute
+value_time.py utc_instant, value_time_contract, require_row_value_contract
+workflow.py DecisionWorkflow, __init__, apply, apply_event, _advance, _require_current
+
+CLI brain.cli/v1:
+audit_checkpoint
+backup
+case_change
+case_create
+case_summary
+catalog_change
+catalog_create
+catalog_retrieve
+compare
+confidence_assess
+conflict_evaluate
+conflict_explain
+context_approve
+context_completeness_assess
+context_create
+context_mapping_create
+context_mapping_read
+context_publish
+context_read
+context_revision
+dependency_inspect
+detection_configure
+detection_list
+detection_review
+detection_step
+event_cancel
+event_history
+event_process
+event_replay
+event_retry
+event_status
+event_submit
+event_worker_claim
+event_worker_process
+event_worker_recover
+evidence_conflict_read
+evidence_conflict_transition
+evidence_conflicts
+evidence_eligibility
+evidence_impact_review
+evidence_impacts
+evidence_precedence_policy
+execution_outbox_drain
+execution_outbox_retry
+execution_outbox_status
+execution_result_report
+execution_result_verify
+explain
+forecast_create
+forecast_model_change
+forecast_model_propose
+forecast_operational
+forecast_read
+forecast_score
+governance_approve
+governance_audit_read
+governance_authorize
+governance_execute
+governance_grant
+governance_grant_approve
+governance_policy_approve
+governance_policy_create
+governance_policy_read
+governance_policy_submit
+governance_reject
+governance_request
+governance_revoke
+health
+ingest
+ingest_csv
+ingest_signed_csv
+intelligence_snapshot
+interest_declare
+interest_read
+learning
+learning_proposal_read
+management_accountability
+management_effectiveness
+management_effectiveness_read
+management_effectiveness_replay
+management_enqueue
+management_period_compare
+management_read
+management_step
+market_competitors
+market_index
+market_intelligence_read
+market_position
+market_signals
+market_trend
+monitor
+operations_status
+pending_intelligence
+performance_analyze
+policy_approve
+portfolio_evaluate
+portfolio_explain
+portfolio_outcomes
+propose
+quality_measure
+quality_measure_decision
+quality_report
+quality_report_decision
+quality_review
+quality_review_decision
+recommend
+replay
+scenarios
+schedule_evaluate
+schedule_explain
+skill_promote
+strategic_evaluate
+strategic_explain
+trust
+worker_claim
+worker_process
+worker_recover
+workflow_enqueue
+workflow_event
+workflow_step
