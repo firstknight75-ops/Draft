@@ -162,7 +162,7 @@ class ManagementAcceptance(unittest.TestCase):
                 "severity": "high", "dimensions": {"site": "HQ"},
                 "start": self.yesterday, "end": self.yesterday}
 
-    def prepare(self, subject, *, portfolio=False, entity_type=None):
+    def prepare(self, subject, *, portfolio=False, entity_type=None, explain=True):
         evidence, analysis = self.analysis(subject, portfolio=portfolio)
         opened = self.apply("owner", subject, "open", 0, self.issue_payload(subject, analysis["version"]))
         self.validate("ManagementIssue", opened["body"])
@@ -238,7 +238,8 @@ class ManagementAcceptance(unittest.TestCase):
         self.validate("DecisionRevision", decision["body"])
         self.assertEqual(decision["body"]["recommendation"], "adjust")
         self.assertEqual(self.call("auditor", "replay", {"decision_id": decision["id"]}), decision["body"])
-        self.assertEqual(self.call("auditor", "explain", {"decision_id": decision["id"]})["recommendation"], "adjust")
+        if explain:
+            self.assertEqual(self.call("auditor", "explain", {"decision_id": decision["id"]})["recommendation"], "adjust")
         return decision, analysis
 
     def receipt(self, path, phase, *, issuer=None, time=None, override=""):

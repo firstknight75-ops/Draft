@@ -78,7 +78,7 @@ def explain(trace):
                                  "NO_ESCALATION": "no configured threshold triggered"},
                 "calculation": trace["calculation"], "evidence": trace["evidence"],
                 "policy_version": trace["policy_version"], "policy": trace["policy"],
-                "skill": trace["skill"], "confidence": trace["confidence"], "confidence_assessment": trace["confidence_assessment"],
+                "skill": trace["skill"], "confidence": trace["confidence"], "confidence_assessment": trace.get("confidence_assessment"),
                 "approval_status": trace["approval_status"],
                 "limitations": ["No credit limit or ERP record is changed."]}
     return {"issue": "Inventory replenishment", "recommendation": choice,
@@ -87,6 +87,6 @@ def explain(trace):
             "rejected": "HOLD" if choice == "REPLENISH" else "REPLENISH",
             "calculation": trace["calculation"], "evidence": trace["evidence"],
             "policy_version": trace["policy_version"], "policy": trace["policy"],
-            "skill": trace["skill"], "confidence": trace["confidence"], "confidence_assessment": trace["confidence_assessment"],
+            "skill": trace["skill"], "confidence": trace["confidence"], "confidence_assessment": trace.get("confidence_assessment"),
             "approval_status": trace["approval_status"],
             "limitations": ["No purchase order, transfer, or ERP write is generated."]}

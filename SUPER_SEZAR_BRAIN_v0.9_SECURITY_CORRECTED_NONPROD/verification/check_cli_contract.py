@@ -15,10 +15,17 @@ def dispatcher_operations(main_path):
             for operator, comparator in zip(node.ops, node.comparators):
                 if isinstance(operator, ast.Eq) and isinstance(comparator, ast.Constant) and isinstance(comparator.value, str):
                     operations.add(comparator.value)
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict):
+        if isinstance(node, ast.Assign):
+            mapping = node.value
+            if (isinstance(mapping, ast.Call) and isinstance(mapping.func, ast.Attribute)
+                    and mapping.func.attr == "get" and mapping.args
+                    and isinstance(mapping.args[0], ast.Name) and mapping.args[0].id == "operation"):
+                mapping = mapping.func.value
+            if not isinstance(mapping, ast.Dict):
+                continue
             targets = {target.id for target in node.targets if isinstance(target, ast.Name)}
             if targets.intersection({"operations", "handler"}):
-                operations.update(key.value for key in node.value.keys
+                operations.update(key.value for key in mapping.keys
                                   if isinstance(key, ast.Constant) and isinstance(key.value, str))
     return operations
 

@@ -80,11 +80,8 @@ def _reasons(trace):
 
 
 def _assumptions(trace):
-    values = []
+    values = _string_list(trace.get("assumptions"))
     if trace.get("contract") == "DecisionRevision/v1":
-        uncertainty = trace.get("uncertainty")
-        if isinstance(uncertainty, str) and uncertainty.strip():
-            values.append(uncertainty)
         alternatives = trace.get("alternatives")
         if isinstance(alternatives, dict):
             for name in sorted(alternatives):
@@ -93,10 +90,6 @@ def _assumptions(trace):
                     continue
                 for item in _string_list(option.get("assumptions")):
                     values.append(f"{name}: {item}")
-    else:
-        confidence = trace.get("confidence")
-        if isinstance(confidence, str) and confidence.strip():
-            values.append(confidence)
     return sorted(set(values))
 
 
@@ -162,14 +155,18 @@ def _evidence_gaps(trace):
 
 
 def _risks(trace):
-    limits = _confidence_limits(trace)
-    risks = list(limits["limitations"])
+    risks = _string_list(trace.get("risks"))
+    for name, option in sorted(trace.get("alternatives", {}).items()):
+        risks.extend(f"{name}: {risk}" for risk in _string_list(option.get("risks")))
     if trace.get("contract") == "DecisionRevision/v1":
         status = trace.get("integration_status")
         if status is not None and status != "COMPLETE":
-            risks.append(f"decision integration status is {status}")
-    elif limits["reasons"]:
-        risks.extend(f"evidence risk: {reason}" for reason in limits["reasons"])
+            risks.append(f"integration_status: {status}")
+        for gap in _evidence_gaps(trace)["reasons"]:
+            risks.append(f"evaluation: {gap}")
+    else:
+        risks.extend(f"confidence_assessment.reasons: {reason}"
+                     for reason in _confidence_limits(trace)["reasons"])
     return risks
 
 
@@ -185,9 +182,8 @@ def build_explanation(trace, rendered, *, decision_id=None):
         trace_id = decision_id
     if not isinstance(trace_id, str) or not trace_id.strip():
         raise ValueError("decision identifier is required for explanation")
-    recommendation = rendered.get("recommendation")
-    if recommendation is None:
-        recommendation = trace.get("recommended", trace.get("recommendation"))
+    recommendation = (trace["recommendation"] if trace_contract == "DecisionRevision/v1"
+                      else trace["recommended"])
     result = dict(rendered)
     result.update({
         "contract": CONTRACT,

@@ -236,7 +236,7 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
     if operation == "replay":
         return brain.replay(actor, **data)
     if operation == "explain":
-        trace = brain.replay(actor, **data)
+        trace = brain.explanation_trace(actor, **data)
         if trace.get("contract") == "DecisionRevision/v1":
             rendered = {**intelligence.explain(actor, trace["strategy_snapshot_id"]),
                         "issue_id": trace["issue_id"]}

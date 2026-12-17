@@ -66,8 +66,7 @@ class ExplanationContractTests(unittest.TestCase):
                       result["facts"])
         self.assertTrue(any(item.startswith("calculation_")
                             for item in result["reasons"]))
-        self.assertIn(decision["trace"]["confidence"],
-                      result["assumptions"])
+        self.assertEqual(result["assumptions"], [])
         self.assertIsNone(result["confidence_limits"]["probability"])
         self.assertEqual(result["confidence_limits"]["level"], "LIMITED")
         self.assertIn("SOURCE_AUTHORITY_NOT_AUTHENTICATED",
@@ -172,7 +171,7 @@ class ExplanationContractTests(unittest.TestCase):
         self.assertEqual(result["recommendation"], "a")
         self.assertIn("issue_id=I1", result["facts"])
         self.assertIn("measurement_subject=subject", result["facts"])
-        self.assertIn(trace["uncertainty"], result["assumptions"])
+        self.assertNotIn(trace["uncertainty"], result["assumptions"])
         self.assertIn("a: demand stable", result["assumptions"])
         self.assertIn("evaluation_status=REVIEW_REQUIRED", result["reasons"])
         self.assertEqual(result["evidence_gaps"]["reasons"],
@@ -180,7 +179,8 @@ class ExplanationContractTests(unittest.TestCase):
         self.assertFalse(result["evidence_gaps"]["recorded_assessment"])
         self.assertIsNone(result["confidence_limits"]["probability"])
         self.assertIsNone(result["confidence_limits"]["level"])
-        self.assertIn(trace["uncertainty"], result["risks"])
+        self.assertIn(trace["uncertainty"], result["confidence_limits"]["limitations"])
+        self.assertIn("evaluation: MISSING_EFFECT:m", result["risks"])
         self.assertEqual(result["ai_source"], "NONE_LOCAL_DETERMINISTIC")
         self.assertNotIn("contract", rendered)
         self.assertEqual(fingerprint(trace), result["trace_hash"])
