@@ -2041,7 +2041,7 @@ class ManagementAcceptance(unittest.TestCase):
 
         restored.execute("DROP TRIGGER general_artifact_sequence_append")
         from rc3.independent.trust_boundary import TrustBoundaryError
-        with self.assertRaisesRegex(TrustBoundaryError, "sequence verification failed"):
+        with self.assertRaisesRegex(TrustBoundaryError, "artifact sequence protection trigger definition changed"):
             verify_database(restored)
 
 
