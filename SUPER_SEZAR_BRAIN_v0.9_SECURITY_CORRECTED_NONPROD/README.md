@@ -23,6 +23,14 @@ principal for the affected decision revision.
 
 ## Verify, install and run
 
+Install the runtime dependencies (including the fail-closed `brain.cli/v1` JSON Schema validator) in the same Python environment used by the service:
+
+```bash
+python3 -m pip install -r runtime/requirements.txt
+```
+
+The CLI loads `contracts/brain.cli.v1.schema.json` from the package root for every request. Missing, malformed or invalid contracts, or an unavailable validator dependency, reject the request before Brain initialization or operation dispatch. `health` remains compatible with an omitted `input`; all other public operations require an input object.
+
 ```bash
 sha256sum -c SHA256SUMS
 cd runtime

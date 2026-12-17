@@ -42,6 +42,7 @@ from .context import EnterpriseContext
 from .conflict import ConflictEngine
 from .governance import Governance
 from .trust_boundary import read_private, verify_local
+from .cli_contract import validate_request
 
 CONTRACT = "brain.cli/v1"
 
@@ -311,9 +312,7 @@ def main():
             raise PermissionError("service deployment must prove a company scope")
         if principal.get("company") != company:
             raise PermissionError("principal is not scoped to this deployment company")
-        request = json.load(sys.stdin)
-        if request["contract"] != CONTRACT:
-            raise ValueError("unsupported contract")
+        request = validate_request(json.load(sys.stdin))
         if not request["operation"].startswith("governance_"):
             authorize(args.directory, request["operation"], args.require_license, Brain._private)
         counter = None
