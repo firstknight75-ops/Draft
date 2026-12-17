@@ -5,6 +5,7 @@ from .authority import require_authority
 from .data import entity_fields, fingerprint, stable
 from .engine import DECISIONS
 from .operations import Cases
+from .interests import DecisionInterests
 
 TRANSITIONS = {
     "evaluate": ("DRAFT", "EVALUATED", "operator"),
@@ -57,6 +58,19 @@ class DecisionWorkflow:
         item = connection.execute("SELECT * FROM decision_workflows WHERE id=?", (workflow_id,)).fetchone()
         if (item["revision"] if item is not None else 0) != expected_revision:
             raise ValueError("stale workflow revision")
+        if self.brain.require_interest_declaration and action in ("approve", "reject", "supersede", "evaluate_outcome"):
+            if item is None or not item["decision_id"]:
+                raise ValueError("decision required for interest screening")
+            decision = connection.execute("SELECT checksum,trace FROM decisions WHERE id=?",
+                                          (item["decision_id"],)).fetchone()
+            if decision is None:
+                raise ValueError("decision integrity record missing")
+            trace = json.loads(decision["trace"])
+            if fingerprint(trace) != decision["checksum"]:
+                raise ValueError("decision integrity check failed")
+            company = trace.get("company") or trace.get("evidence", {}).get("data", {}).get("company")
+            DecisionInterests(self.brain).require_unconflicted(
+                connection, actor, item["decision_id"], decision["checksum"], company)
         if action == "draft":
             if item is not None or data["kind"] not in DECISIONS:
                 raise ValueError("invalid new workflow")

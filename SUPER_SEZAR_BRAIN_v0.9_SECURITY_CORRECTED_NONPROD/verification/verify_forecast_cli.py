@@ -8,26 +8,31 @@ import subprocess
 import sys
 import tempfile
 
+from governed_cli import governed_cli_call
+
 
 def verify():
     runtime = Path(__file__).resolve().parents[1] / "runtime"
     with tempfile.TemporaryDirectory() as directory:
-        tokens = {actor: secrets.token_urlsafe(48) for actor in ("operator", "auditor")}
+        roles = {"operator": "operator", "reviewer": "reviewer",
+                 "auditor": "auditor", "auditor2": "auditor"}
+        tokens = {actor: secrets.token_urlsafe(48) for actor in roles}
         config = Path(directory, "principals.json")
-        config.write_text(json.dumps({actor: {"role": actor,
+        config.write_text(json.dumps({actor: {"role": roles[actor], "company": "C",
                                       "token_sha256": sha256(token.encode()).hexdigest()}
                                       for actor, token in tokens.items()}))
         config.chmod(0o600)
+        deployment = Path(directory, "deployment.json")
+        deployment.write_text('{"company":"C"}')
+        deployment.chmod(0o600)
 
         def call(actor, operation, payload, *flags):
-            result = subprocess.run(
-                [sys.executable, "-m", "rc3.independent", "--directory", directory,
-                 "--actor", actor, *flags], cwd=runtime, check=True, capture_output=True, text=True,
-                env={**os.environ, "SEZAR_BRAIN_TOKEN": tokens[actor]},
-                input=json.dumps({"contract": "brain.cli/v1", "operation": operation, "input": payload}))
-            return json.loads(result.stdout)["result"]
+            result = governed_cli_call(runtime, directory, tokens, roles, actor, operation,
+                                       payload, flags=flags)
+            assert result.get("ok") is True, result
+            return result["result"]
 
-        assert call("auditor", "health", {}, "--initialize")["schema"] == 9
+        assert call("auditor", "health", {}, "--initialize")["schema"] == 16
         rows = [{"company": "C", "product": "A", "day": f"2026-12-0{day}", "units": units}
                 for day, units in enumerate(("2", "4", "6", "8", "0"), 1)]
         intake = call("operator", "ingest", {"kind": "demand_actual", "source": "synthetic",

@@ -8,36 +8,36 @@ import subprocess
 import sys
 import tempfile
 
+from governed_cli import governed_cli_call
+
 
 def verify():
     runtime = Path(__file__).resolve().parents[1] / "runtime"
     with tempfile.TemporaryDirectory() as directory:
-        roles = ("operator", "reviewer", "auditor")
+        roles = {"operator": "operator", "reviewer": "reviewer",
+                 "auditor": "auditor", "auditor2": "auditor"}
         tokens = {role: secrets.token_urlsafe(48) for role in roles}
         config = Path(directory, "principals.json")
         config.write_text(json.dumps({
-            role: {"role": role, "token_sha256": sha256(tokens[role].encode()).hexdigest()}
+            role: {"role": roles[role], "company": "C1",
+                   "token_sha256": sha256(tokens[role].encode()).hexdigest()}
             for role in roles
         }))
         config.chmod(0o600)
+        deployment = Path(directory, "deployment.json")
+        deployment.write_text('{"company":"C1"}')
+        deployment.chmod(0o600)
 
         def call(actor, operation, params=None, initialize=False, strict=True, rejection=False):
-            command = [sys.executable, "-m", "rc3.independent", "--directory", directory,
-                       "--actor", actor]
-            if strict:
-                command.append("--require-closed-case")
+            flags = ["--require-closed-case"] if strict else []
             if initialize:
-                command.append("--initialize")
-            response = subprocess.run(command, cwd=runtime, check=not rejection, text=True,
-                                       input=json.dumps({"contract": "brain.cli/v1",
-                                                         "operation": operation,
-                                                         "input": params or {}}),
-                                       capture_output=True, env={**os.environ,
-                                                                  "SEZAR_BRAIN_TOKEN": tokens[actor]})
-            body = json.loads(response.stdout)
+                flags.append("--initialize")
+            body = governed_cli_call(runtime, directory, tokens, roles, actor, operation,
+                                     params or {}, flags=flags)
             if rejection:
-                assert response.returncode == 1 and body.get("error") == "PermissionError"
+                assert body.get("ok") is False and body.get("error") == "PermissionError", body
                 return body
+            assert body.get("ok") is True, body
             return body["result"]
 
         def ingest(kind, row):

@@ -21,9 +21,13 @@ TYPES = {
     "credit_outcome": ("company", "customer", "day", "currency", "expected", "actual"),
     "demand_actual": ("company", "product", "day", "units"),
     "market": ("company", "product", "day", "competitor", "price", "currency"),
+    "market_observation": ("company", "product", "day", "seller_type", "seller", "price", "currency",
+                           "region", "channel", "unit", "pack_size", "observed_at", "received_at"),
     "outcome": ("company", "product", "day", "expected", "actual"),
 }
-NUMERIC = set().union(TYPES["performance"][6:], TYPES["inventory"][3:], ("price", "expected", "actual", "balance", "overdue", "credit_limit", "units"))
+OPTIONAL_FIELDS = {"market_observation": frozenset({"observed_at", "received_at"})}
+NUMERIC = set().union(TYPES["performance"][6:], TYPES["inventory"][3:],
+                      ("price", "pack_size", "expected", "actual", "balance", "overdue", "credit_limit", "units"))
 
 def entity_fields(kind):
     if kind == "entity_observation":
@@ -37,6 +41,9 @@ def entity_fields(kind):
 
     if kind in ("credit", "credit_outcome"):
         return ("company", "customer", "day", "currency")
+    if kind == "market_observation":
+        return ("company", "product", "day", "seller_type", "seller", "currency",
+                "region", "channel", "unit", "pack_size")
     fields = ("company", "product", "day")
     return fields + ("competitor", "currency") if kind == "market" else fields
 
@@ -73,9 +80,10 @@ def intake(kind, source, rows, mapping, as_of, max_age_days=30):
         return {"classification": "UNCLASSIFIED", "records": []}
     if not isinstance(source, str) or not source.strip():
         raise ValueError("source required")
-    if not isinstance(mapping, dict) or mapping.keys() != set(fields) or any(
-        not isinstance(v, str) or not v for v in mapping.values()
-    ) or len(set(mapping.values())) != len(fields):
+    optional = OPTIONAL_FIELDS.get(kind, frozenset())
+    if not isinstance(mapping, dict) or not (set(fields) - optional).issubset(mapping.keys()) or not (
+        mapping.keys() <= set(fields)
+    ) or any(not isinstance(v, str) or not v for v in mapping.values()) or len(set(mapping.values())) != len(mapping):
         raise ValueError("provide a unique source column for each canonical field")
     if type(max_age_days) is not int or max_age_days < 0:
         raise ValueError("invalid freshness limit")
@@ -89,6 +97,8 @@ def intake(kind, source, rows, mapping, as_of, max_age_days=30):
         for field, column in mapping.items():
             value = row.get(column)
             if value is None or value == "":
+                if field in optional:
+                    continue
                 issues[field] = "MISSING"
                 continue
             if value == "UNKNOWN":
@@ -100,16 +110,19 @@ def intake(kind, source, rows, mapping, as_of, max_age_days=30):
                         value = str(value)
                     if not isinstance(value,str) or not NUMBER.fullmatch(value):
                         raise ValueError("invalid exact signed observation")
-                elif field == "observed_at":
+                elif field in ("observed_at", "received_at"):
                     from .entitlement import utc
                     utc(value)
                 elif field in NUMERIC:
                     value = decimal_string(value)
+                    if kind == "market_observation" and field == "pack_size":
+                        value = format(Decimal(value).normalize(), "f")
                 elif field == "day":
                     day = date.fromisoformat(value)
                     if day.isoformat() != value or day > anchor:
                         raise ValueError("invalid date")
-                    if (anchor - day).days > max_age_days:
+                    freshness_limit = 3650 if kind == "market_observation" else max_age_days
+                    if (anchor - day).days > freshness_limit:
                         issues[field] = "STALE"
                 elif not isinstance(value, str) or not value.strip():
                     raise ValueError("missing identifier")
@@ -118,9 +131,14 @@ def intake(kind, source, rows, mapping, as_of, max_age_days=30):
                 elif field == "currency" and not re.fullmatch(
                         "[A-Z]{3}|NONE" if kind == "entity_observation" else "[A-Z]{3}", value):
                     raise ValueError("invalid currency")
+                elif kind == "market_observation" and field == "seller_type" and value not in ("COMPANY", "COMPETITOR"):
+                    raise ValueError("invalid seller type")
                 data[field] = value
             except (ValueError, TypeError, AttributeError):
                 issues[field] = "INVALID"
+        if kind == "market_observation" and not issues:
+            if Decimal(data["price"]) <= 0 or Decimal(data["pack_size"]) <= 0:
+                issues["price" if Decimal(data["price"]) <= 0 else "pack_size"] = "NON_POSITIVE"
         if kind == "credit" and not issues and Decimal(data["overdue"]) > Decimal(data["balance"]):
             issues["overdue"] = "EXCEEDS_BALANCE"
         record = {"data": data, "issues": issues, "lineage": {

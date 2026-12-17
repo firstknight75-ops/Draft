@@ -17,6 +17,8 @@ from .authority import require_authority
 from .deployment import bind_company, verify_skill_release
 from .engine import DECISIONS, decision_kind, evaluate_decision
 from .intelligence import snapshot
+from .trust_boundary import (verify_private_path, verify_database, artifact_sequence_snapshot,
+                             attest_artifact_sequence)
 
 ROLES = {"operator", "reviewer", "auditor", "ai_operator"}
 POLICY_TABLES = {"inventory": "active_policy", "credit": "active_credit_policy"}
@@ -25,7 +27,9 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 
 class Brain:
     def __init__(self, directory, principals, *, initialize=False, require_closed_case=False, company=None, skill_key_sha256=None,
-                 require_signed_evidence=False):
+                 require_signed_evidence=False, require_enterprise_context=False,
+                 require_interest_declaration=False):
+        os.umask(0o077)
         directory = Path(directory)
         if initialize:
             directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -50,10 +54,18 @@ class Brain:
         if require_signed_evidence and company is None:
             raise ValueError("signed evidence enforcement requires company scope")
         self.require_signed_evidence = require_signed_evidence
+        if type(require_enterprise_context) is not bool:
+            raise ValueError("enterprise context enforcement must be an explicit boolean")
+        self.require_enterprise_context = require_enterprise_context
+        if type(require_interest_declaration) is not bool:
+            raise ValueError("interest declaration enforcement must be an explicit boolean")
+        self.require_interest_declaration = require_interest_declaration
         self.db = Rc3Database(path)
         try:
             if initialize:
                 with self.db.transaction() as connection:
+                    legacy_artifact_baseline = None
+                    schema21_applied = False
                     version = connection.execute("PRAGMA user_version").fetchone()[0]
                     migrations = {0: SCHEMA, 1: SCHEMA.with_name("schema_v2.sql"),
                                   2: SCHEMA.with_name("schema_v3.sql"),
@@ -62,19 +74,70 @@ class Brain:
                                   5: SCHEMA.with_name("schema_v6.sql"),
                                   6: SCHEMA.with_name("schema_v7.sql"),
                                   7: SCHEMA.with_name("schema_v8.sql"),
-                                  8: SCHEMA.with_name("schema_v9.sql")}
+                                  8: SCHEMA.with_name("schema_v9.sql"),
+                                  9: SCHEMA.with_name("schema_v10.sql"),
+                                  10: SCHEMA.with_name("schema_v11.sql"),
+                                  11: SCHEMA.with_name("schema_v12.sql"),
+                                  12: SCHEMA.with_name("schema_v13.sql"),
+                                  13: SCHEMA.with_name("schema_v14.sql"),
+                                  14: SCHEMA.with_name("schema_v15.sql"),
+                                  15: SCHEMA.with_name("schema_v16.sql"),
+                                  16: SCHEMA.with_name("schema_v17.sql"),
+                                  17: SCHEMA.with_name("schema_v18.sql"),
+                                  18: SCHEMA.with_name("schema_v19.sql"),
+                                  19: SCHEMA.with_name("schema_v20.sql"),
+                                  20: SCHEMA.with_name("schema_v21.sql")}
                     while version in migrations:
+                        if version == 19:
+                            legacy_rows = connection.execute(
+                                "SELECT id,issue_id,decision_id,kind,body FROM general_artifacts ORDER BY rowid"
+                            ).fetchall()
+                            legacy_artifact_baseline = fingerprint([
+                                "general-artifact-sequence/v1",
+                                [[index + 1, row["id"], row["issue_id"], row["decision_id"],
+                                  row["kind"], row["body"]] for index, row in enumerate(legacy_rows)]
+                            ])
+                            legacy_active_rows = connection.execute(
+                                "SELECT company,classification,lesson_id FROM active_issue_lessons "
+                                "ORDER BY company,classification"
+                            ).fetchall()
+                            legacy_active_baseline = fingerprint([
+                                [row["company"], row["classification"], row["lesson_id"]]
+                                for row in legacy_active_rows
+                            ])
                         self._apply_schema(connection, migrations[version])
                         if version == 8:
                             audit_integrity.initialize(connection)
                         version = connection.execute("PRAGMA user_version").fetchone()[0]
+                        if version == 21:
+                            schema21_applied = True
+                        if version == 20 and legacy_artifact_baseline is not None:
+                            migrated = artifact_sequence_snapshot(connection)
+                            if migrated["artifact_digest"] != legacy_artifact_baseline:
+                                raise ValueError("schema 20 artifact sequence differs from legacy artifact order")
+                            migrated_active_rows = connection.execute(
+                                "SELECT company,classification,lesson_id FROM active_issue_lessons "
+                                "ORDER BY company,classification"
+                            ).fetchall()
+                            migrated_active_baseline = fingerprint([
+                                [row["company"], row["classification"], row["lesson_id"]]
+                                for row in migrated_active_rows
+                            ])
+                            if migrated_active_baseline != legacy_active_baseline:
+                                raise ValueError("schema 20 migration changed active learning pointers")
+                    if schema21_applied:
+                        from_schema = 19 if legacy_artifact_baseline is not None else 20
+                        attest_artifact_sequence(connection, from_schema)
             else:
                 version = self.db.one("PRAGMA user_version")[0]
-            if version not in (1, 2, 3, 4, 5, 6, 7, 8, 9):
-                raise ValueError(f"unsupported independent schema version: {version}")
+            if version != 21:
+                raise ValueError(f"upgrade to independent schema 21 before opening this runtime (found {version})")
             if require_signed_evidence and version < 5:
                 raise ValueError("upgrade to schema 5 before enforcing signed evidence")
             bind_company(self, company, initialize)
+            # Validate the migrated or restored durable artifact order before
+            # any management operation can consume it.
+            verify_database(self.db.connection)
         except BaseException:
             self.db.close()
             raise
@@ -94,12 +157,7 @@ class Brain:
 
     @staticmethod
     def _private(path, *, directory):
-        if os.name != "posix":
-            raise OSError("independent runtime requires POSIX owner permissions")
-        stat = path.lstat()
-        valid_kind = path.is_dir() if directory else path.is_file()
-        if path.is_symlink() or not valid_kind or stat.st_uid != os.getuid() or stat.st_mode & 0o077:
-            raise PermissionError("storage must be private and owned by the service account")
+        verify_private_path(path, directory=directory)
 
     def require(self, actor, *roles):
         if self.principals.get(actor) not in roles:
@@ -137,9 +195,10 @@ class Brain:
                 receipt, manifest, signature, pin = signed_export
                 saved = connection.execute("INSERT OR IGNORE INTO signed_exports VALUES (?,?,?,?,?,?,?)",
                                    (receipt, manifest["company"], kind, stable(manifest), signature, pin, now_iso()))
-                if saved.rowcount:
-                    self.event(connection, actor, "signed_export_accepted", receipt,
-                               {"company": manifest["company"], "kind": kind, "issuer": source})
+                if not saved.rowcount:
+                    raise PermissionError("signed evidence replay rejected")
+                self.event(connection, actor, "signed_export_accepted", receipt,
+                           {"company": manifest["company"], "kind": kind, "issuer": source})
                 result["signed_export"] = receipt
                 result["source_authority"] = "signature verified for registered issuer; content truth not independently verified"
             schema_version = connection.execute("PRAGMA user_version").fetchone()[0]
@@ -264,25 +323,80 @@ class Brain:
             trace["catalog"] = selected
         return trace
 
-    def recommend(self, actor, evidence_id, kind="inventory"):
+    def recommend(self, actor, evidence_id, kind="inventory", idempotency_key=None):
         self.require(actor, "operator")
+        if idempotency_key is None:
+            with self.db.transaction() as connection:
+                return self._record_decision(connection, actor, evidence_id, kind)
+        if (not isinstance(idempotency_key, str) or not idempotency_key.strip()
+                or len(idempotency_key) > 128):
+            raise ValueError("idempotency_key must be a nonblank string of at most 128 characters")
         with self.db.transaction() as connection:
-            return self._record_decision(connection, actor, evidence_id, kind)
+            evidence = self.evidence(connection, evidence_id, kind, historical=True)
+            scope = evidence["data"]["company"]
+            request_key = fingerprint({
+                "scope": scope, "actor": actor, "idempotency_key": idempotency_key,
+            })
+            request_fingerprint = fingerprint({
+                "operation": "recommend", "evidence_id": evidence_id, "kind": kind,
+            })
+            saved = connection.execute(
+                "SELECT * FROM recommendation_requests WHERE request_key=?", (request_key,)
+            ).fetchone()
+            if saved is not None:
+                if (saved["scope"] != scope or saved["actor"] != actor
+                        or saved["request_fingerprint"] != request_fingerprint):
+                    raise ValueError("idempotency key already used for a different recommendation request")
+                decision = connection.execute(
+                    "SELECT * FROM decisions WHERE id=?", (saved["decision_id"],)
+                ).fetchone()
+                if decision is None:
+                    raise ValueError("idempotent recommendation receipt references a missing decision")
+                trace = json.loads(decision["trace"])
+                if fingerprint(trace) != decision["checksum"]:
+                    raise ValueError("idempotent recommendation decision integrity check failed")
+                audit = connection.execute(
+                    "SELECT details FROM journal WHERE action='recommend' AND reference=? "
+                    "ORDER BY sequence DESC LIMIT 1",
+                    (decision["id"],),
+                ).fetchone()
+                if (audit is None or
+                        json.loads(audit["details"]).get("idempotency_request_key") != request_key):
+                    raise ValueError("idempotent recommendation audit receipt integrity check failed")
+                return {
+                    "decision_id": decision["id"], "checksum": decision["checksum"], "trace": trace,
+                }
+            result = self._record_decision(
+                connection, actor, evidence_id, kind, request_key=request_key
+            )
+            connection.execute(
+                "INSERT INTO recommendation_requests "
+                "(request_key,scope,actor,request_fingerprint,decision_id,created_at) "
+                "VALUES (?,?,?,?,?,?)",
+                (request_key, scope, actor, request_fingerprint, result["decision_id"], now_iso()),
+            )
+            return result
 
     def _current_trace(self, connection, evidence_id, kind):
         evidence = self.evidence(connection, evidence_id, kind)
-        require_authority(self, connection, evidence, kind)
+        # A signed receipt must still be authorized at decision time, even when
+        # the deployment permits unsigned evidence for other sources.
+        require_authority(self, connection, evidence, kind,
+                          mandatory=bool(evidence.get("signed_export")))
         version = self.active(connection, evidence["data"]["company"], kind)
         reconciliation.require_objects_current(connection, version)
         return self._evaluate(connection, kind, evidence, version)
 
-    def _record_decision(self, connection, actor, evidence_id, kind):
+    def _record_decision(self, connection, actor, evidence_id, kind, *, request_key=None):
         trace = self._current_trace(connection, evidence_id, kind)
         decision_id = str(uuid4())
         checksum = fingerprint(trace)
         connection.execute("INSERT INTO decisions VALUES (?,?,?)",
                            (decision_id, stable(trace), checksum))
-        self.event(connection, actor, "recommend", decision_id, {"checksum": checksum})
+        details = {"checksum": checksum}
+        if request_key is not None:
+            details["idempotency_request_key"] = request_key
+        self.event(connection, actor, "recommend", decision_id, details)
         return {"decision_id": decision_id, "checksum": checksum, "trace": trace}
 
     def replay(self, actor, decision_id):
@@ -299,11 +413,16 @@ class Brain:
         replayed = self._evaluate(self.db.connection, decision_kind(old), old["evidence"],
                                   old["policy_version"], policy=old["policy"],
                                   context=old.get("catalog", {}), verify_signature=False)
+        # Decisions created before D08 did not persist a confidence assessment.
+        # Preserve their immutable historical checksum during replay.
+        if "confidence_assessment" not in old:
+            replayed.pop("confidence_assessment", None)
         if fingerprint(old) != row["checksum"] or fingerprint(replayed) != row["checksum"]:
             raise ValueError("historical replay verification failed")
         return replayed
 
-    def propose(self, actor, decision_id, observed_id, policy, checks, case_id=None):
+    def propose(self, actor, decision_id, observed_id, policy, checks, case_id=None,
+                quality_input_snapshot_id=None):
         self.require(actor, "operator")
         trace = self.replay(actor, decision_id)
         kind = decision_kind(trace)
@@ -357,6 +476,33 @@ class Brain:
             if case is not None:
                 artifact["case"] = {"id": case["id"], "reviewer": case["reviewer"],
                                     "target": case["target"], "objective": case["objective"]}
+            if quality_input_snapshot_id is not None:
+                if not isinstance(quality_input_snapshot_id, str) or not quality_input_snapshot_id.strip():
+                    raise ValueError("invalid decision quality input snapshot identifier")
+                saved_quality = connection.execute(
+                    "SELECT body FROM intelligence_snapshots WHERE id=?", (quality_input_snapshot_id,)).fetchone()
+                if saved_quality is None:
+                    raise ValueError("unknown decision quality input snapshot")
+                quality_body = json.loads(saved_quality["body"])
+                if (fingerprint(quality_body) != quality_input_snapshot_id
+                        or quality_body.get("kind") != "decision_learning_input/v1"
+                        or quality_body.get("company") != company):
+                    raise ValueError("decision quality input snapshot integrity or company mismatch")
+                quality_inputs, quality_result = quality_body["inputs"], quality_body["result"]
+                if (quality_inputs.get("decision_checksum") != fingerprint(trace)
+                        or quality_inputs.get("outcome_evidence_id") != observed_id
+                        or quality_result.get("decision_id") != decision_id):
+                    raise ValueError("decision quality input does not match the learning outcome")
+                if (workflow is None or workflow["state"] != "OUTCOME_EVALUATED"
+                        or workflow["case_id"] != case_id
+                        or quality_inputs.get("workflow_id") != connection.execute(
+                            "SELECT id FROM decision_workflows WHERE decision_id=?", (decision_id,)).fetchone()["id"]):
+                    raise PermissionError("quality input must belong to this evaluated decision workflow")
+                artifact["quality_assessment"] = {
+                    "snapshot_id": quality_input_snapshot_id,
+                    "snapshot_hash": fingerprint(quality_body),
+                    "body": quality_result
+                }
             contexts = {}
             for check in checks:
                 record = self.evidence(connection, check["evidence_id"], kind)
@@ -375,6 +521,15 @@ class Brain:
                                 trace["policy_version"]))
             self.event(connection, actor, "propose", version, artifact)
         return version
+
+    def proposal_read(self, actor, version):
+        self.require(actor, "operator", "reviewer", "auditor")
+        with self.db.transaction() as connection:
+            row = self.proposal(connection, version)
+            self.check_company(row["company"])
+            return {"version": version, "company": row["company"], "owner": row["owner"],
+                    "state": row["state"], "predecessor": row["predecessor"],
+                    "artifact": json.loads(row["artifact"]), "artifact_hash": row["artifact_hash"]}
 
     def change(self, actor, version, action):
         self.require(actor, "reviewer")
@@ -470,16 +625,18 @@ class Brain:
         if not isinstance(name, str) or not name.endswith(".sqlite") or Path(name).name != name:
             raise ValueError("backup requires a file name in private storage")
         target = self.db.path.with_name(name)
+        verify_database(self.db.connection)
         fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         os.close(fd)
         try:
             destination = sqlite3.connect(target)
+            destination.row_factory = sqlite3.Row
             try:
                 self.db.connection.backup(destination)
-                if destination.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                    raise ValueError("backup failed integrity check")
+                verify_database(destination)
             finally:
                 destination.close()
+            self._private(target, directory=False)
         except BaseException:
             target.unlink()
             raise

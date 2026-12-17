@@ -1,0 +1,180 @@
+name: SUPER SEZAR BRAIN completion regression
+
+on:
+  push:
+    branches:
+      - brain-only/completion
+      - engineering/baseline-v16-repair
+      - engineering/uia02-uia03-acceptance
+    paths:
+      - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/**"
+      - ".github/workflows/brain-completion.yml"
+      - "SUPER_SEZAR_BRAIN_ACCEPTANCE_GAP_ASSESSMENT_2026-12-15.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brain-completion-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  brain-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned verification dependencies
+        run: python -m pip install --require-hashes -r SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/audit-test-requirements.lock.txt
+      - name: Verify Brain integrity manifest coverage and hashes
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import subprocess
+
+          root = "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD"
+          manifest = Path(root, "SHA256SUMS")
+          entries = {}
+          for line in manifest.read_text(encoding="utf-8").splitlines():
+              if line.strip():
+                  digest, path = line.split(None, 1)
+                  entries[path.strip()] = digest
+          tracked = subprocess.check_output(
+              ["git", "ls-files", f"{root}/"], text=True
+          ).splitlines()
+          expected = {
+              path[len(root) + 1:]: path
+              for path in tracked
+              if path != f"{root}/SHA256SUMS"
+          }
+          if set(entries) != set(expected):
+              raise SystemExit(
+                  f"Manifest coverage mismatch: missing={sorted(set(expected)-set(entries))}, "
+                  f"stale={sorted(set(entries)-set(expected))}"
+              )
+          mismatches = []
+          for relative, full_path in sorted(expected.items()):
+              actual = hashlib.sha256(Path(full_path).read_bytes()).hexdigest()
+              if actual != entries[relative]:
+                  mismatches.append((relative, actual, entries[relative]))
+          if mismatches:
+              for relative, actual, recorded in mismatches:
+                  print(f"ACTUAL_SHA256 {actual}  {relative} (recorded {recorded})")
+              raise SystemExit(f"{len(mismatches)} SHA256 entries do not match")
+          print(f"All {len(expected)} tracked Brain files match SHA256SUMS")
+          PY
+      - name: Validate JSON schemas
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+          for path in Path("SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/contracts").glob("*.schema.json"):
+              schema = json.loads(path.read_text(encoding="utf-8"))
+              Draft202012Validator.check_schema(schema)
+              print(f"VALID {path}")
+          PY
+      - name: Run directly affected regression tests
+        if: always()
+        id: affected_regressions
+        continue-on-error: true
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        env:
+          PYTHONPATH: runtime:runtime/tests
+        run: |
+          python -m unittest \
+            tests.test_event_contracts \
+            tests.test_intelligence_v7 \
+            tests.test_market_intelligence \
+            tests.test_general_management_lifecycle \
+            tests.test_governed_evidence \
+            tests.test_d08_confidence \
+            tests.test_phase1_independent_brain \
+            tests.test_phase1_independent_brain_v2 \
+            tests.test_v09_extensions -v
+
+      - name: Run focused SQLite migration regression tests
+        if: always()
+        id: sqlite_migration
+        continue-on-error: true
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONPATH: runtime
+        run: python -m unittest tests.test_governance_migration -v
+      - name: Run D13 governance tests
+        if: always()
+        id: d13_governance
+        continue-on-error: true
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONPATH: runtime
+        run: python -m unittest tests.test_governance -v
+      - name: Run D14 trust and security tests
+        if: always()
+        id: d14_trust
+        continue-on-error: true
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONPATH: runtime
+        run: python -m unittest tests.test_d14_trust_security -v
+      - name: Run complete Brain unit suite
+        id: brain_unit_suite
+        if: always()
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONPATH: runtime
+        run: python -m unittest discover -s runtime/tests -v
+      - name: Run standalone runtime and public workflow verifiers
+        id: standalone_verifiers
+        if: always()
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONPATH: runtime
+        run: |
+          set +e
+          status=0
+          for verifier in \
+            verification/verify_runtime.py \
+            verification/verify_workflow_cli.py \
+            verification/verify_cli_learning.py \
+            verification/verify_forecast_cli.py \
+            verification/verify_signed_source_cli.py \
+            verification/verify_representative_integration.py \
+            verification/verify_management_effectiveness_cli.py
+          do
+            echo "::group::$verifier"
+            python "$verifier"
+            result=$?
+            echo "::endgroup::"
+            if [ "$result" -ne 0 ]; then status=1; fi
+          done
+          exit "$status"
+
+      - name: Enforce all regression gates
+        if: always()
+        env:
+          AFFECTED_OUTCOME: ${{ steps.affected_regressions.outcome }}
+          SQLITE_OUTCOME: ${{ steps.sqlite_migration.outcome }}
+          D13_OUTCOME: ${{ steps.d13_governance.outcome }}
+          D14_OUTCOME: ${{ steps.d14_trust.outcome }}
+          UNIT_OUTCOME: ${{ steps.brain_unit_suite.outcome }}
+          VERIFIER_OUTCOME: ${{ steps.standalone_verifiers.outcome }}
+        run: |
+          printf 'Affected=%s SQLite=%s D13=%s D14=%s Unit=%s Verifiers=%s\n' \
+            "$AFFECTED_OUTCOME" "$SQLITE_OUTCOME" "$D13_OUTCOME" "$D14_OUTCOME" "$UNIT_OUTCOME" "$VERIFIER_OUTCOME"
+          test "$AFFECTED_OUTCOME" = "success"
+          test "$SQLITE_OUTCOME" = "success"
+          test "$D13_OUTCOME" = "success"
+          test "$D14_OUTCOME" = "success"
+          test "$UNIT_OUTCOME" = "success"
+          test "$VERIFIER_OUTCOME" = "success"

@@ -1,6 +1,7 @@
 """Direct acceptance for scoped v0.9 additions."""
 from base64 import b64encode
 from datetime import datetime, timezone, timedelta
+import json
 import sqlite3
 import unittest
 
@@ -47,7 +48,7 @@ class Extensions(unittest.TestCase):
                 db.execute("DROP TRIGGER journal_no_change")
                 db.execute("UPDATE journal SET details='{}' WHERE sequence=(SELECT MIN(sequence) FROM journal)")
             case.call("auditor","audit_checkpoint",error="ValueError")
-            case.call("owner","audit_checkpoint",error="PermissionError")
+            case.call("owner","audit_checkpoint",error="ValueError")
         finally:
             case.doCleanups()
 
@@ -58,7 +59,8 @@ class Extensions(unittest.TestCase):
             policy={"thresholds":{"IQD":"10"},"escalation":2}
             case.call("owner","detection_configure",policy,error="PermissionError")
             case.call("approver","detection_configure",policy)
-            case.call("approver","detection_configure",policy,error="ValueError")
+            case.call("approver","detection_configure",policy,error="PermissionError")
+            case.assert_last_governance_failure("ValueError")
             obs,old=case.analysis("sales-a")
             first=case.call("auditor","detection_step")
             candidate,=first["candidate_ids"]
@@ -72,7 +74,8 @@ class Extensions(unittest.TestCase):
             self.assertEqual((row["revision"],row["advice"]["severity"]),(2,"high"))
             command={"candidate_id":candidate,"expected_revision":2,"action":"confirm","owner":"owner","subject":"sales-b"}
             case.call("owner","detection_review",command,error="PermissionError")
-            case.call("approver","detection_review",{**command,"expected_revision":1},error="ValueError")
+            case.call("approver","detection_review",{**command,"expected_revision":1},error="PermissionError")
+            case.assert_last_governance_failure("ValueError")
             issue=case.call("approver","detection_review",command)
             record=case.call("auditor","management_read",{"issue_id":issue["issue_id"]})
             self.assertEqual((record["issue"]["stage"],record["issue"]["decision_id"]),("OPEN",None))

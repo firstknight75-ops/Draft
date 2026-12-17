@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:super-sezar-brain:strategic-alignment:v1",
+  "title": "SUPER SEZAR BRAIN strategic alignment v1",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" }
+  ],
+  "$defs": {
+    "decimal": {
+      "oneOf": [
+        { "type": "integer" },
+        { "type": "string", "pattern": "^-?[0-9]{1,24}(\\.[0-9]{1,12})?$" }
+      ]
+    },
+    "objective": {
+      "type": "object",
+      "required": ["unit", "horizon", "direction", "reference", "scale", "weight", "priority", "minimum", "maximum"],
+      "properties": {
+        "unit": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "horizon": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "direction": { "enum": ["maximize", "minimize"] },
+        "reference": { "$ref": "#/$defs/decimal" },
+        "scale": { "$ref": "#/$defs/decimal" },
+        "weight": { "$ref": "#/$defs/decimal" },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "minimum": { "oneOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }] },
+        "maximum": { "oneOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }] }
+      },
+      "additionalProperties": false
+    },
+    "alternative": {
+      "type": "object",
+      "required": ["effects", "evidence_ids", "assumptions"],
+      "properties": {
+        "effects": { "type": "object", "additionalProperties": { "$ref": "#/$defs/decimal" } },
+        "evidence_ids": { "type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true,
+                          "items": { "type": "string", "minLength": 1, "maxLength": 128 } },
+        "assumptions": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 512 } }
+      },
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "required": ["contract", "operation", "input"],
+      "properties": {
+        "contract": { "const": "brain.cli/v1" },
+        "operation": { "const": "strategic_evaluate" },
+        "input": {
+          "type": "object",
+          "required": ["company", "strategy", "alternatives"],
+          "properties": {
+            "company": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "strategy": { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/objective" } },
+            "alternatives": { "type": "object", "minProperties": 2, "maxProperties": 100,
+                              "additionalProperties": { "$ref": "#/$defs/alternative" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "response": {
+      "type": "object",
+      "required": ["contract", "ok", "result"],
+      "properties": {
+        "contract": { "const": "brain.cli/v1" },
+        "ok": { "const": true },
+        "result": {
+          "type": "object",
+          "required": ["version", "kind", "company", "inputs", "result"],
+          "properties": {
+            "version": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            "kind": { "const": "strategic_scenario/v1" },
+            "company": { "type": "string" },
+            "inputs": { "type": "object" },
+            "result": {
+              "type": "object",
+              "required": ["alternatives", "priority_order", "horizon_order", "ranking", "ranking_by_horizon", "cross_horizon_rankings_diverge", "status", "impact_basis"],
+              "properties": {
+                "alternatives": { "type": "array", "items": { "type": "object" } },
+                "priority_order": { "oneOf": [{ "type": "array", "items": { "type": "integer" } }, { "type": "object" }] },
+                "horizon_order": { "type": "array", "items": { "type": "string" } },
+                "ranking": { "type": "array", "items": { "type": "string" } },
+                "ranking_by_horizon": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+                "cross_horizon_rankings_diverge": { "type": "boolean" },
+                "status": { "enum": ["REVIEW_REQUIRED", "REVIEW_REQUIRED_BY_HORIZON", "INSUFFICIENT_OR_INFEASIBLE"] },
+                "impact_basis": { "type": "string" }
+              },
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

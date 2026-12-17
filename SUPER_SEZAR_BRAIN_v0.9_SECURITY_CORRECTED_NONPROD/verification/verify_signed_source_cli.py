@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 
+from governed_cli import governed_cli_call
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
 
@@ -36,9 +37,11 @@ def verify():
         write(target / "evidence_issuers.json", json.dumps({issuer: {
             "company": "A", "public_key_file": "publisher.pem", "public_key_sha256": sha256(public).hexdigest(),
             "kinds": kinds} for issuer, kinds in scopes.items()}).encode())
-        tokens = {actor: secrets.token_urlsafe(48) for actor in ("operator", "auditor")}
+        roles = {"operator": "operator", "reviewer": "reviewer",
+                 "auditor": "auditor", "auditor2": "auditor"}
+        tokens = {actor: secrets.token_urlsafe(48) for actor in roles}
         write(target / "principals.json", json.dumps({actor: {
-            "role": actor, "company": "A", "token_sha256": sha256(token.encode()).hexdigest()}
+            "role": roles[actor], "company": "A", "token_sha256": sha256(token.encode()).hexdigest()}
             for actor, token in tokens.items()}).encode())
         write(target / "deployment.json", b'{"company":"A","require_signed_evidence":true}')
         license_signer = Ed25519PrivateKey.generate()
@@ -50,20 +53,19 @@ def verify():
         end = beginning + timedelta(minutes=10)
         grant = json.dumps({"contract": "brain.entitlement/v1", "product": "SUPER SEZAR BRAIN",
                             "installation_id": "local-verification",
-                            "operations": ["health", "ingest_signed_csv", "recommend", "forecast_create", "market_trend"],
+                            "operations": ["health", "ingest_signed_csv", "recommend", "forecast_create", "market_trend",
+                                           "governance_policy_create", "governance_policy_submit",
+                                           "governance_policy_approve", "governance_request",
+                                           "governance_approve", "governance_execute"],
                             "valid_from": beginning.isoformat().replace("+00:00", "Z"),
                             "expires_at": end.isoformat().replace("+00:00", "Z")}).encode()
         write(target / "entitlement.json", grant)
         write(target / "entitlement.sig", license_signer.sign(grant))
 
         def call(actor, operation, params, *flags, rejection=False):
-            process = subprocess.run([sys.executable, "-m", "rc3.independent", "--directory", str(target),
-                                      "--actor", actor, "--require-license", *flags], cwd=runtime,
-                        input=json.dumps({"contract": "brain.cli/v1", "operation": operation, "input": params}),
-                        text=True, capture_output=True,
-                        env={**os.environ, "SEZAR_BRAIN_TOKEN": tokens[actor]}, timeout=20)
-            body = json.loads(process.stdout)
-            assert process.returncode == int(rejection), body
+            body = governed_cli_call(runtime, target, tokens, roles, actor, operation, params,
+                                     flags=("--require-license", *flags), timeout=20)
+            assert body.get("ok") is (not rejection), body
             return body
 
         now = datetime.now(timezone.utc)
@@ -79,7 +81,7 @@ def verify():
                 "--metadata", str(source / "meta.json"), "--csv", str(source / "source.csv"),
                 "--key", str(source / "key")], text=True, timeout=20))["input"]
 
-        assert call("auditor", "health", {}, "--initialize")["result"]["schema"] == 9
+        assert call("auditor", "health", {}, "--initialize")["result"]["schema"] == 16
         assert call("auditor", "backup", {"name": "disallowed.sqlite"}, rejection=True)["error"] == "PermissionError"
         erp = signed_export("erp", "inventory", b"Org,SKU,Date,Stock,Avg,SD,Lead\r\nA,X,2026-12-10,25,10,2,2\r\n",
                    dict(company="Org", product="SKU", day="Date", on_hand="Stock", average_daily_demand="Avg",

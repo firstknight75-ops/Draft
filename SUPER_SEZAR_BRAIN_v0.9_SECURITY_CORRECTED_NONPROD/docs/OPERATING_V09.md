@@ -84,3 +84,28 @@ customer payloads. It is not a distributed monitoring or alerting system.
 The default standalone execution exchange remains a local fixture-compatible
 file outbox. No live external ERP or independently hosted provider accepted
 this release in the verification environment.
+
+## D08 — Evidence confidence assessment (NONPROD)
+
+The independent runtime exposes `confidence_assess` and embeds a deterministic confidence assessment in each new inventory/credit decision trace. The assessment is categorical, not a probability: `SUPPORTED` requires a currently eligible, complete, fresh record with a verified registered issuer signature; `LIMITED` means the record is structurally complete and current but its source was only declared at intake; `INSUFFICIENT` covers missing/invalid/stale evidence, ineligible evidence, or unauthorized/revoked source authority.
+
+The report identifies missing and invalid fields, freshness, current eligibility, source-authority state, and limitations. A valid signature proves issuer identity and content integrity, not the truth of the source's assertions. No numeric confidence percentage is fabricated. Historical decision traces retain their recorded assessment; new assessments use current eligibility and issuer status.
+
+This is a NONPROD implementation. It does not establish calibration against outcomes, certify source truth, or authorize production use.
+
+
+## Schema 18 — recommendation request idempotency (NONPROD)
+
+Schema 18 adds the immutable `recommendation_requests` receipt table. A caller may provide an optional `idempotency_key` to the `recommend` operation (nonblank string, maximum 128 characters). The request key is derived from the company scope, authenticated actor, and caller key; the request fingerprint binds it to the operation, evidence ID, and evidence kind. Repeating an identical request returns the original decision receipt without creating a second decision or journal event. Reusing the key for a different request is rejected. The receipt is committed atomically with the decision and its audit event and cannot be updated or deleted through SQL.
+
+Calls that omit `idempotency_key` retain the existing behavior. Existing schema versions 1–17 migrate through the current ordered migration chain to schema 18; the historical Prompt 02F schema-10 migration is not reused because schema 10 already has a different meaning in this branch. This change is NONPROD and remains unverified until the migration and regression tests are explicitly run.
+
+
+## SQLite runtime compatibility
+
+The independent runtime requires SQLite 3.31.0 or newer and the JSON1 functions
+`json_valid`, `json_extract`, and `json_each`. Each new connection performs
+a fail-closed feature probe; see [SQLite runtime requirements](SQLITE_RUNTIME_REQUIREMENTS.md).
+Record the exact Python and SQLite versions and the successful probe as part of
+on-premise deployment acceptance. The guard and its regression tests are
+authored but have not been executed.

@@ -4,6 +4,7 @@ import math
 
 from rc3.edksl.methods import reorder_point_v1
 from .data import fingerprint
+from .confidence import assess_record
 
 ENGINE = "brain.replenishment/v1"
 DEFAULT_POLICY = {"service_level_z": "0", "review_period_days": "0"}
@@ -45,8 +46,11 @@ def evaluate_credit(evidence, policy, version):
 
 def evaluate_decision(kind, evidence, policy, version):
     if kind == "credit":
-        return evaluate_credit(evidence, policy, version)
-    return evaluate(evidence, policy, version)
+        trace = evaluate_credit(evidence, policy, version)
+    else:
+        trace = evaluate(evidence, policy, version)
+    trace["confidence_assessment"] = assess_record(trace["evidence"], kind)
+    return trace
 
 
 def evaluate(evidence, policy, version):
@@ -74,7 +78,7 @@ def explain(trace):
                                  "NO_ESCALATION": "no configured threshold triggered"},
                 "calculation": trace["calculation"], "evidence": trace["evidence"],
                 "policy_version": trace["policy_version"], "policy": trace["policy"],
-                "skill": trace["skill"], "confidence": trace["confidence"],
+                "skill": trace["skill"], "confidence": trace["confidence"], "confidence_assessment": trace["confidence_assessment"],
                 "approval_status": trace["approval_status"],
                 "limitations": ["No credit limit or ERP record is changed."]}
     return {"issue": "Inventory replenishment", "recommendation": choice,
@@ -83,6 +87,6 @@ def explain(trace):
             "rejected": "HOLD" if choice == "REPLENISH" else "REPLENISH",
             "calculation": trace["calculation"], "evidence": trace["evidence"],
             "policy_version": trace["policy_version"], "policy": trace["policy"],
-            "skill": trace["skill"], "confidence": trace["confidence"],
+            "skill": trace["skill"], "confidence": trace["confidence"], "confidence_assessment": trace["confidence_assessment"],
             "approval_status": trace["approval_status"],
             "limitations": ["No purchase order, transfer, or ERP write is generated."]}

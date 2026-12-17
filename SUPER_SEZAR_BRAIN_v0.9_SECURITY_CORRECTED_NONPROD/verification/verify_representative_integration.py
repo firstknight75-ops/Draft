@@ -11,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 
+from governed_cli import governed_cli_call
+
 
 def provider(cert, key, captures):
     class Handler(BaseHTTPRequestHandler):
@@ -42,10 +44,11 @@ def verify():
         base = Path(tmp)
         db_dir = base / "brain"
         db_dir.mkdir(mode=0o700)
-        roles = ("operator", "auditor", "ai_operator")
+        roles = {"operator": "operator", "reviewer": "reviewer", "auditor": "auditor",
+                 "auditor2": "auditor", "ai_operator": "ai_operator"}
         tokens = {role: secrets.token_urlsafe(48) for role in roles}
         principal = db_dir / "principals.json"
-        principal.write_text(json.dumps({role: {"role": role, "company": "IQ-FIXTURE",
+        principal.write_text(json.dumps({role: {"role": roles[role], "company": "IQ-FIXTURE",
                                    "token_sha256": sha256(token.encode()).hexdigest()}
                                    for role, token in tokens.items()}))
         principal.chmod(0o600)
@@ -62,17 +65,13 @@ def verify():
         captures = base / "captures.jsonl"
 
         def call(role, operation, data, *flags, directory=db_dir, endpoint=None, rejection=False):
-            env = {**os.environ, "SEZAR_BRAIN_TOKEN": tokens[role]}
+            extra = {}
             if endpoint:
-                env.update(SEZAR_TRUST_ENDPOINT=endpoint, SEZAR_TRUST_TOKEN="fixture-token",
-                           SEZAR_TRUST_MAPPING_KEY_FILE=str(mapping_key), SSL_CERT_FILE=str(cert))
-            process = subprocess.run([sys.executable, "-m", "rc3.independent", "--directory", str(directory),
-                                      "--actor", role, *flags], cwd=runtime,
-                                     input=json.dumps({"contract": "brain.cli/v1", "operation": operation,
-                                                       "input": data}), capture_output=True, text=True, env=env,
-                                     timeout=20)
-            result = json.loads(process.stdout)
-            assert process.returncode == int(rejection), result
+                extra.update(SEZAR_TRUST_ENDPOINT=endpoint, SEZAR_TRUST_TOKEN="fixture-token",
+                             SEZAR_TRUST_MAPPING_KEY_FILE=str(mapping_key), SSL_CERT_FILE=str(cert))
+            result = governed_cli_call(runtime, directory, tokens, roles, role, operation, data,
+                                       flags=flags, timeout=20, env_extra=extra)
+            assert result.get("ok") is (not rejection), result
             return result
 
         def csv_export(kind, source, data, mapping):

@@ -16,3 +16,8 @@ retain them as historical records. Consult docs/OPERATING_V09.md for the new
 validated scope, migration and contracts. No real ERP, independent provider
 acceptance, second database, physical two-node deployment or production
 authorization is provided.
+
+
+## Subsequent integration note — schema 18
+
+The current development line has an ordered schema history through schema 17. Recommendation request idempotency from the separate Prompt 02F line is being reconciled as schema 18, not by importing its historical schema-10 migration. The source implementation and regression tests have been added on a dedicated migration branch. They have **not been executed or independently accepted**. This note does not revise the historical evidence above or claim production readiness.

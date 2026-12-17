@@ -48,6 +48,12 @@ class ForecastGovernance:
                 Decimal(new["mae"]) >= Decimal(old["mae"]) or Decimal(new["rmse"]) > Decimal(old["rmse"])
             ):
                 raise ValueError("insufficient backtest or challenger failed the promotion criteria")
+            # MAPE is an explicit acceptance condition alongside MAE/RMSE (spec D07). When any
+            # scoring window had a zero actual, MAPE is unavailable and promotion cannot be proven.
+            if new["mape_percent"] is None or old["mape_percent"] is None or (
+                Decimal(new["mape_percent"]) > Decimal(old["mape_percent"])
+            ):
+                raise ValueError("challenger MAPE is unavailable or worse than the baseline")
             Forecasts(self.brain)._observations(conn, baseline["history"], kind)
             scope = stable([kind, baseline["subject"]])
             active = self._active(conn, scope)
