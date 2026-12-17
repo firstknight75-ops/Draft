@@ -966,7 +966,7 @@ class ManagementAcceptance(unittest.TestCase):
         subject = "portfolio-conflict-lineage"
         decision, _ = self.prepare(subject)
         issue = self.call("auditor", "management_read", {"issue_id": subject})["issue"]
-        evidence_id = issue["evidence_ids"][0]
+        evidence_id = issue["body"]["evidence_ids"][0]
         common = {
             "company": "ACME", "horizon": "day", "unit": "IQD",
             "capacity": {"crew": 1}, "conflicts": [],
@@ -1061,9 +1061,26 @@ class ManagementAcceptance(unittest.TestCase):
                             separators=(",", ":")), review_row["id"]),
             )
 
-        failed_approval = self.apply("approver", subject, "approve_learning", 12, state="FAILED")
+        def assert_dead_learning_event(event, forbidden_kind):
+            # D13 authorizes the step; the queue records its own terminal rejection.
+            with sqlite3.connect(self.data / "brain.sqlite") as conn:
+                receipt = conn.execute(
+                    "SELECT state,reason,result FROM governance_events WHERE issue_id=? AND id=?",
+                    (subject, event["event_id"])).fetchone()
+                self.assertEqual(receipt, ("DEAD", "management artifact integrity check failed", None))
+                journal = conn.execute(
+                    "SELECT details FROM journal WHERE action='management_step' AND reference=? "
+                    "AND json_extract(details,'$.event_id')=?", (subject, event["event_id"])).fetchall()
+                self.assertEqual([json.loads(row[0])["state"] for row in journal], ["DEAD"])
+                self.assertIsNone(conn.execute(
+                    "SELECT id FROM general_artifacts WHERE issue_id=? AND kind=?",
+                    (subject, forbidden_kind)).fetchone())
+                self.assertIsNone(conn.execute(
+                    "SELECT 1 FROM active_issue_lessons WHERE lesson_id=?", (learning["id"],)).fetchone())
+
+        failed_approval = self.apply("approver", subject, "approve_learning", 12, state="DEAD")
         self.assertIn("integrity", failed_approval["reason"].lower())
-        self.assert_last_governance_failure("ValueError")
+        assert_dead_learning_event(failed_approval, "LearningApproval/v1")
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             conn.execute(
                 "UPDATE general_artifacts SET body=? WHERE id=?",
@@ -1081,9 +1098,9 @@ class ManagementAcceptance(unittest.TestCase):
                 (json.dumps(corrupted_review, ensure_ascii=False, sort_keys=True,
                             separators=(",", ":")), learning["body"]["review_id"]),
             )
-        failed_publication = self.apply("approver", subject, "publish_learning", 13, state="FAILED")
+        failed_publication = self.apply("approver", subject, "publish_learning", 13, state="DEAD")
         self.assertIn("integrity", failed_publication["reason"].lower())
-        self.assert_last_governance_failure("ValueError")
+        assert_dead_learning_event(failed_publication, "LearningPublication/v1")
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             conn.execute(
                 "UPDATE general_artifacts SET body=? WHERE id=?",
