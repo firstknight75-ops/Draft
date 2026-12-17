@@ -590,10 +590,10 @@ class Management:
             "acknowledged_at": acknowledgement["receipt"]["occurred_at"],
             "executor_claim_at": executor_claim["receipt"]["occurred_at"],
             "independently_corroborated_at": corroboration["receipt"]["occurred_at"],
-            "deadline": request["body"]["deadline"],
+            "deadline": request["deadline"],
             "acknowledgement_and_claim_within_deadline": (
-                utc(acknowledgement["receipt"]["occurred_at"]) <= utc(request["body"]["deadline"])
-                and utc(executor_claim["receipt"]["occurred_at"]) <= utc(request["body"]["deadline"])),
+                utc(acknowledgement["receipt"]["occurred_at"]) <= utc(request["deadline"])
+                and utc(executor_claim["receipt"]["occurred_at"]) <= utc(request["deadline"])),
             "execution_completion_semantics": ("INDEPENDENTLY_VERIFIED_EXECUTION_RESULT" if result_assessment["verification_status"] == "CONFIRMED" else "NOT_VERIFIED_BY_RECEIPT_CONTRACT"),
             "execution_failure_assessment": result_assessment["execution_failure_assessment"],
             "result_report_status": result_assessment["report_status"],
@@ -684,59 +684,111 @@ class Management:
         return self._save(conn, issue, "OutcomeReview/v1", {"reviewer": actor, "measurement_id": outcome["id"]})
 
     @staticmethod
-    def _active(conn, company, classification):
-        # Reconstruct the expected active pointer from immutable publication and
-        # rollback artifacts before trusting the mutable index.
+    def _active(conn, company, classification, *, through_sequence=None,
+                verify_current=True):
+        """Replay the immutable learning ledger at the requested sequence."""
+        if through_sequence is not None and (
+            type(through_sequence) is not int or through_sequence < 0
+        ):
+            raise ValueError("learning replay sequence limit is invalid")
+
         expected = None
+        limit_sql = "" if through_sequence is None else " AND s.sequence<=?"
+        args = (company,) if through_sequence is None else (
+            company, through_sequence
+        )
+
         events = conn.execute(
-            "SELECT a.id,a.issue_id,a.kind,a.body FROM general_artifacts a "
+            "SELECT a.id,a.kind,a.body,s.sequence "
+            "FROM general_artifacts a "
             "JOIN management_issues i ON i.id=a.issue_id "
             "JOIN general_artifact_sequence s ON s.artifact_id=a.id "
-            "WHERE i.company=? AND a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
-            "ORDER BY s.sequence",
-            (company,),
+            "WHERE i.company=? AND a.kind IN "
+            "('LearningPublication/v1','LearningRollback/v1')" +
+            limit_sql + " ORDER BY s.sequence",
+            args,
         ).fetchall()
+
         for event in events:
             try:
                 body = json.loads(event["body"])
+                if not isinstance(body, dict):
+                    raise ValueError("invalid lifecycle event body")
+
                 proposal_id = body["proposal_id"]
-                proposal_row = conn.execute(
-                    "SELECT a.id,a.issue_id,a.body,i.company FROM general_artifacts a "
+                if not isinstance(proposal_id, str) or not proposal_id:
+                    raise ValueError("invalid proposal reference")
+
+                proposal = conn.execute(
+                    "SELECT a.body,i.company,s.sequence "
+                    "FROM general_artifacts a "
                     "JOIN management_issues i ON i.id=a.issue_id "
+                    "JOIN general_artifact_sequence s ON s.artifact_id=a.id "
                     "WHERE a.id=? AND a.kind='LearningProposal/v1'",
                     (proposal_id,),
                 ).fetchone()
-                if proposal_row is None or proposal_row["company"] != company:
-                    raise ValueError("learning lifecycle event references an unknown or foreign proposal")
-                lesson = json.loads(proposal_row["body"])
+
+                if (proposal is None or proposal["company"] != company
+                        or proposal["sequence"] >= event["sequence"]):
+                    raise ValueError("unknown, foreign or future proposal")
+
+                lesson = json.loads(proposal["body"])
+                if not isinstance(lesson, dict):
+                    raise ValueError("invalid proposal body")
                 if lesson.get("track") != "issue_advisory/v1":
-                    raise ValueError("learning lifecycle event references an unsupported lesson track")
+                    raise ValueError("unsupported lesson track")
                 if lesson.get("classification") != classification:
                     continue
+
                 if event["kind"] == "LearningPublication/v1":
                     if lesson.get("replaces") != expected:
-                        raise ValueError("learning publication ledger has a broken predecessor chain")
+                        raise ValueError("broken publication predecessor chain")
                     expected = proposal_id
-                else:
-                    if expected != proposal_id:
-                        raise ValueError("learning rollback ledger does not target the active published lesson")
-                    restored = body.get("restored")
-                    status = body.get("restore_status")
-                    if restored is not None and restored != lesson.get("replaces"):
-                        raise ValueError("learning rollback restores a non-predecessor lesson")
-                    if status == "PREVIOUS_LESSON_RESTORED" and restored != lesson.get("replaces"):
-                        raise ValueError("learning rollback restoration status contradicts its target")
-                    if status in ("PREVIOUS_LESSON_NOT_CURRENT", "NO_PREDECESSOR") and restored is not None:
-                        raise ValueError("learning rollback status requires an empty restored pointer")
-                    expected = restored
+                    continue
+
+                restored = body.get("restored")
+                status = body.get("restore_status")
+                predecessor = lesson.get("replaces")
+
+                if expected != proposal_id:
+                    raise ValueError("rollback does not target active lesson")
+                if status not in (
+                    "PREVIOUS_LESSON_RESTORED",
+                    "PREVIOUS_LESSON_NOT_CURRENT",
+                    "NO_PREDECESSOR",
+                ):
+                    raise ValueError("unknown rollback restoration status")
+
+                if status == "PREVIOUS_LESSON_RESTORED":
+                    if predecessor is None or restored != predecessor:
+                        raise ValueError("restored lesson is a non-predecessor")
+                elif status == "PREVIOUS_LESSON_NOT_CURRENT":
+                    if predecessor is None or restored is not None:
+                        raise ValueError("non-current predecessor status is inconsistent")
+                elif predecessor is not None or restored is not None:
+                    raise ValueError("no-predecessor status is inconsistent")
+
+                expected = restored
+
             except (KeyError, TypeError, json.JSONDecodeError) as exc:
-                raise ValueError("malformed learning publication/rollback ledger") from exc
-        row = conn.execute("SELECT lesson_id FROM active_issue_lessons WHERE company=? AND classification=?",
-                           (company, classification)).fetchone()
+                raise ValueError("malformed learning lifecycle ledger") from exc
+
+        if not verify_current:
+            return expected
+
+        row = conn.execute(
+            "SELECT lesson_id FROM active_issue_lessons "
+            "WHERE company=? AND classification=?",
+            (company, classification),
+        ).fetchone()
         actual = row["lesson_id"] if row else None
+
         if actual != expected:
-            raise ValueError("active learning index disagrees with immutable publication/rollback ledger")
+            raise ValueError(
+                "active learning index disagrees with immutable lifecycle ledger"
+            )
         return actual
+
 
     def _learning_chain(self, conn, issue, proposal):
         body = proposal["body"]

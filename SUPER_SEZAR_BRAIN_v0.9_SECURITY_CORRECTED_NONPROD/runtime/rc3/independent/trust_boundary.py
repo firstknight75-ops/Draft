@@ -73,6 +73,105 @@ def read_private(path, *, max_bytes=1048576):
         os.close(descriptor)
 
 
+def _learning_projection_pairs(connection, *, through_sequence=None):
+    """Return learning projection keys visible at a durable sequence prefix."""
+    if through_sequence is not None and (
+        type(through_sequence) is not int or through_sequence < 0
+    ):
+        raise ValueError("learning projection sequence limit is invalid")
+
+    pairs = set()
+
+    if through_sequence is None:
+        pairs.update(
+            (row["company"], row["classification"])
+            for row in connection.execute(
+                "SELECT company,classification FROM active_issue_lessons"
+            ).fetchall()
+        )
+
+    limit = "" if through_sequence is None else " AND s.sequence<=?"
+    params = () if through_sequence is None else (through_sequence,)
+
+    proposals = {}
+    rows = connection.execute(
+        "SELECT s.sequence,a.id,a.body,i.company "
+        "FROM general_artifacts a "
+        "JOIN general_artifact_sequence s ON s.artifact_id=a.id "
+        "LEFT JOIN management_issues i ON i.id=a.issue_id "
+        "WHERE a.kind='LearningProposal/v1'" + limit +
+        " ORDER BY s.sequence",
+        params,
+    ).fetchall()
+
+    for row in rows:
+        if row["company"] is None:
+            raise ValueError("learning proposal has no owning issue")
+        try:
+            lesson = json.loads(row["body"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("learning proposal body is malformed") from exc
+        if not isinstance(lesson, dict):
+            raise ValueError("learning proposal body must be an object")
+
+        proposals[row["id"]] = (
+            row["sequence"], row["company"], lesson
+        )
+
+        if lesson.get("track") == "issue_advisory/v1":
+            classification = lesson.get("classification")
+            if classification not in (
+                "deviation", "risk", "opportunity", "data_conflict"
+            ):
+                raise ValueError("learning proposal classification is invalid")
+            pairs.add((row["company"], classification))
+
+    events = connection.execute(
+        "SELECT s.sequence,e.id,e.body,i.company "
+        "FROM general_artifacts e "
+        "JOIN general_artifact_sequence s ON s.artifact_id=e.id "
+        "LEFT JOIN management_issues i ON i.id=e.issue_id "
+        "WHERE e.kind IN ('LearningPublication/v1','LearningRollback/v1')" +
+        limit + " ORDER BY s.sequence",
+        params,
+    ).fetchall()
+
+    for event in events:
+        if event["company"] is None:
+            raise ValueError("learning lifecycle event has no owning issue")
+        try:
+            body = json.loads(event["body"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("learning lifecycle event body is malformed") from exc
+        if not isinstance(body, dict):
+            raise ValueError("learning lifecycle event body must be an object")
+
+        proposal_id = body.get("proposal_id")
+        if not isinstance(proposal_id, str) or not proposal_id:
+            raise ValueError("learning lifecycle event has no valid proposal reference")
+
+        proposal = proposals.get(proposal_id)
+        if proposal is None:
+            raise ValueError("learning lifecycle event references an unknown or future proposal")
+
+        proposal_sequence, proposal_company, lesson = proposal
+        if proposal_sequence >= event["sequence"]:
+            raise ValueError("learning lifecycle event precedes its proposal")
+        if proposal_company != event["company"]:
+            raise ValueError("learning lifecycle event references a foreign proposal")
+        if lesson.get("track") != "issue_advisory/v1":
+            raise ValueError("learning lifecycle event references an unsupported lesson track")
+
+        classification = lesson.get("classification")
+        if classification not in (
+            "deviation", "risk", "opportunity", "data_conflict"
+        ):
+            raise ValueError("learning proposal classification is invalid")
+        pairs.add((event["company"], classification))
+
+    return sorted(pairs)
+
+
 def verify_database(connection):
     if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
         raise TrustBoundaryError("database integrity check failed")
@@ -82,21 +181,9 @@ def verify_database(connection):
         # its mutable active index as one coherent state.
         from .management import Management
         try:
-            pairs = connection.execute(
-                "SELECT company,classification FROM active_issue_lessons "
-                "UNION SELECT i.company,json_extract(a.body,'$.classification') "
-                "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
-                "WHERE a.kind='LearningProposal/v1' "
-                "AND json_extract(a.body,'$.track')='issue_advisory/v1' "
-                "AND json_extract(a.body,'$.classification') IS NOT NULL "
-                "UNION SELECT i.company,json_extract(i.body,'$.classification') "
-                "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
-                "WHERE a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
-                "AND json_extract(i.body,'$.classification') IS NOT NULL "
-                "ORDER BY company,classification"
-            ).fetchall()
-            for row in pairs:
-                Management._active(connection, row["company"], row["classification"])
+            pairs = _learning_projection_pairs(connection)
+            for company, classification in pairs:
+                Management._active(connection, company, classification)
         except (KeyError, TypeError, ValueError, sqlite3.DatabaseError) as exc:
             raise TrustBoundaryError("learning publication/rollback recovery integrity check failed") from exc
     if version >= 21:
@@ -115,6 +202,7 @@ def verify_database(connection):
                 raise ValueError("artifact sequence learning attestation is malformed") from None
             if (attestation["artifact_count"] != baseline["artifact_count"]
                     or attestation["artifact_digest"] != baseline["artifact_digest"]
+                    or attestation["learning_digest"] != baseline["learning_digest"]
                     or attestation["last_sequence"] != baseline["last_sequence"]
                     or len(attestation["learning_digest"]) != 64):
                 raise ValueError("artifact sequence migration attestation mismatch")
@@ -194,61 +282,89 @@ def verify_local(brain):
 
 
 def artifact_sequence_snapshot(connection, *, through_sequence=None):
-    """Validate and digest the durable artifact order and learning projection."""
+    """Digest artifact order and the learning projection at a sequence prefix."""
     version = connection.execute("PRAGMA user_version").fetchone()[0]
     if version < 20:
         raise TrustBoundaryError("durable artifact sequence schema is required")
-    artifact_count = connection.execute("SELECT COUNT(*) FROM general_artifacts").fetchone()[0]
-    sequence_count = connection.execute("SELECT COUNT(*) FROM general_artifact_sequence").fetchone()[0]
+
+    if through_sequence is not None and (
+        type(through_sequence) is not int or through_sequence < 0
+    ):
+        raise TrustBoundaryError("durable artifact sequence limit is invalid")
+
+    artifact_count = connection.execute(
+        "SELECT COUNT(*) FROM general_artifacts"
+    ).fetchone()[0]
+    sequence_count = connection.execute(
+        "SELECT COUNT(*) FROM general_artifact_sequence"
+    ).fetchone()[0]
+
     missing = connection.execute(
-        "SELECT a.id FROM general_artifacts a LEFT JOIN general_artifact_sequence s "
-        "ON s.artifact_id=a.id WHERE s.artifact_id IS NULL LIMIT 1"
+        "SELECT a.id FROM general_artifacts a "
+        "LEFT JOIN general_artifact_sequence s ON s.artifact_id=a.id "
+        "WHERE s.artifact_id IS NULL LIMIT 1"
     ).fetchone()
     orphan = connection.execute(
-        "SELECT s.artifact_id FROM general_artifact_sequence s LEFT JOIN general_artifacts a "
-        "ON a.id=s.artifact_id WHERE a.id IS NULL LIMIT 1"
+        "SELECT s.artifact_id FROM general_artifact_sequence s "
+        "LEFT JOIN general_artifacts a ON a.id=s.artifact_id "
+        "WHERE a.id IS NULL LIMIT 1"
     ).fetchone()
+
     if artifact_count != sequence_count or missing is not None or orphan is not None:
         raise TrustBoundaryError("durable artifact sequence is not a bijection")
+
     if through_sequence is None:
         rows = connection.execute(
             "SELECT s.sequence,a.id,a.issue_id,a.decision_id,a.kind,a.body "
-            "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
+            "FROM general_artifact_sequence s "
+            "JOIN general_artifacts a ON a.id=s.artifact_id "
             "ORDER BY s.sequence"
         ).fetchall()
     else:
         rows = connection.execute(
             "SELECT s.sequence,a.id,a.issue_id,a.decision_id,a.kind,a.body "
-            "FROM general_artifact_sequence s JOIN general_artifacts a ON a.id=s.artifact_id "
-            "WHERE s.sequence<=? ORDER BY s.sequence", (through_sequence,)
+            "FROM general_artifact_sequence s "
+            "JOIN general_artifacts a ON a.id=s.artifact_id "
+            "WHERE s.sequence<=? ORDER BY s.sequence",
+            (through_sequence,),
         ).fetchall()
-    ordered = [[row["sequence"], row["id"], row["issue_id"], row["decision_id"],
-                row["kind"], row["body"]] for row in rows]
+
+    ordered = [
+        [row["sequence"], row["id"], row["issue_id"],
+         row["decision_id"], row["kind"], row["body"]]
+        for row in rows
+    ]
+
     if any(type(item[0]) is not int or item[0] <= 0 for item in ordered):
         raise TrustBoundaryError("durable artifact sequence contains an invalid ordinal")
+
     artifact_digest = fingerprint(["general-artifact-sequence/v1", ordered])
-    pairs = connection.execute(
-        "SELECT company,classification FROM active_issue_lessons "
-        "UNION SELECT i.company,json_extract(a.body,'$.classification') "
-        "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
-        "WHERE a.kind='LearningProposal/v1' "
-        "AND json_extract(a.body,'$.track')='issue_advisory/v1' "
-        "AND json_extract(a.body,'$.classification') IS NOT NULL "
-        "UNION SELECT i.company,json_extract(i.body,'$.classification') "
-        "FROM general_artifacts a JOIN management_issues i ON i.id=a.issue_id "
-        "WHERE a.kind IN ('LearningPublication/v1','LearningRollback/v1') "
-        "AND json_extract(i.body,'$.classification') IS NOT NULL "
-        "ORDER BY company,classification"
-    ).fetchall()
+
+    pairs = _learning_projection_pairs(
+        connection, through_sequence=through_sequence
+    )
+
     from .management import Management
+
     learning = []
-    for pair in pairs:
-        active = Management._active(connection, pair["company"], pair["classification"])
-        learning.append([pair["company"], pair["classification"], active])
+    for company, classification in pairs:
+        active = Management._active(
+            connection,
+            company,
+            classification,
+            through_sequence=through_sequence,
+            verify_current=False,
+        )
+        learning.append([company, classification, active])
+
     learning_digest = fingerprint(["learning-active-projection/v1", learning])
-    return {"artifact_count": len(ordered), "artifact_digest": artifact_digest,
-            "learning_digest": learning_digest,
-            "last_sequence": ordered[-1][0] if ordered else 0}
+
+    return {
+        "artifact_count": len(ordered),
+        "artifact_digest": artifact_digest,
+        "learning_digest": learning_digest,
+        "last_sequence": ordered[-1][0] if ordered else 0,
+    }
 
 
 def verify_artifact_sequence_structure(connection):

@@ -253,6 +253,7 @@ class ManagementAcceptance(unittest.TestCase):
 
     def complete(self, subject, *, portfolio=False, negative=False, entity_type=None, rollback=True):
         proposal, analysis = self.prepare(subject, portfolio=portfolio,entity_type=entity_type)
+        decision = proposal
         approval = {"decision_hash": proposal["decision_hash"]}
         if negative:
             self.enqueue("other", subject, "approve", 2, approval, error="PermissionError")
@@ -309,15 +310,100 @@ class ManagementAcceptance(unittest.TestCase):
             actual = self.ingest("business_actual", {"company": "ACME", "product": subject, "metric": "contribution",
                                  "unit": "IQD", "day": self.today, "units": "63"})
             evidence={"evidence_id":actual["id"]}
+        # The new decision lifecycle requires a signed responsibility-level
+        # execution result and independent verification before measurement.
+        execution_evidence_ids = evidence.get("evidence_ids") or [evidence["evidence_id"]]
+        artifacts = self.call(
+            "auditor", "management_read", {"issue_id": subject}
+        )["artifacts"]
+        assignment = next(
+            item for item in artifacts
+            if item["kind"] == "ResponsibilityAssignment/v1"
+        )
+        report = {
+            "contract": "ExecutionResultReport/v1",
+            "issuer": "external-executor",
+            "request_id": request["id"],
+            "decision_hash": request["body"]["decision_hash"],
+            "assignment_id": assignment["id"],
+            "status": "COMPLETED",
+            "responsibility_results": [{
+                "responsibility": "execute approved local fixture",
+                "status": "COMPLETED",
+                "evidence_ids": execution_evidence_ids,
+            }],
+            "evidence_ids": execution_evidence_ids,
+            "occurred_at": stamp(),
+            "external_reference": "TEST-ERP-4821",
+            "observation_reference": "completed-execution-observation",
+            "reason": "The assigned local fixture execution was completed.",
+        }
+
+        def sign_execution_body(body, key_path):
+            script = (
+                "import base64,json,sys; "
+                "from pathlib import Path; "
+                "from cryptography.hazmat.primitives.serialization import load_pem_private_key; "
+                "b=json.load(sys.stdin); "
+                "k=load_pem_private_key(Path(sys.argv[1]).read_bytes(),password=None); "
+                "s=json.dumps(b,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode(); "
+                "print(base64.b64encode(k.sign(s)).decode())"
+            )
+            signed = subprocess.run(
+                [sys.executable, "-c", script, str(key_path)],
+                input=json.dumps(body, ensure_ascii=False), check=True,
+                text=True, capture_output=True, timeout=10,
+            )
+            return signed.stdout.strip()
+
+        result = self.call("owner", "execution_result_report", {
+            "issue_id": subject,
+            "report": report,
+            "signature": sign_execution_body(
+                report, self.signer_dir / "external-executor.pem"
+            ),
+        })
+
+        verifier_evidence = self.ingest("business_actual", {
+            "company": "ACME", "product": subject, "metric": "contribution",
+            "unit": "IQD", "day": self.today, "units": "63",
+        })
+        report_fingerprint = sha256(json.dumps(
+            [result["id"], result["body"]],
+            ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        ).encode()).hexdigest()
+        verification = {
+            "contract": "ExecutionResultVerification/v1",
+            "issuer": "independent-observer",
+            "result_id": result["id"],
+            "request_id": request["id"],
+            "report_fingerprint": report_fingerprint,
+            "status": "CONFIRMED",
+            "verified_at": stamp(),
+            "evidence_ids": [verifier_evidence["id"]],
+            "observation_reference": "independent-completed-execution-observation",
+        }
+        self.call("auditor", "execution_result_verify", {
+            "issue_id": subject,
+            "result_id": result["id"],
+            "verification": verification,
+            "signature": sign_execution_body(
+                verification, self.signer_dir / "independent-observer.pem"
+            ),
+        })
+
         outcome = self.apply("owner", subject, "measure", 9,
                              {**evidence, "external_factors": [], "uncertainty": "No counterfactual"})
         self.validate("OutcomeMeasurement", outcome["body"])
         diagnosis = outcome["body"]["outcome_diagnosis"]
-        self.assertEqual(diagnosis["classification"], "DEVIATION_WITHOUT_EXTERNAL_FACTOR_EVIDENCE")
+        self.assertEqual(diagnosis["classification"], "DEVIATION_WITH_INDEPENDENTLY_CONFIRMED_EXECUTION_COMPLETED")
         self.assertEqual(diagnosis["estimation_error"]["status"], "CANDIDATE_ONLY")
-        self.assertEqual(diagnosis["causal_attribution"], "NOT_ESTABLISHED")
+        self.assertEqual(
+            diagnosis["estimation_error"]["causal_attribution"],
+            "NOT_ESTABLISHED"
+        )
         self.assertEqual(outcome["body"]["execution_assessment"]["execution_failure_assessment"],
-                         "NOT_DETERMINABLE_FROM_POSITIVE_RECEIPTS")
+                         "INDEPENDENTLY_CONFIRMED_COMPLETED")
         self.assertEqual(outcome["body"]["external_factor_evidence"], [])
         self.assertEqual(outcome["body"]["deltas"], {"baseline": "23", "target": "3", "expected": "-2"})
         self.assertIsNone(outcome["body"]["attributed_impact"])
@@ -1118,6 +1204,15 @@ class ManagementAcceptance(unittest.TestCase):
                 CREATE TABLE general_artifacts (
                     id TEXT PRIMARY KEY, issue_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL
                 );
+                CREATE TABLE general_artifact_sequence (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    artifact_id TEXT NOT NULL UNIQUE REFERENCES general_artifacts(id)
+                );
+                CREATE TRIGGER general_artifact_sequence_append
+                AFTER INSERT ON general_artifacts
+                BEGIN
+                    INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id);
+                END;
                 CREATE TABLE active_issue_lessons (
                     company TEXT NOT NULL, classification TEXT NOT NULL, lesson_id TEXT NOT NULL,
                     PRIMARY KEY(company, classification)
@@ -1242,6 +1337,60 @@ class ManagementAcceptance(unittest.TestCase):
         connection.execute(
             "CREATE TABLE active_issue_lessons (company TEXT, classification TEXT, lesson_id TEXT, "
             "PRIMARY KEY(company, classification))"
+        )
+        connection.executescript("""
+            CREATE TABLE management_issues (
+                id TEXT PRIMARY KEY, company TEXT NOT NULL
+            );
+            CREATE TABLE general_artifacts (
+                id TEXT PRIMARY KEY, issue_id TEXT NOT NULL,
+                kind TEXT NOT NULL, body TEXT NOT NULL
+            );
+            CREATE TABLE general_artifact_sequence (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                artifact_id TEXT NOT NULL UNIQUE REFERENCES general_artifacts(id)
+            );
+            CREATE TRIGGER general_artifact_sequence_append
+            AFTER INSERT ON general_artifacts
+            BEGIN
+                INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id);
+            END;
+        """)
+        connection.execute(
+            "INSERT INTO management_issues VALUES (?,?)",
+            ("old-issue", "ACME"),
+        )
+        connection.execute(
+            "INSERT INTO general_artifacts VALUES (?,?,?,?)",
+            ("old-lesson", "old-issue", "LearningProposal/v1",
+             json.dumps({
+                 "track": "issue_advisory/v1",
+                 "classification": "deviation",
+                 "replaces": None,
+             }, sort_keys=True)),
+        )
+        connection.execute(
+            "INSERT INTO general_artifacts VALUES (?,?,?,?)",
+            ("old-publication", "old-issue", "LearningPublication/v1",
+             json.dumps({"proposal_id": "old-lesson"}, sort_keys=True)),
+        )
+        connection.execute(
+            "INSERT INTO management_issues VALUES (?,?)",
+            ("new-issue", "ACME"),
+        )
+        connection.execute(
+            "INSERT INTO general_artifacts VALUES (?,?,?,?)",
+            ("new-lesson", "new-issue", "LearningProposal/v1",
+             json.dumps({
+                 "track": "issue_advisory/v1",
+                 "classification": "deviation",
+                 "replaces": "old-lesson",
+             }, sort_keys=True)),
+        )
+        connection.execute(
+            "INSERT INTO general_artifacts VALUES (?,?,?,?)",
+            ("new-publication", "new-issue", "LearningPublication/v1",
+             json.dumps({"proposal_id": "new-lesson"}, sort_keys=True)),
         )
         connection.execute(
             "INSERT INTO active_issue_lessons VALUES (?,?,?)",
@@ -1427,7 +1576,8 @@ class ManagementAcceptance(unittest.TestCase):
                     "issue_id": subject, "report": report, "signature": report_signature})
                 self.call("owner", "execution_result_report", {
                     "issue_id": subject, "report": report, "signature": report_signature},
-                    error="ValueError")
+                    error="PermissionError")
+                self.assert_last_governance_failure("ValueError")
                 verifier_evidence = self.ingest("business_actual", {
                     "company": "ACME", "product": subject, "metric": "contribution",
                     "unit": "IQD", "day": self.today, "units": "63"})
@@ -1445,7 +1595,8 @@ class ManagementAcceptance(unittest.TestCase):
                     "signature": verification_signature})
                 self.call("auditor", "execution_result_verify", {
                     "issue_id": subject, "result_id": result["id"], "verification": verification,
-                    "signature": verification_signature}, error="ValueError")
+                    "signature": verification_signature}, error="PermissionError")
+                self.assert_last_governance_failure("ValueError")
                 sys.path.insert(0, str(RUNTIME))
                 from rc3.independent.execution_results import verify_stored_execution_result
                 altered_signature = dict(verified["body"])
@@ -1600,7 +1751,8 @@ class ManagementAcceptance(unittest.TestCase):
         inconsistent_signature = sign(inconsistent, self.signer_dir / "external-executor.pem")
         self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": inconsistent, "signature": inconsistent_signature,
-        }, error="ValueError")
+        }, error="PermissionError")
+        self.assert_last_governance_failure("ValueError")
         self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": report, "signature": "AAAA",
         }, error="PermissionError")
@@ -1610,12 +1762,14 @@ class ManagementAcceptance(unittest.TestCase):
         missing_evidence_signature = sign(missing_evidence, self.signer_dir / "external-executor.pem")
         self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": missing_evidence, "signature": missing_evidence_signature,
-        }, error="ValueError")
+        }, error="PermissionError")
+        self.assert_last_governance_failure("ValueError")
         wrong_request = {**report, "request_id": "another-decision-request"}
         wrong_request_signature = sign(wrong_request, self.signer_dir / "external-executor.pem")
         self.call("owner", "execution_result_report", {
             "issue_id": subject, "report": wrong_request, "signature": wrong_request_signature,
-        }, error="ValueError")
+        }, error="PermissionError")
+        self.assert_last_governance_failure("ValueError")
         self.call("other", "execution_result_report", {
             "issue_id": subject, "report": report, "signature": report_signature,
         }, error="PermissionError")
@@ -1631,8 +1785,8 @@ class ManagementAcceptance(unittest.TestCase):
         })
         blocked_result = self.step()
         self.assertEqual((blocked_result["event_id"], blocked_result["state"]),
-                         (blocked["event_id"], "EXECUTION_FAILED"), blocked_result)
-        self.assertIn("independent verification", blocked_result["error"].lower())
+                         (blocked["event_id"], "DEAD"), blocked_result)
+        self.assertIn("independent verification", blocked_result["reason"].lower())
         verifier_evidence = self.ingest("business_actual", {
             "company": "ACME", "product": subject, "metric": "contribution",
             "unit": "IQD", "day": self.today, "units": "63",
@@ -1662,7 +1816,8 @@ class ManagementAcceptance(unittest.TestCase):
         self.call("auditor", "execution_result_verify", {
             "issue_id": subject, "result_id": result["id"],
             "verification": wrong_fingerprint, "signature": wrong_fingerprint_signature,
-        }, error="ValueError")
+        }, error="PermissionError")
+        self.assert_last_governance_failure("ValueError")
         self.call("approver", "execution_result_verify", {
             "issue_id": subject, "result_id": result["id"],
             "verification": verification, "signature": verification_signature,
@@ -1679,7 +1834,8 @@ class ManagementAcceptance(unittest.TestCase):
         self.call("auditor", "execution_result_verify", {
             "issue_id": subject, "result_id": result["id"],
             "verification": verification, "signature": verification_signature,
-        }, error="ValueError")
+        }, error="PermissionError")
+        self.assert_last_governance_failure("ValueError")
         outcome = self.apply("owner", subject, "measure", 9, {
             "evidence_id": actual["id"], "external_factors": [],
             "uncertainty": "No counterfactual",
@@ -2037,5 +2193,5 @@ class ManagementAcceptance(unittest.TestCase):
                 "WHEN NEW.kind='NeverAllocate/v1' "
                 "BEGIN INSERT INTO general_artifact_sequence (artifact_id) VALUES (NEW.id); END"
             )
-            with self.assertRaisesRegex(TrustBoundaryError, "sequence verification failed"):
+            with self.assertRaisesRegex(TrustBoundaryError, "artifact sequence protection trigger definition changed"):
                 verify_database(connection)

@@ -178,6 +178,9 @@
         "contract": {
           "const": "ManagementIssue/v1"
         },
+        "execution_result_policy": {
+          "const": "REQUIRED_INDEPENDENT_V1"
+        },
         "company": {
           "type": "string",
           "minLength": 1,
