@@ -29,7 +29,7 @@ def assess_record(record, kind, *, eligibility_status="ELIGIBLE", authority_stat
         age_days = None
     if authority_status is None:
         authority_status = "AUTHENTICATED" if record.get("signed_export") else "DECLARED_ONLY"
-    known_authority_status = authority_status in {
+    known_authority_status = isinstance(authority_status, str) and authority_status in {
         "AUTHENTICATED", "DECLARED_ONLY", "UNAUTHORIZED"
     }
     reasons = []

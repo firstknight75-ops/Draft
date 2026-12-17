@@ -219,3 +219,17 @@ class ConfidenceAssessmentTests(unittest.TestCase):
             "UNKNOWN_SOURCE_AUTHORITY_STATUS",
             result["reasons"],
         )
+
+    def test_non_string_authority_status_fails_closed(self):
+        for authority_status in (["AUTHENTICATED"], {"status": "AUTHENTICATED"}, 123):
+            with self.subTest(authority_status=authority_status):
+                result = assess_record(
+                    self.record(signed=True),
+                    "inventory",
+                    authority_status=authority_status,
+                )
+                self.assertEqual(result["level"], "INSUFFICIENT")
+                self.assertIn(
+                    "UNKNOWN_SOURCE_AUTHORITY_STATUS",
+                    result["reasons"],
+                )

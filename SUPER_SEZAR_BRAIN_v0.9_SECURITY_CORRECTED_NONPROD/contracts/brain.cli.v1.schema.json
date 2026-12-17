@@ -2403,7 +2403,7 @@
                                 "minLength": 1,
                                 "maxLength": 256
                               },
-                              "minItems": 1,
+                              "minItems": 0,
                               "maxItems": 1000
                             }
                           },
@@ -2419,7 +2419,7 @@
                           "minLength": 1,
                           "maxLength": 256
                         },
-                        "minItems": 1,
+                        "minItems": 0,
                         "maxItems": 1000
                       },
                       "occurred_at": {
