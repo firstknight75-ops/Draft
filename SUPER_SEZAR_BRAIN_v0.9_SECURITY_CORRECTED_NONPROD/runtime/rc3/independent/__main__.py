@@ -14,6 +14,7 @@ from .authority import ingest_signed
 from .catalog import Catalog
 from .deployment import consume_mfa, mfa_counter, settings
 from .engine import explain
+from .explanation import build_explanation
 from .confidence import Confidence
 from .forecast import Forecasts
 from .entitlement import authorize
@@ -237,12 +238,13 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
     if operation == "explain":
         trace = brain.replay(actor, **data)
         if trace.get("contract") == "DecisionRevision/v1":
-            return {**intelligence.explain(actor, trace["strategy_snapshot_id"]),
-                    "decision_id": trace["decision_id"], "issue_id": trace["issue_id"]}
-        explanation = explain(trace)
-        if "catalog" in trace:
-            explanation["catalog"] = trace["catalog"]
-        return explanation
+            rendered = {**intelligence.explain(actor, trace["strategy_snapshot_id"]),
+                        "issue_id": trace["issue_id"]}
+        else:
+            rendered = explain(trace)
+            if "catalog" in trace:
+                rendered["catalog"] = trace["catalog"]
+        return build_explanation(trace, rendered, decision_id=data["decision_id"])
     if operation == "propose":
         return {"version": brain.propose(actor, **data)}
     if operation == "learning_proposal_read":
