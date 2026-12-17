@@ -6,6 +6,7 @@ on:
       - fix/02e-csv-evidence-persistence
     paths:
       - "reports/prompt-02e/**"
+      - ".github/workflows/**"
       - "reports/prompt-02d/**"
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/**"
       - "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/contracts/**"
@@ -17,6 +18,7 @@ permissions:
 jobs:
   evidence-validation:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout exact branch commit
         uses: actions/checkout@v4
@@ -24,9 +26,22 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check committed 02E evidence before regeneration
+        id: committed_evidence
+        continue-on-error: true
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: python ../reports/prompt-02e/evidence.py --check
       - name: Generate 02E evidence artifacts
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python ../reports/prompt-02e/evidence.py
+      - name: Install pinned runtime test dependencies
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+        run: python -m pip install -r verification/audit-test-requirements.lock.txt
+      - name: Run full runtime regression suite
+        working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m unittest discover -s tests -v
       - name: Run CSV persistence regression tests
         working-directory: SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
         run: python -m unittest discover -s ../reports/prompt-02e/tests -p "test_*.py" -v
@@ -52,6 +67,7 @@ jobs:
               print(f"{name}: {len(rows)} data rows")
           PY
       - name: Upload generated evidence artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: prompt-02e-generated-evidence
@@ -60,3 +76,13 @@ jobs:
             reports/prompt-02e/OPERATIONAL_ENTRYPOINT_INVENTORY.csv
           if-no-files-found: error
           retention-days: 14
+      - name: Require committed evidence to match generated evidence
+        if: always()
+        shell: bash
+        env:
+          COMMITTED_EVIDENCE_OUTCOME: ${{ steps.committed_evidence.outcome }}
+        run: |
+          if [ "$COMMITTED_EVIDENCE_OUTCOME" != "success" ]; then
+            echo "::error::Committed 02E evidence was stale or missing; generated artifacts are available for reconciliation."
+            exit 1
+          fi
