@@ -4,6 +4,7 @@
   "$defs": {
     "request": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "contract",
         "operation"
@@ -14,18 +15,110 @@
         },
         "operation": {
           "enum": [
-            "audit_checkpoint",
-            "backup",
-            "case_change",
-            "case_create",
-            "case_summary",
-            "catalog_change",
-            "catalog_create",
-            "catalog_retrieve",
+            "evidence_conflicts",
+            "evidence_conflict_read",
+            "evidence_conflict_transition",
+            "evidence_precedence_policy",
+            "evidence_eligibility",
+            "evidence_impacts",
+            "evidence_impact_review",
+            "forecast_read",
+            "health",
+            "ingest",
+            "recommend",
+            "explain",
+            "replay",
+            "propose",
+            "learning_proposal_read",
+            "learning",
+            "monitor",
             "compare",
-            "confidence_assess",
+            "scenarios",
+            "backup",
+            "trust",
+            "ingest_csv",
+            "case_create",
+            "case_change",
+            "case_summary",
+            "market_trend",
+            "forecast_create",
+            "forecast_score",
+            "catalog_create",
+            "catalog_change",
+            "catalog_retrieve",
+            "skill_promote",
+            "ingest_signed_csv",
+            "workflow_event",
+            "performance_analyze",
+            "strategic_evaluate",
+            "policy_approve",
             "conflict_evaluate",
+            "portfolio_evaluate",
+            "portfolio_explain",
             "conflict_explain",
+            "intelligence_snapshot",
+            "quality_review",
+            "quality_measure",
+            "quality_report",
+            "quality_review_decision",
+            "quality_measure_decision",
+            "quality_report_decision",
+            "workflow_enqueue",
+            "workflow_step",
+            "event_submit",
+            "event_process",
+            "event_worker_claim",
+            "event_worker_process",
+            "event_worker_recover",
+            "worker_claim",
+            "worker_process",
+            "worker_recover",
+            "context_revision",
+            "dependency_inspect",
+            "event_status",
+            "event_retry",
+            "event_cancel",
+            "event_replay",
+            "event_history",
+            "pending_intelligence",
+            "forecast_model_propose",
+            "forecast_model_change",
+            "forecast_operational",
+            "strategic_explain",
+            "management_enqueue",
+            "management_step",
+            "management_read",
+            "execution_outbox_drain",
+            "execution_outbox_status",
+            "execution_outbox_retry",
+            "audit_checkpoint",
+            "operations_status",
+            "detection_configure",
+            "detection_step",
+            "detection_review",
+            "detection_list",
+            "schedule_evaluate",
+            "schedule_explain",
+            "management_effectiveness",
+            "management_effectiveness_read",
+            "management_effectiveness_replay",
+            "management_period_compare",
+            "management_accountability",
+            "governance_policy_create",
+            "governance_policy_submit",
+            "governance_policy_approve",
+            "governance_policy_read",
+            "governance_grant",
+            "governance_grant_approve",
+            "governance_authorize",
+            "governance_request",
+            "governance_approve",
+            "governance_reject",
+            "governance_execute",
+            "governance_revoke",
+            "governance_audit_read",
+            "confidence_assess"
+          ,
             "context_approve",
             "context_completeness_assess",
             "context_create",
@@ -33,108 +126,17 @@
             "context_mapping_read",
             "context_publish",
             "context_read",
-            "context_revision",
-            "dependency_inspect",
-            "detection_configure",
-            "detection_list",
-            "detection_review",
-            "detection_step",
-            "event_cancel",
-            "event_history",
-            "event_process",
-            "event_replay",
-            "event_retry",
-            "event_status",
-            "event_submit",
-            "event_worker_claim",
-            "event_worker_process",
-            "event_worker_recover",
-            "evidence_conflict_read",
-            "evidence_conflict_transition",
-            "evidence_conflicts",
-            "evidence_eligibility",
-            "evidence_impact_review",
-            "evidence_impacts",
-            "evidence_precedence_policy",
-            "execution_outbox_drain",
-            "execution_outbox_retry",
-            "execution_outbox_status",
             "execution_result_report",
             "execution_result_verify",
-            "explain",
-            "forecast_create",
-            "forecast_model_change",
-            "forecast_model_propose",
-            "forecast_operational",
-            "forecast_read",
-            "forecast_score",
-            "governance_approve",
-            "governance_audit_read",
-            "governance_authorize",
-            "governance_execute",
-            "governance_grant",
-            "governance_grant_approve",
-            "governance_policy_approve",
-            "governance_policy_create",
-            "governance_policy_read",
-            "governance_policy_submit",
-            "governance_reject",
-            "governance_request",
-            "governance_revoke",
-            "health",
-            "ingest",
-            "ingest_csv",
-            "ingest_signed_csv",
-            "intelligence_snapshot",
             "interest_declare",
             "interest_read",
-            "learning",
-            "learning_proposal_read",
-            "management_accountability",
-            "management_effectiveness",
-            "management_effectiveness_read",
-            "management_effectiveness_replay",
-            "management_enqueue",
-            "management_period_compare",
-            "management_read",
-            "management_step",
             "market_competitors",
             "market_index",
             "market_intelligence_read",
             "market_position",
             "market_signals",
-            "market_trend",
-            "monitor",
-            "operations_status",
-            "pending_intelligence",
-            "performance_analyze",
-            "policy_approve",
-            "portfolio_evaluate",
-            "portfolio_explain",
-            "portfolio_outcomes",
-            "propose",
-            "quality_measure",
-            "quality_measure_decision",
-            "quality_report",
-            "quality_report_decision",
-            "quality_review",
-            "quality_review_decision",
-            "recommend",
-            "replay",
-            "scenarios",
-            "schedule_evaluate",
-            "schedule_explain",
-            "skill_promote",
-            "strategic_evaluate",
-            "strategic_explain",
-            "trust",
-            "worker_claim",
-            "worker_process",
-            "worker_recover",
-            "workflow_enqueue",
-            "workflow_event",
-            "workflow_step"
-          ]
+            "portfolio_outcomes"
+]
         },
         "input": {
           "type": "object",
@@ -1788,6 +1790,421 @@
               }
             }
           }
+        }
+      ,
+
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_position"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "product",
+                  "evidence_ids",
+                  "as_of",
+                  "currency",
+                  "region",
+                  "channel",
+                  "unit",
+                  "pack_size"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "max_age_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "pack_size": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_competitors"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "product",
+                  "evidence_ids",
+                  "period_start",
+                  "period_end",
+                  "currency",
+                  "region",
+                  "channel",
+                  "unit",
+                  "pack_size"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "max_age_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "period_start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "pack_size": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_index"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "product",
+                  "evidence_ids",
+                  "period_start",
+                  "period_end",
+                  "base_day",
+                  "currency",
+                  "region",
+                  "channel",
+                  "unit",
+                  "pack_size"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "max_age_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "period_start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "base_day": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "pack_size": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_signals"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "product",
+                  "evidence_ids",
+                  "period_start",
+                  "period_end",
+                  "currency",
+                  "region",
+                  "channel",
+                  "unit",
+                  "pack_size"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "max_age_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "period_start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "change_threshold_percent": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  },
+                  "broad_share_percent": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "pack_size": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_intelligence_read"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
         },
         {
           "if": {
@@ -2778,1238 +3195,6 @@
           "if": {
             "properties": {
               "operation": {
-                "const": "audit_checkpoint"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "backup"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "case_change"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "case_create"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "case_summary"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "catalog_change"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "catalog_create"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "catalog_retrieve"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "compare"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "conflict_explain"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "context_revision"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "dependency_inspect"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "detection_configure"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "detection_list"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "detection_review"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "detection_step"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_cancel"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_history"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_process"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_replay"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_retry"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_status"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_submit"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_worker_claim"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_worker_process"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "event_worker_recover"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "evidence_conflict_read"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "evidence_conflict_transition"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "evidence_conflicts"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "evidence_eligibility"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "evidence_impact_review"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "evidence_impacts"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "evidence_precedence_policy"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "execution_outbox_drain"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "execution_outbox_status"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "explain"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "forecast_create"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "forecast_model_change"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "forecast_model_propose"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "forecast_operational"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "forecast_read"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "forecast_score"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "ingest"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "ingest_csv"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "ingest_signed_csv"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "intelligence_snapshot"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "learning"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "learning_proposal_read"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "management_accountability"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "management_effectiveness"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "management_effectiveness_read"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "management_effectiveness_replay"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "management_enqueue"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "management_period_compare"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "management_read"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "management_step"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
                 "const": "market_competitors"
               }
             },
@@ -4120,7 +3305,127 @@
           "if": {
             "properties": {
               "operation": {
-                "const": "market_trend"
+                "enum": [
+                  "evidence_conflicts",
+                  "evidence_conflict_read",
+                  "evidence_conflict_transition",
+                  "evidence_precedence_policy",
+                  "evidence_eligibility",
+                  "evidence_impacts",
+                  "evidence_impact_review",
+                  "forecast_read",
+                  "ingest",
+                  "recommend",
+                  "explain",
+                  "replay",
+                  "propose",
+                  "learning_proposal_read",
+                  "learning",
+                  "monitor",
+                  "compare",
+                  "scenarios",
+                  "backup",
+                  "trust",
+                  "ingest_csv",
+                  "case_create",
+                  "case_change",
+                  "case_summary",
+                  "market_trend",
+                  "forecast_create",
+                  "forecast_score",
+                  "catalog_create",
+                  "catalog_change",
+                  "catalog_retrieve",
+                  "skill_promote",
+                  "ingest_signed_csv",
+                  "workflow_event",
+                  "performance_analyze",
+                  "strategic_evaluate",
+                  "policy_approve",
+                  "conflict_evaluate",
+                  "portfolio_evaluate",
+                  "portfolio_explain",
+                  "conflict_explain",
+                  "intelligence_snapshot",
+                  "quality_review",
+                  "quality_measure",
+                  "quality_report",
+                  "quality_review_decision",
+                  "quality_measure_decision",
+                  "quality_report_decision",
+                  "workflow_enqueue",
+                  "workflow_step",
+                  "event_submit",
+                  "event_process",
+                  "event_worker_claim",
+                  "event_worker_process",
+                  "event_worker_recover",
+                  "worker_claim",
+                  "worker_process",
+                  "worker_recover",
+                  "context_revision",
+                  "dependency_inspect",
+                  "event_status",
+                  "event_retry",
+                  "event_cancel",
+                  "event_replay",
+                  "event_history",
+                  "pending_intelligence",
+                  "forecast_model_propose",
+                  "forecast_model_change",
+                  "forecast_operational",
+                  "strategic_explain",
+                  "management_enqueue",
+                  "management_step",
+                  "management_read",
+                  "execution_outbox_drain",
+                  "execution_outbox_status",
+                  "execution_outbox_retry",
+                  "audit_checkpoint",
+                  "operations_status",
+                  "detection_configure",
+                  "detection_step",
+                  "detection_review",
+                  "detection_list",
+                  "schedule_evaluate",
+                  "schedule_explain",
+                  "management_effectiveness",
+                  "management_effectiveness_read",
+                  "management_effectiveness_replay",
+                  "management_period_compare",
+                  "management_accountability",
+                  "governance_policy_create",
+                  "governance_policy_submit",
+                  "governance_policy_approve",
+                  "governance_policy_read",
+                  "governance_grant",
+                  "governance_grant_approve",
+                  "governance_authorize",
+                  "governance_request",
+                  "governance_approve",
+                  "governance_reject",
+                  "governance_execute",
+                  "governance_revoke",
+                  "governance_audit_read",
+                  "confidence_assess",
+                  "context_approve",
+                  "context_completeness_assess",
+                  "context_create",
+                  "context_mapping_create",
+                  "context_mapping_read",
+                  "context_publish",
+                  "context_read",
+                  "execution_result_report",
+                  "execution_result_verify",
+                  "interest_declare",
+                  "interest_read",
+                  "market_competitors",
+                  "market_index",
+                  "market_intelligence_read",
+                  "market_position",
+                  "market_signals",
+                  "portfolio_outcomes"
+                ]
               }
             },
             "required": [
@@ -4130,632 +3435,10 @@
           "then": {
             "required": [
               "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "monitor"
-              }
-            },
-            "required": [
-              "operation"
             ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "operations_status"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "pending_intelligence"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "performance_analyze"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "policy_approve"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "portfolio_explain"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "propose"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "quality_measure"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "quality_measure_decision"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "quality_report"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "quality_report_decision"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "quality_review"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "quality_review_decision"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "recommend"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "replay"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "scenarios"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "schedule_evaluate"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "schedule_explain"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "skill_promote"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "strategic_evaluate"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "strategic_explain"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "trust"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "worker_claim"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "worker_process"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "worker_recover"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "workflow_enqueue"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "workflow_event"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "operation": {
-                "const": "workflow_step"
-              }
-            },
-            "required": [
-              "operation"
-            ]
-          },
-          "then": {
-            "required": [
-              "input"
-            ],
-            "properties": {
-              "input": {
-                "$ref": "#/$defs/genericInput"
-              }
-            }
           }
         }
-      ],
-      "additionalProperties": false
+    ]
     },
     "response": {
       "oneOf": [
@@ -4903,7 +3586,7 @@
     },
     "genericInput": {
       "type": "object",
-      "description": "Compatibility input contract for legacy operations whose domain handler owns detailed field validation. The CLI boundary requires an object; operation-specific strict schemas elsewhere in this contract remain authoritative and reject unexpected properties.",
+      "description": "Compatibility input contract for legacy operations whose domain handler owns detailed field validation. Operation-specific strict schemas in this contract remain authoritative.",
       "additionalProperties": true
     }
   },
