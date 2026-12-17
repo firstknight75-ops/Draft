@@ -50,6 +50,8 @@ def validate_envelope(envelope, company, actor, role):
     payload = envelope["payload"]
     if not isinstance(payload, dict) or not payload_required.issubset(payload) or set(payload) - payload_required - payload_optional:
         raise ValueError("event payload does not match its registered contract")
+    if any(payload[field] is None for field in payload_required):
+        raise ValueError("invalid typed event payload identifier or null required value")
     if "priority" in envelope and (type(envelope["priority"]) is not int or not 0 <= envelope["priority"] <= 9):
         raise ValueError("invalid event priority")
     if "entity_revision" in envelope and (type(envelope["entity_revision"]) is not int or envelope["entity_revision"] < 0):

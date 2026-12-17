@@ -68,7 +68,7 @@ class Rc3Database:
         except BaseException as close_error:
             self._local.connection = None
             if hasattr(error, "add_note"):
-                error.add_note(f"Connection wrapper close failed: {close_error}")
+                error.add_note(f"Connection close failed (wrapper): {close_error}")
             try:
                 connection.close()
             except BaseException as fallback_error:
@@ -86,7 +86,7 @@ class Rc3Database:
                 connection.execute(f"RELEASE SAVEPOINT {savepoint}")
         except BaseException as cleanup_error:
             if hasattr(error, "add_note"):
-                error.add_note(f"Transaction rollback failed; discarding connection: {cleanup_error}")
+                error.add_note(f"Rollback failed; discarding connection: {cleanup_error}")
             self._discard_connection(connection, error)
 
     @contextmanager

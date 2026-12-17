@@ -74,14 +74,14 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
     if operation == "governance_reject":
         return governance.reject(actor, data["request_id"], data["reason"], mfa_verified)
     if operation == "governance_execute":
+        def dispatch_validated(governed_operation, governed_input):
+            request = validate_request({"contract": CONTRACT, "operation": governed_operation,
+                                        "input": governed_input})
+            return invoke(brain, actor, request["operation"], request["input"], _governed=True,
+                          mfa_verified=mfa_verified, entitlement_check=entitlement_check)
+
         return governance.execute(
-            actor, data["request_id"],
-            lambda governed_operation, governed_input: invoke(
-                brain, actor, validate_request({"contract": CONTRACT, "operation": governed_operation,
-                                                "input": governed_input})["operation"],
-                validate_request({"contract": CONTRACT, "operation": governed_operation,
-                                  "input": governed_input})["input"], _governed=True,
-                mfa_verified=mfa_verified, entitlement_check=entitlement_check),
+            actor, data["request_id"], dispatch_validated,
             mfa_verified=mfa_verified,
             entitlement_check=lambda op, required: entitlement_check(op, required) if entitlement_check else None)
     if operation == "governance_revoke":

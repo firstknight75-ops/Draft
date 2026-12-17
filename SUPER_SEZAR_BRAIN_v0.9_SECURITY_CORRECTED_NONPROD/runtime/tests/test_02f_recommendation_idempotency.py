@@ -1,3 +1,4 @@
+from tests.legacy_fixture import inventory_database
 """Exactly-once recommendation request receipts for caller-supplied keys."""
 from concurrent.futures import ThreadPoolExecutor
 import sqlite3
@@ -155,16 +156,18 @@ class RecommendationIdempotency(TestCase):
                 )
         self.assertEqual(self.counts(), (1, 1, 1))
 
+    def upgrade_seventeen(self):
+        directory = self.directory / 'prior'
+        directory.mkdir(mode=0o700)
+        inventory_database(directory, self.brain, 17)
+        self.brain = Brain(directory, self.principals, initialize=True, company="ACME")
+        self.addCleanup(self.brain.db.close)
+        self.assertEqual(self.brain.db.one("PRAGMA user_version")[0], 21)
+
     def test_schema_seventeen_migrates_to_eighteen(self):
         evidence = self.inventory_evidence()
         self.assertTrue(evidence)
-        with self.brain.db.transaction() as connection:
-            connection.execute("DROP TABLE recommendation_requests")
-            connection.execute("PRAGMA user_version=17")
-        self.brain.db.close()
-        self.brain = Brain(self.directory, self.principals, initialize=True, company="ACME")
-        self.addCleanup(self.brain.db.close)
-        self.assertEqual(self.brain.db.one("PRAGMA user_version")[0], 18)
+        self.upgrade_seventeen()
         self.assertEqual(self.brain.db.one(
             "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='recommendation_requests'"
         )[0], 1)
@@ -181,15 +184,7 @@ class RecommendationIdempotency(TestCase):
         )
         audit_before = checkpoint(self.brain, "aud")
 
-        database_path = self.brain.db.path
-        self.brain.db.close()
-        with sqlite3.connect(database_path) as connection:
-            connection.execute("DROP TABLE recommendation_requests")
-            connection.execute("PRAGMA user_version=17")
-
-        self.brain = Brain(self.directory, self.principals, initialize=True, company="ACME")
-        self.addCleanup(self.brain.db.close)
-        self.assertEqual(self.brain.db.one("PRAGMA user_version")[0], 18)
+        self.upgrade_seventeen()
 
         restored = self.brain.db.one(
             "SELECT trace, checksum FROM decisions WHERE id=?", (decision_id,)

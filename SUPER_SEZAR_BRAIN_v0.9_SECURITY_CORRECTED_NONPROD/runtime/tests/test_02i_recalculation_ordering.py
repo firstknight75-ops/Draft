@@ -33,18 +33,18 @@ class RecalculationOrderingTests(unittest.TestCase):
         return self.brain.ingest("op", "performance", source, [row],
                                  {key: key for key in row}, "2026-12-13")["records"][0]
 
-    def corrected_evidence(self, product="P"):
-        original = self.ingest(product=product)
+    def corrected_evidence(self, product="P", *, original=None, companions=()):
+        original = original or self.ingest(product=product)
         original_snapshot = Intelligence(self.brain).performance(
-            "aud", "ACME", [original["id"]], ["site"])
+            "aud", "ACME", [original["id"], *companions], ["site"])
         conflict = self.ingest(revenue="120", source="challenger", product=product)
         conflict_id = conflict["conflict_id"]
-        self.service.transition("rev", conflict_id, "review-1", "review", "Review source conflict",
+        self.service.transition("rev", conflict_id, f"review-{product}", "review", "Review source conflict",
                                 "AUTH-REVIEW", 0)
         item = self.service.read("aud", conflict_id)
         selected = item["submissions"][0]["submission_id"]
         correction = self.service.transition(
-            "aud", conflict_id, "resolve-1", "supersede", "Select validated replacement",
+            "aud", conflict_id, f"resolve-{product}", "supersede", "Select validated replacement",
             "AUTH-SUPERSEDE", 1, effective_at=self.day + "T00:00:00Z", selection=selected)
         correction_id = correction["correction_id"]
         replacement_id = correction["replacement_id"]
@@ -180,8 +180,11 @@ class RecalculationOrderingTests(unittest.TestCase):
         self.assertEqual(checkpoint(self.brain, "aud"), before)
 
     def test_multiple_corrections_and_objects_attest_same_output_independently(self):
-        correction_a, replacement_a, original_a = self.corrected_evidence("P")
-        correction_b, replacement_b, original_b = self.corrected_evidence("Q")
+        # Both historical calculations must authorize the same complete input set.
+        q = self.ingest(product="Q")
+        correction_a, replacement_a, original_a = self.corrected_evidence("P", companions=[q["id"]])
+        correction_b, replacement_b, original_b = self.corrected_evidence(
+            "Q", original=q, companions=[replacement_a])
         self.service.review_impact("rev", correction_a, "request-a", original_a,
                                    "request_recalculation", "AUTH-REQUEST-A")
         self.service.review_impact("rev", correction_b, "request-b", original_b,
