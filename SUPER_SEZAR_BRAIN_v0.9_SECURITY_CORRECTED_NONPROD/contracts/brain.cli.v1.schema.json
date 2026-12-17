@@ -891,7 +891,6 @@
                       "forecast_model_propose",
                       "forecast_model_change",
                       "management_enqueue",
-                      "management_step",
                       "workflow_event",
                       "event_process",
                       "event_retry",
@@ -905,7 +904,10 @@
                       "detection_review",
                       "evidence_precedence_policy",
                       "evidence_conflict_transition",
-                      "workflow_step"
+                      "workflow_step",
+                      "execution_result_report",
+                      "execution_result_verify",
+                      "interest_declare"
                     ]
                   },
                   "body": {

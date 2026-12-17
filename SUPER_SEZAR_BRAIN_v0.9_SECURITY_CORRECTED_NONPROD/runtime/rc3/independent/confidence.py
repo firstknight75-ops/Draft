@@ -1,7 +1,7 @@
 """Deterministic evidence sufficiency assessment; categorical, not probabilistic."""
 from datetime import date
 
-from .data import TYPES
+from .data import TYPES, OPTIONAL_FIELDS
 from .reconciliation import eligibility
 from .authority import require_authority
 
@@ -15,7 +15,8 @@ def assess_record(record, kind, *, eligibility_status="ELIGIBLE", authority_stat
     data, issues = record.get("data"), record.get("issues")
     if not isinstance(data, dict) or not isinstance(issues, dict):
         raise ValueError("invalid evidence record")
-    required = TYPES[kind]
+    optional = OPTIONAL_FIELDS.get(kind, frozenset())
+    required = tuple(field for field in TYPES[kind] if field not in optional)
     missing = sorted(field for field in required if field not in data or data[field] in (None, ""))
     invalid = sorted(field for field, issue in issues.items() if issue in ("INVALID", "UNKNOWN", "MISSING"))
     stale_fields = sorted(field for field, issue in issues.items() if issue == "STALE")
@@ -28,7 +29,12 @@ def assess_record(record, kind, *, eligibility_status="ELIGIBLE", authority_stat
         age_days = None
     if authority_status is None:
         authority_status = "AUTHENTICATED" if record.get("signed_export") else "DECLARED_ONLY"
+    known_authority_status = authority_status in {
+        "AUTHENTICATED", "DECLARED_ONLY", "UNAUTHORIZED"
+    }
     reasons = []
+    if not known_authority_status:
+        reasons.append("UNKNOWN_SOURCE_AUTHORITY_STATUS")
     if missing:
         reasons.append("REQUIRED_FIELDS_MISSING")
     if invalid:
@@ -44,7 +50,7 @@ def assess_record(record, kind, *, eligibility_status="ELIGIBLE", authority_stat
     freshness_unknown = age_days is None
     if freshness_unknown:
         reasons.append("FRESHNESS_NOT_ESTABLISHED")
-    if missing or invalid or stale_fields or freshness_unknown or eligibility_status != "ELIGIBLE" or authority_status == "UNAUTHORIZED" or record.get("status") not in (None, "VALIDATED"):
+    if missing or invalid or stale_fields or freshness_unknown or eligibility_status != "ELIGIBLE" or not known_authority_status or authority_status == "UNAUTHORIZED" or record.get("status") not in (None, "VALIDATED"):
         level = "INSUFFICIENT"
     elif authority_status == "AUTHENTICATED":
         level = "SUPPORTED"
