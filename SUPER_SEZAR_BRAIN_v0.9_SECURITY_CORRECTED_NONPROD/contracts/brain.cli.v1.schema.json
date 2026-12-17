@@ -1852,15 +1852,24 @@
                     "maxLength": 256
                   },
                   "valid_from": {
-                    "type": "string",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "date-time"
                   },
                   "valid_to": {
-                    "type": "string",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "date-time"
                   },
                   "expected_revision": {
-                    "type": "integer",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
                     "minimum": 0
                   },
                   "reason": {
@@ -2034,11 +2043,17 @@
                     "maxLength": 256
                   },
                   "revision": {
-                    "type": "integer",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
                     "minimum": 1
                   },
                   "as_of": {
-                    "type": "string",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "date-time"
                   }
                 },
@@ -2261,7 +2276,10 @@
                     "maxLength": 256
                   },
                   "revision": {
-                    "type": "integer",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
                     "minimum": 1
                   }
                 },
@@ -2588,12 +2606,18 @@
                     "maxLength": 2000
                   },
                   "interest_type": {
-                    "type": "string",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "minLength": 1,
                     "maxLength": 128
                   },
                   "evidence_ids": {
-                    "type": "array",
+                    "type": [
+                      "array",
+                      "null"
+                    ],
                     "items": {
                       "type": "string",
                       "minLength": 1,
@@ -2622,7 +2646,12 @@
                           {
                             "required": [
                               "interest_type"
-                            ]
+                            ],
+                            "properties": {
+                              "interest_type": {
+                                "type": "string"
+                              }
+                            }
                           },
                           {
                             "required": [
@@ -2630,6 +2659,7 @@
                             ],
                             "properties": {
                               "evidence_ids": {
+                                "type": "array",
                                 "minItems": 1
                               }
                             }
@@ -2655,15 +2685,21 @@
                         "evidence_ids"
                       ],
                       "properties": {
+                        "interest_type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
                         "evidence_ids": {
                           "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
                           "items": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 256
                           },
-                          "minItems": 1,
-                          "maxItems": 100
+                          "uniqueItems": true
                         }
                       }
                     }
