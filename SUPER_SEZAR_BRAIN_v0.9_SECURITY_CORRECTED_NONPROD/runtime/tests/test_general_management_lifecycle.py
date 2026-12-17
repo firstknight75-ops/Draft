@@ -252,65 +252,7 @@ class ManagementAcceptance(unittest.TestCase):
         self.validate("ExecutionReceipt", result["receipt"])
         return result
 
-    def complete(self, subject, *, portfolio=False, negative=False, entity_type=None, rollback=True):
-        proposal, analysis = self.prepare(subject, portfolio=portfolio,entity_type=entity_type)
-        decision = proposal
-        approval = {"decision_hash": proposal["decision_hash"]}
-        if negative:
-            self.enqueue("other", subject, "approve", 2, approval, error="PermissionError")
-            self.apply("approver", subject, "approve", 1, approval, state="DEAD")
-        self.validate("Approval", self.apply("approver", subject, "approve", 2, approval)["body"])
-        assignment = {"owner": "owner", "responsibilities": ["execute approved local fixture"], "deadline": stamp(240)}
-        self.validate("ResponsibilityAssignment", self.apply("approver", subject, "assign", 3, assignment)["body"])
-        if negative:
-            self.apply("other", subject, "request", 4, {"adapter": "file-outbox/v1"}, state="DEAD")
-        request = self.apply("owner", subject, "request", 4, {"adapter": "file-outbox/v1"})
-        self.validate("ExecutionRequest", request["body"])
-        if negative:
-            self.enqueue("auditor", subject, "dispatch", 5, event_id="dispatch-retry")
-            self.assertEqual(self.step()["state"], "RETRY")
-        self.outbox.mkdir(mode=0o700, exist_ok=True)
-        if negative:
-            dispatched = self.step()
-            self.assertEqual((dispatched["state"], dispatched["attempts"]), ("COMPLETED", 2))
-        else:
-            self.apply("auditor", subject, "dispatch", 5)
-        path = self.outbox / (request["id"] + ".json")
-        self.assertEqual(json.loads(path.read_text()), request)
-        ack = self.receipt(path, "acknowledgement")
-        if negative:
-            wrong = self.receipt(path, "acknowledgement", override="0" * 64)
-            self.apply("owner", subject, "acknowledge", 6, wrong, state="DEAD")
-            early = self.receipt(path, "acknowledgement", time=stamp(-86400))
-            self.apply("owner", subject, "acknowledge", 6, early, state="DEAD")
-            changed = json.loads(json.dumps(ack))
-            changed["receipt"]["observation_reference"] = "changed-after-signing"
-            self.apply("owner", subject, "acknowledge", 6, changed, state="DEAD")
-        self.apply("owner", subject, "acknowledge", 6, ack)
-        self.apply("owner", subject, "claim", 7, self.receipt(path, "claim"))
-        if negative:
-            self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration", issuer="external-executor"), state="DEAD")
-            self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration", issuer="alias-observer"), state="DEAD")
-        accepted = self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration"))
-        self.assertEqual(accepted["body"]["status"], "INDEPENDENT_SIGNED_CORROBORATION")
-        self.validate("StoredExecutionReceipt", accepted["body"])
-        if negative:
-            missing = {"evidence_id": "0" * 64, "external_factors": [], "uncertainty": "Fixture only"}
-            self.apply("owner", subject, "measure", 9, missing, state="DEAD")
-            self.apply("owner", subject, "learn", 9, {"lesson": "premature", "priority": "high"}, state="DEAD")
-        if entity_type:
-            sample={"company":"ACME","entity_type":entity_type,"entity_id":subject,"metric":"contribution",
-                    "unit":"IQD","currency":"IQD","day":self.today,"observed_at":stamp(),"observed_value":"63"}
-            for changes in ({"entity_id":"other"},{"currency":"USD"},{"unit":"USD"}):
-                wrong=self.ingest("entity_observation",{**sample,**changes})
-                self.apply("owner",subject,"measure",9,{"evidence_ids":[wrong["id"]],"external_factors":[],
-                    "uncertainty":"audit fixture"},state="DEAD")
-            actual=self.ingest("entity_observation",sample)
-            evidence={"evidence_ids":[actual["id"]]}
-        else:
-            actual = self.ingest("business_actual", {"company": "ACME", "product": subject, "metric": "contribution",
-                                 "unit": "IQD", "day": self.today, "units": "63"})
-            evidence={"evidence_id":actual["id"]}
+    def verify_execution(self, subject, request, evidence):
         # The new decision lifecycle requires a signed responsibility-level
         # execution result and independent verification before measurement.
         execution_evidence_ids = evidence.get("evidence_ids") or [evidence["evidence_id"]]
@@ -329,7 +271,7 @@ class ManagementAcceptance(unittest.TestCase):
             "assignment_id": assignment["id"],
             "status": "COMPLETED",
             "responsibility_results": [{
-                "responsibility": "execute approved local fixture",
+                "responsibility": assignment["body"]["responsibilities"][0],
                 "status": "COMPLETED",
                 "evidence_ids": execution_evidence_ids,
             }],
@@ -393,6 +335,66 @@ class ManagementAcceptance(unittest.TestCase):
             ),
         })
 
+    def complete(self, subject, *, portfolio=False, negative=False, entity_type=None, rollback=True):
+        proposal, analysis = self.prepare(subject, portfolio=portfolio,entity_type=entity_type)
+        decision = proposal
+        approval = {"decision_hash": proposal["decision_hash"]}
+        if negative:
+            self.enqueue("other", subject, "approve", 2, approval, error="PermissionError")
+            self.apply("approver", subject, "approve", 1, approval, state="DEAD")
+        self.validate("Approval", self.apply("approver", subject, "approve", 2, approval)["body"])
+        assignment = {"owner": "owner", "responsibilities": ["execute approved local fixture"], "deadline": stamp(240)}
+        self.validate("ResponsibilityAssignment", self.apply("approver", subject, "assign", 3, assignment)["body"])
+        if negative:
+            self.apply("other", subject, "request", 4, {"adapter": "file-outbox/v1"}, state="DEAD")
+        request = self.apply("owner", subject, "request", 4, {"adapter": "file-outbox/v1"})
+        self.validate("ExecutionRequest", request["body"])
+        if negative:
+            self.enqueue("auditor", subject, "dispatch", 5, event_id="dispatch-retry")
+            self.assertEqual(self.step()["state"], "RETRY")
+        self.outbox.mkdir(mode=0o700, exist_ok=True)
+        if negative:
+            dispatched = self.step()
+            self.assertEqual((dispatched["state"], dispatched["attempts"]), ("COMPLETED", 2))
+        else:
+            self.apply("auditor", subject, "dispatch", 5)
+        path = self.outbox / (request["id"] + ".json")
+        self.assertEqual(json.loads(path.read_text()), request)
+        ack = self.receipt(path, "acknowledgement")
+        if negative:
+            wrong = self.receipt(path, "acknowledgement", override="0" * 64)
+            self.apply("owner", subject, "acknowledge", 6, wrong, state="DEAD")
+            early = self.receipt(path, "acknowledgement", time=stamp(-86400))
+            self.apply("owner", subject, "acknowledge", 6, early, state="DEAD")
+            changed = json.loads(json.dumps(ack))
+            changed["receipt"]["observation_reference"] = "changed-after-signing"
+            self.apply("owner", subject, "acknowledge", 6, changed, state="DEAD")
+        self.apply("owner", subject, "acknowledge", 6, ack)
+        self.apply("owner", subject, "claim", 7, self.receipt(path, "claim"))
+        if negative:
+            self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration", issuer="external-executor"), state="DEAD")
+            self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration", issuer="alias-observer"), state="DEAD")
+        accepted = self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration"))
+        self.assertEqual(accepted["body"]["status"], "INDEPENDENT_SIGNED_CORROBORATION")
+        self.validate("StoredExecutionReceipt", accepted["body"])
+        if negative:
+            missing = {"evidence_id": "0" * 64, "external_factors": [], "uncertainty": "Fixture only"}
+            self.apply("owner", subject, "measure", 9, missing, state="DEAD")
+            self.apply("owner", subject, "learn", 9, {"lesson": "premature", "priority": "high"}, state="DEAD")
+        if entity_type:
+            sample={"company":"ACME","entity_type":entity_type,"entity_id":subject,"metric":"contribution",
+                    "unit":"IQD","currency":"IQD","day":self.today,"observed_at":stamp(),"observed_value":"63"}
+            for changes in ({"entity_id":"other"},{"currency":"USD"},{"unit":"USD"}):
+                wrong=self.ingest("entity_observation",{**sample,**changes})
+                self.apply("owner",subject,"measure",9,{"evidence_ids":[wrong["id"]],"external_factors":[],
+                    "uncertainty":"audit fixture"},state="DEAD")
+            actual=self.ingest("entity_observation",sample)
+            evidence={"evidence_ids":[actual["id"]]}
+        else:
+            actual = self.ingest("business_actual", {"company": "ACME", "product": subject, "metric": "contribution",
+                                 "unit": "IQD", "day": self.today, "units": "63"})
+            evidence={"evidence_id":actual["id"]}
+        self.verify_execution(subject, request, evidence)
         outcome = self.apply("owner", subject, "measure", 9,
                              {**evidence, "external_factors": [], "uncertainty": "No counterfactual"})
         self.validate("OutcomeMeasurement", outcome["body"])
@@ -757,10 +759,11 @@ class ManagementAcceptance(unittest.TestCase):
 
     def test_02a_close_blocks_conflicted_outcome(self):
         subject = "guard-close"
-        self._guard02a_execution_stage(subject, 9)
+        path = self._guard02a_execution_stage(subject, 9)
         facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
                  "day": self.today, "units": "63"}
         actual = self.ingest("business_actual", facts)
+        self.verify_execution(subject, json.loads(path.read_text()), {"evidence_id": actual["id"]})
         self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
                    "external_factors": [], "uncertainty": "No counterfactual"})
         self.ingest("business_actual", {**facts, "units": "67"})
@@ -782,20 +785,22 @@ class ManagementAcceptance(unittest.TestCase):
 
     def test_02a_measure_blocks_conflicted_actual(self):
         subject = "guard-measure"
-        self._guard02a_execution_stage(subject, 9)
+        path = self._guard02a_execution_stage(subject, 9)
         facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
                  "day": self.today, "units": "63"}
         actual = self.ingest("business_actual", facts)
+        self.verify_execution(subject, json.loads(path.read_text()), {"evidence_id": actual["id"]})
         self.ingest("business_actual", {**facts, "units": "67"})
         self._guard02a_rejected("owner", subject, "measure", 9, {"evidence_id": actual["id"],
                                 "external_factors": [], "uncertainty": "No counterfactual"})
 
     def test_02a_learner_blocks_conflicted_outcome(self):
         subject = "guard-learn"
-        self._guard02a_execution_stage(subject, 9)
+        path = self._guard02a_execution_stage(subject, 9)
         facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
                  "day": self.today, "units": "63"}
         actual = self.ingest("business_actual", facts)
+        self.verify_execution(subject, json.loads(path.read_text()), {"evidence_id": actual["id"]})
         self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
                    "external_factors": [], "uncertainty": "No counterfactual"})
         self.apply("approver", subject, "close", 10)
@@ -836,10 +841,11 @@ class ManagementAcceptance(unittest.TestCase):
         for action in ("approve_learning", "publish_learning"):
             with self.subTest(action=action):
                 subject = "guard-" + action
-                self._guard02a_execution_stage(subject, 9)
+                path = self._guard02a_execution_stage(subject, 9)
                 facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
                          "day": self.today, "units": "63"}
                 actual = self.ingest("business_actual", facts)
+                self.verify_execution(subject, json.loads(path.read_text()), {"evidence_id": actual["id"]})
                 self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
                            "external_factors": [], "uncertainty": "No counterfactual"})
                 self.apply("approver", subject, "close", 10)

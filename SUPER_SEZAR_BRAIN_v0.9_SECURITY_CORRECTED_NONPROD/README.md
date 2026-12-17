@@ -1,7 +1,7 @@
 # SUPER SEZAR BRAIN | unified NONPROD v0.9
 
 This candidate uses the independent Brain v5 runtime on Linux/POSIX and adds the
-transactional decision lifecycle, enterprise context controls, portfolio governance, and additive schema migrations through schema 18. See
+transactional decision lifecycle, enterprise context controls, portfolio governance, and additive schema migrations through schema 21. See
 [verification status](COMPLETION_REPORT.md) and the
 [managed decision workflow](docs/DECISION_WORKFLOW.md) and
 [executive intelligence operations](docs/INTELLIGENCE_V7.md).
@@ -35,7 +35,7 @@ The CLI loads `contracts/brain.cli.v1.schema.json` from the package root for eve
 sha256sum -c SHA256SUMS
 cd runtime
 python3 -m pip install -r ../verification/audit-test-requirements.lock.txt
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+PYTHONPATH=..:. PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 ```
 
 The service account must own the storage directory (0700), config (0600) and database (0600). Create one independently generated high-entropy token per role holder, for example via `secrets.token_urlsafe(48)`. Store each raw token through your local credential manager. Compute its SHA-256 from the exact UTF-8 text and place only the hash in `principals.json` in the selected directory. The object keys are the actor names, and each value is an object containing `role` and `token_sha256`. Use distinct identities for operator and reviewer. Inject the caller's token as `SEZAR_BRAIN_TOKEN` through the local launcher. Initialize with an auditor:
@@ -150,3 +150,7 @@ Operation `ingest_signed_csv` uses the evidence-export schema in contracts/. The
 Current evidence is in evidence/. The config directory contains input templates with empty hashes. Provision real credentials outside the package.
 
 Operational changes, migration and command inputs are described in [v0.9 operations](docs/OPERATING_V09.md).
+
+### Recorded decision explanations
+
+`explain` returns `ExplanationResult/v1` (see `contracts/brain.explanation-result.v1.schema.json`). Use the decision ID from the recommendation or managed revision, not the scenario version. Operator/auditor access still applies. The local response includes the recorded trace fingerprint; renderer-specific fields are additive. Legacy identity comes from the recommendation journal receipt, managed identity from the revision link. `replay` remains the separate legacy evaluation check. An explanation is neither an approval nor a new decision.
