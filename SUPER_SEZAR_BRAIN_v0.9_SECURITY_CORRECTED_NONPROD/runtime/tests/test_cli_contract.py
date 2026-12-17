@@ -106,6 +106,14 @@ class CLIContractRuntimeTests(unittest.TestCase):
         self.assertEqual(self._response(result)["error"], "CLIContractError")
         self.assertFalse((self.directory / "brain.sqlite").exists())
 
+    def test_nested_d13_payload_is_validated_before_request_creation(self):
+        request = {"contract": "brain.cli/v1", "operation": "governance_request",
+                   "input": {"operation": "market_position", "input": {"company": "ACME"}}}
+        result = self._cli(request, initialize=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(self._response(result)["error"], "CLIContractError")
+        self.assertFalse((self.directory / "brain.sqlite").exists())
+
     def test_governance_commands_share_the_same_validation_boundary(self):
         invalid = self._cli({"contract": "brain.cli/v1", "operation": "governance_audit_read"},
                             initialize=True)

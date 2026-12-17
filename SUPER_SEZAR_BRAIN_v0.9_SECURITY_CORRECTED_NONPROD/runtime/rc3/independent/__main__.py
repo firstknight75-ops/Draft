@@ -76,7 +76,10 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
         return governance.execute(
             actor, data["request_id"],
             lambda governed_operation, governed_input: invoke(
-                brain, actor, governed_operation, governed_input, _governed=True,
+                brain, actor, validate_request({"contract": CONTRACT, "operation": governed_operation,
+                                                "input": governed_input})["operation"],
+                validate_request({"contract": CONTRACT, "operation": governed_operation,
+                                  "input": governed_input})["input"], _governed=True,
                 mfa_verified=mfa_verified, entitlement_check=entitlement_check),
             mfa_verified=mfa_verified,
             entitlement_check=lambda op, required: entitlement_check(op, required) if entitlement_check else None)

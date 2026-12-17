@@ -44,4 +44,12 @@ def validate_request(request, path=None):
         validator.validate(candidate)
     except Exception:
         raise CLIContractError("invalid CLI request") from None
+    # D13 wraps the protected operation in a nested payload. Validate that
+    # operation with the same request contract before the request is recorded.
+    if isinstance(candidate, dict) and candidate.get("operation") in {"governance_request", "governance_authorize"}:
+        data = candidate.get("input", {})
+        if isinstance(data, dict) and isinstance(data.get("operation"), str):
+            nested = {"contract": "brain.cli/v1", "operation": data["operation"],
+                      "input": data.get("input", {})}
+            validate_request(nested, path)
     return candidate
