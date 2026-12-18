@@ -2,7 +2,9 @@
 
 **Mode:** NONPROD
 **Working branch:** `arena/50c0e895-draft` (logical task branch `release/super-sezar-brain-v0.9-unified-nonprod`; branch name is fixed by the session and was not renamed or switched)
-**Final commit reported here:** the HEAD commit of this branch at the time of writing — see §1 for the exact SHA (the report is committed on top of the build commits, so HEAD moves by one commit; the build commits are listed explicitly).
+**Final product commit:** `2f7bf36` (package tree `SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/` is unchanged in all later commits; verified clean against the delivery ZIP).
+**Final report/evidence commit:** `d04f42436b8af1afeb811cc510e78a2665baa899` (adds `reports/unified/*` and the delivery ZIP; no product changes).
+**Later commits on this branch (if any) are docs-only wording fixes and are listed by `git log`.**
 **Original F01 baseline:** `b5f546f5ecbcf168f6a213aad1f970ac5db45971`
 **Acceptance status for this build:** **UNIFIED NONPROD BUILD — READY FOR INDEPENDENT ACCEPTANCE** (all 8 criteria below met; see §14)
 **Production:** **LOCKED**
@@ -15,7 +17,7 @@
 |---|---|
 | Branch | `arena/50c0e895-draft` (session-fixed name; logical equivalent `release/super-sezar-brain-v0.9-unified-nonprod`) |
 | F01 baseline | `b5f546f5ecbcf168f6a213aad1f970ac5db45971` — confirmed ancestor of HEAD |
-| Reconciled build commits (oldest → newest) | `5608462` (initial ledger, pre-existing) → `e26c993` (projection + contract drift + defensive guard + tests) → `2f7bf36` (docs, manifest, SHA256SUMS) → final report/ledger commit (this report) |
+| Build commits (oldest → newest) | `5608462` (initial ledger, pre-existing) → `e26c993` (projection + contract drift + defensive guard + tests) → `2f7bf36` (docs, manifest, SHA256SUMS; **final product tree**) → `d04f424` (acceptance report, evidence, delivery ZIP) |
 | Working tree | clean except this report and the `reports/unified/` evidence artifacts, which are committed with it |
 
 `git merge-base --is-ancestor b5f546f5ecbcf168f6a213aad1f970ac5db45971 HEAD` → exit 0.
