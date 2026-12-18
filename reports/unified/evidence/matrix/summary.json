@@ -14,20 +14,20 @@
   "02_full_runtime_regression": {
     "command": "SHARDS=2 python3 reports/unified/run_tests.py reports/unified/evidence/unified-full",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 1711.908,
+    "duration_s": 1201.464,
     "exit_code": 0,
     "failures": 0,
     "item": "02_full_runtime_regression",
     "log": "reports/unified/evidence/unified-full/",
     "ok": true,
-    "ran": 437,
+    "ran": 440,
     "shards": 2,
     "status": "PASS"
   },
   "03_correction_lineage": {
     "command": "/usr/bin/python3 -m unittest tests.test_02i_recalculation_lineage_r3",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 1.1,
+    "duration_s": 1.2,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "03_correction_lineage",
@@ -39,7 +39,7 @@
   "04_recalculation_ordering_scope": {
     "command": "/usr/bin/python3 -m unittest tests.test_02i_recalculation_ordering tests.test_02h_recalculation_scope",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 0.9,
+    "duration_s": 1.0,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "04_recalculation_ordering_scope",
@@ -61,7 +61,7 @@
     "status": "PASS"
   },
   "06_mutation_validation": {
-    "command": "PYTHONPATH=... python3 reports/unified/mutation_validation.py",
+    "command": "python3 reports/unified/mutation_validation.py",
     "cwd": "/home/user/Draft",
     "detail": {
       "M01_receipt_exact_compare": "DETECTED",
@@ -78,11 +78,27 @@
       "M12_original_content_identity": "DETECTED",
       "M13_attest_latest_request_only": "DETECTED"
     },
+    "detection_kind": "behavioral",
     "duration_s": null,
     "exit_code": 0,
+    "expected_detected_by": {
+      "M01_receipt_exact_compare": "tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest",
+      "M02_generation_exact_compare": "tests.test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt",
+      "M03_manifest_sha_in_proof": "tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_generation_receipt_rejects_manifest_mismatch_and_duplicates",
+      "M04_manifest_self_hash": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m04_manifest_digest_field_must_match_its_manifest",
+      "M05_manifest_identity_binding": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m05_manifest_object_binding_must_match_request",
+      "M06_legacy_guard": "tests.test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation",
+      "M07_proof_request_sequence": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m07_generation_receipt_is_bound_to_the_named_request_sequence",
+      "M08_single_receipt": "tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation",
+      "M09_commit_inside_try": "tests.test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection",
+      "M10_performance_sort": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m10_expected_inputs_normalizes_evidence_order",
+      "M11_manifest_duplicate_refs": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m11_duplicate_calculation_evidence_reference_is_rejected",
+      "M12_original_content_identity": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m12_tampered_stored_calculation_body_is_rejected",
+      "M13_attest_latest_request_only": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m13_attestation_is_bound_to_latest_request_per_object"
+    },
     "item": "06_mutation_validation",
     "log": "reports/unified/evidence/mutation_run.log",
-    "note": "Selectors recovered against unified source; reconstructed, not the original literal R2/R3 selectors.",
+    "note": "Selectors recovered against unified source; reconstructed, not the original literal R2/R3 selectors. Closure-corrected harness: DETECTED requires a behavioural assertion failure (syntax/process/collection artifacts excluded).",
     "ok": true,
     "ran": 13,
     "status": "PASS"
@@ -90,7 +106,7 @@
   "07_cli_contract_enforcement": {
     "command": "/usr/bin/python3 -m unittest tests.test_cli_contract",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 11.9,
+    "duration_s": 10.2,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "07_cli_contract_enforcement",
@@ -102,7 +118,7 @@
   "08_d06_trace_binding": {
     "command": "/usr/bin/python3 -m unittest tests.test_d06_explanation tests.test_d06_explanation_contract tests.test_d06_explanation_integration",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 24.6,
+    "duration_s": 22.0,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "08_d06_trace_binding",
@@ -114,7 +130,7 @@
   "09_d08_confidence_governance": {
     "command": "/usr/bin/python3 -m unittest tests.test_d08_confidence",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 0.3,
+    "duration_s": 0.2,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "09_d08_confidence_governance",
@@ -126,7 +142,7 @@
   "10_recommendation_idempotency": {
     "command": "/usr/bin/python3 -m unittest tests.test_02f_recommendation_idempotency",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 0.5,
+    "duration_s": 0.6,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "10_recommendation_idempotency",
@@ -150,7 +166,7 @@
   "12_schema_validation": {
     "command": "/usr/bin/python3 -m unittest tests.test_sqlite_runtime_requirements tests.test_event_contracts",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 1.7,
+    "duration_s": 2.1,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "12_schema_validation",
@@ -174,7 +190,7 @@
   "14_concurrency_replay": {
     "command": "/usr/bin/python3 -m unittest tests.test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once tests.test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers tests.test_02i_unified_lineage_projection.ReconstructedScenarioTests.test_concurrent_same_request_key_accepts_once tests.test_02i_recalculation_ordering.RecalculationOrderingTests.test_multiple_corrections_and_objects_attest_same_output_independently",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 0.4,
+    "duration_s": 0.5,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "14_concurrency_replay",
@@ -186,7 +202,7 @@
   "15_tamper_detection_fail_closed": {
     "command": "/usr/bin/python3 -m unittest tests.test_d14_trust_security",
     "cwd": "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-    "duration_s": 0.4,
+    "duration_s": 0.3,
     "exit_code": 0,
     "failures_or_errors": 0,
     "item": "15_tamper_detection_fail_closed",

@@ -185,7 +185,7 @@ verified against F01 source and (below) by execution:
 |---|---|---|---|
 | F-01 correction lineage / multi-predecessor / exact manifest | PARTIAL | see Acceptance Report (RUN) | implemented + tested in F01 source; re-executed here |
 | F-02 transaction rollback / connection recovery | PARTIAL | see Acceptance Report (RUN) | implemented in `db.py`; rollback/close tests re-executed |
-| F-03 mutation validation M01–M13 | PARTIAL | see Acceptance Report | re-run with recovered original selectors where applicable; remaining survivors addressed by new tests |
+| F-03 mutation validation M01–M13 | PARTIAL | 13/13 behavioural detections (closure-corrected) | re-run with reconstructed selectors for the unified source; M06/M09/M13 replacement definitions corrected in closure F1; M04/M05/M07/M11/M12 detected only by the new `MutationSurvivorTests` |
 | F-04 scoped business-key / reserved-name probes | PARTIAL | see Acceptance Report | original probes are not present in the repository; a reconstructed equivalent is added and labeled as reconstructed |
 | F-05 manifest/proof identity binding | PARTIAL | see Acceptance Report | F01 `_manifest_matches` binds identity; new negative tests added for tampered manifest/identity |
 | F-06 immutable replay after newer request | PASS (R3) | re-executed in this build | `test_receipt_replay_remains_idempotent_after_newer_request` |
@@ -201,7 +201,7 @@ verified against F01 source and (below) by execution:
 | Explicit latest-active-version projection | **IMPLEMENTED IN THIS BUILD** — see §6.1 |
 | M03/M04 previously NOT DETECTED | **M03 addressed in source design** (proof binds `input_manifest_sha256`); **new tests added** to make M03 and M04 detectable. See §6.2 |
 | M01/M02 selector not unique | **RECOVERED** for the F01 source shape; re-run in this build |
-| Missing original A–L scenario evidence | Reconstructed scenarios added and labeled reconstructed; authentic originals remain **NOT AVAILABLE** |
+| Missing original A–L scenario evidence | Reconstructed scenarios added and labeled reconstructed (A, B, C, D, E, I, J, L only); **F, G, H, K have no reconstructed coverage**; authentic original A–L evidence remains **NOT AVAILABLE**; historical R2/R3 branch records are not authentic execution of the original scenarios (closure F2) |
 | Untested native SQLite close failure | Attempted via a controlled wrapper that raises on native close; **separately reported** (see Acceptance Report) |
 | Mutation campaign survivors | Addressed with new targeted mutation tests; full re-campaign executed in this build |
 
@@ -213,7 +213,7 @@ Add a deterministic, read-only projection of the **latest active calculation ver
 for any affected object across a correction chain, computed from existing journal and
 table state (no schema change, no new table).
 
-- New helper `_latest_active_projection(conn, company, report)` producing
+- New helper `_latest_active_projection(conn, report)` producing
   `latest_active_versions: [{object_id, kind, active_version_id, superseded_versions,
   correction_id, request_sequence, receipt_sequence}]`:
   1. Seed `active[object_id] = object_id` for every `REVIEW_REQUIRED` object in the
@@ -259,12 +259,18 @@ table state (no schema change, no new table).
   covered, add explicit superseded-request assertion).
 - M01/M02/M06/M09/M10: re-run the original mutation harness against the F01 source
   with recovered selectors; record DETECTED/NOT EXECUTED with exact reasons.
+- Closure F1 (post-review): corrected the harness to compile mutated modules and
+  separate behavioural detections from syntax/process/collection artifacts; replaced
+  the invalid M13 and artifact-prone M06/M09 definitions; added a deterministic M10
+  test.
 
 ### 6.3 P3 — reconstructed A–L scenarios and negative paths (tests only)
 
 Add a reconstructed scenario matrix test (explicitly labeled *reconstructed, not
-authentic*) covering A,B,C,D,E,F,G,H,I,J,K,L as far as the F01 public surface allows,
-with each gap recorded rather than silently skipped.
+authentic*). Actual reconstructed coverage after the unified build: **A, B, C, D, E,
+I, J and L only**. **F, G, H and K are NOT TESTED** and have no reconstructed
+coverage. Authentic original A–L evidence is unavailable, and historical R2/R3 branch
+records are not authentic execution of the original scenarios (closure F2).
 
 ### 6.4 P4 — contract/schema documentation updates
 

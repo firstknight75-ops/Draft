@@ -36,14 +36,18 @@ independently verified, individually reconciled increments:
   `lineage_references`, `lineage_review_required`), removing a real contract drift.
 - The R3 duplicate-predecessor guard in `_correct` is ported as a labelled
   defensive check, reachable through legacy hand-seeded `ingest_conflict` records.
-- New test module `runtime/tests/test_02i_unified_lineage_projection.py` (20 tests)
-  covering the projection, contract conformance, mutation survivors M04/M05/M07,
-  reconstructed lineage scenarios and concurrent request-key idempotency.
-- Runtime test inventory is **437 tests across 41 test modules**.
+- New test module `runtime/tests/test_02i_unified_lineage_projection.py`
+  (23 tests, newly authored / reconstructed, not authentic R2/R3 evidence)
+  covering the projection, contract conformance, mutation survivors
+  M03–M13, reconstructed lineage scenarios, the two documented `impacts()`
+  behavioural differences from F01 and concurrent request-key idempotency.
+- Runtime test inventory is **440 tests across 40 test modules** (F01 baseline:
+  417 tests across 39 modules).
 
 Verification evidence for this exact build (commands, versions, counts, exit
 codes, logs) is under `reports/unified/` in the repository root, summarised by
-`reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md`. Production remains locked;
+`reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md` and
+`reports/unified/ACCEPTANCE_FINDINGS_CLOSURE.md`. Production remains locked;
 this is a NONPROD candidate requiring independent acceptance.
 
 Environment note: verified on CPython 3.11.2 with SQLite 3.51.1 supplied by
@@ -51,6 +55,9 @@ Environment note: verified on CPython 3.11.2 with SQLite 3.51.1 supplied by
 system SQLite 3.40.1 rejects JSON expressions in schema DDL under
 `PRAGMA trusted_schema = OFF` (SQLite defect fixed after 3.40; see
 [docs/SQLITE_RUNTIME_REQUIREMENTS.md](docs/SQLITE_RUNTIME_REQUIREMENTS.md)).
+This environment does not claim exact lockfile reproducibility or CPython 3.12
+compatibility; see the runtime lock deviation note in
+[docs/SQLITE_RUNTIME_REQUIREMENTS.md](docs/SQLITE_RUNTIME_REQUIREMENTS.md).
 
 ## Verify, install and run
 

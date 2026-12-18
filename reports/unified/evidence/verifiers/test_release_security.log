@@ -22,7 +22,7 @@ test_wrong_entity_decision_binding (__main__.NegativeAcceptance.test_wrong_entit
 test_wrong_phase_out_of_order (__main__.NegativeAcceptance.test_wrong_phase_out_of_order) ... ok
 
 ----------------------------------------------------------------------
-Ran 22 tests in 252.651s
+Ran 22 tests in 214.466s
 
 OK
 EXIT=0

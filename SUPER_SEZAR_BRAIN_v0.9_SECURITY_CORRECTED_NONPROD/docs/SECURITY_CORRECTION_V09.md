@@ -34,3 +34,9 @@ PYTHONPATH=runtime /absolute/private/env/bin/python -m unittest discover -s runt
 The original source remains unchanged. This correction is unsigned, NONPROD,
 and requires independent review, provider tests and the remaining acceptance
 work. No production or application-integration authorization is granted.
+
+Environment note (measured, unified NONPROD build): the lock files are pinned
+for CPython 3.12 and require `pycparser==3.0`; the verification environment had
+`pycparser 3.12` on CPython 3.11.2. No dependency was installed or upgraded, and
+lock-exact CPython 3.12 is NOT TESTED. See `docs/SQLITE_RUNTIME_REQUIREMENTS.md`
+and `reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md`.

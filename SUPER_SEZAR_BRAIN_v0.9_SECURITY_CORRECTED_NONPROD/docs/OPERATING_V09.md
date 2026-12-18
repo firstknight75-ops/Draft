@@ -143,4 +143,4 @@ a fail-closed feature probe; see [SQLite runtime requirements](SQLITE_RUNTIME_RE
 Record the exact Python and SQLite versions and the successful probe as part of
 on-premise deployment acceptance. The runtime feature probe and its negative
 requirement test passed in the isolated CPython 3.11.2 / SQLite 3.54.1 environment;
-package-pinned CPython 3.12 and deployment acceptance remain unverified. The unified NONPROD build ran on CPython 3.11.2 with the pysqlite3-binary 0.5.4.post2 SQLite shim; see `reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md`.
+package-pinned CPython 3.12 and deployment acceptance remain unverified. The unified NONPROD build ran on CPython 3.11.2 with the pysqlite3-binary 0.5.4.post2 SQLite shim; see `reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md`. The lock-pin deviation measured in that environment (`pycparser 3.12` installed versus `pycparser==3.0` pinned for CPython 3.12; no install was performed) is recorded in [SQLite runtime requirements](SQLITE_RUNTIME_REQUIREMENTS.md); lock-exact CPython 3.12 remains **NOT TESTED**.

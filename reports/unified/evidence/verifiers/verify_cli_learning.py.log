@@ -1,10 +1,10 @@
 {
-  "case_id": "92110f62-c4fb-4cc9-a7ee-2b908889f731",
+  "case_id": "72fb0505-ebcc-4529-8998-7bbfd6b8c1a0",
   "closed_case_required": true,
   "unlinked_legacy_adoption_refused": true,
   "baseline": "HOLD",
   "after": "REPLENISH",
-  "approved_version": "9f1653b6-3ef0-49ca-9d07-64603db3b87a",
+  "approved_version": "cefb2a92-e169-4b1e-a098-67778d38e301",
   "control": "HOLD",
   "candidate_engine_executed": {
     "passed": true,
@@ -14,7 +14,7 @@
         "before": "HOLD",
         "after": "REPLENISH",
         "before_hash": "600c0df3d23012679a78aa6e7c4d19275500eb917919365241f59d64eaff13d0",
-        "after_hash": "345c67218553e3701ff1e9a70b8719fa3c98adf8ea8675d2360261e6d1c5d84b",
+        "after_hash": "814ad3c81ba42b0ae658e6653123a316ba75d1efc91de12dab03c4dddc0fbfe4",
         "passed": true
       },
       {
@@ -22,7 +22,7 @@
         "before": "HOLD",
         "after": "HOLD",
         "before_hash": "ff3bdf5beefb8d2100e7296433de0a37ae00624d3e17001ec164f6f5ea623b5d",
-        "after_hash": "85525c5447a3a28a8b84aa4f3848d5956505b929d3c8f54cf85579365e4e8258",
+        "after_hash": "1cb0e21ba78066a3f60a7257224cc7d4a8f17276cb98dec8254991bdba0d43a9",
         "passed": true
       }
     ]
@@ -33,4 +33,3 @@
   "before_point": 20.0,
   "after_point": 35.656854
 }
-EXIT=0

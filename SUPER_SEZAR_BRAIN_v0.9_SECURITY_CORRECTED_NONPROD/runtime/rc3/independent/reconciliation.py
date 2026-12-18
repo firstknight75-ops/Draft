@@ -849,7 +849,7 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
             })
 
 
-def _latest_active_projection(conn, report, transitions):
+def _latest_active_projection(conn, report):
     """Project the latest active calculation version for each affected object.
 
     The projection is derived from the company-scoped review journal and the
@@ -860,6 +860,12 @@ def _latest_active_projection(conn, report, transitions):
     for the same object that a newer receipt superseded, is retained in
     ``superseded_versions`` in receipt order.  The result is deterministic and
     read-only.
+
+    Every company-scoped ``evidence_impact_review`` event is parsed and
+    validated before its action is inspected, so a malformed same-company record
+    fails closed even when it does not belong to a report object.  Foreign-company
+    records are excluded by ``_foreign_impact_review_event`` before their payload
+    is parsed, so they cannot block the projection.
     """
     company = report["company"]
     objects = {obj["object_id"]: obj for obj in report["objects"]}
@@ -1208,7 +1214,7 @@ class Reconciliation:
                     "correction_id": row["reference"], "request_sequence": item.get("request_sequence"),
                     "receipt_sequence": row["sequence"],
                 })
-        projection = _latest_active_projection(conn, report, transitions)
+        projection = _latest_active_projection(conn, report)
         return {**report, "review_history": history, "calculation_transitions": transitions,
                 "latest_active_versions": projection}
 

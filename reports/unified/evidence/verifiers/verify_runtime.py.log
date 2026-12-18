@@ -3,8 +3,7 @@
   "https_redirect_rejected": "passed",
   "external_provider": "not invoked",
   "decisions": 200,
-  "median_ms": 2.18,
-  "p95_ms": 7.657,
+  "median_ms": 3.07,
+  "p95_ms": 4.563,
   "performance_scope": "serial local SQLite fixture; no SLA asserted"
 }
-EXIT=0

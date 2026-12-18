@@ -3,10 +3,17 @@
 Every test here is newly authored for the unified NONPROD build.  It is *not*
 authentic historical R2/R3 evidence; the corresponding original evidence for
 these cases is not present in the repository.  Results are reported separately
-in reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md.
+in reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md and
+reports/unified/ACCEPTANCE_FINDINGS_CLOSURE.md.
+
+Authentic R2-IR A-L scenario evidence is unavailable.  Reconstructed coverage
+exists only for A, B, C, D, E, I, J and L (see ReconstructedScenarioTests);
+F, G, H and K have no reconstructed coverage here.  Historical R2/R3 branch
+records are branch records, not authentic execution of the original fixture.
 """
 from concurrent.futures import ThreadPoolExecutor
 import json
+from threading import Barrier
 import sqlite3
 import tempfile
 import unittest
@@ -139,6 +146,52 @@ class UnifiedLineageProjectionTests(unittest.TestCase):
         errors = sorted(validator.iter_errors(report), key=lambda error: list(error.path))
         self.assertEqual(errors, [], [error.message for error in errors])
 
+    def test_malformed_same_company_review_event_fails_closed_without_calculations(self):
+        """F3.1: a malformed same-company review record always fails closed.
+
+        Unified difference from F01: the projection validates every company-scoped
+        review event, so a malformed same-company record raises even when the
+        impact report lists no calculation objects.  F01 returned such a report.
+        """
+        original = self.ingest()["id"]
+        conflict = self.ingest(revenue="101", source="reject-source")["conflict_id"]
+        self.service.transition("rev", conflict, "review-f3", "review", "Review", "AUTH", 0)
+        rejected = self.service.transition("aud", conflict, "reject-f3", "reject", "Rejected", "AUTH", 1)
+        report = self.service.impacts("aud", rejected["impact_id"])
+        self.assertEqual([obj["kind"] for obj in report["objects"]], ["conflict_snapshot"])
+        self.assertNotIn("lineage_references", report["objects"][0])
+        with self.brain.db.transaction() as conn:
+            self.brain.event(conn, "op", "evidence_impact", "acme-malformed", {
+                "correction_id": "acme-malformed", "company": "ACME",
+                "original_evidence_ids": [original], "replacement_id": None, "objects": [],
+            })
+            self.brain.event(conn, "op", "evidence_impact_review", "acme-malformed", {})
+        with self.assertRaisesRegex(ValueError, "malformed recalculation review journal event"):
+            self.service.impacts("aud", rejected["impact_id"])
+
+    def test_malformed_foreign_company_review_event_is_ignored(self):
+        """F3.2: malformed foreign-company review records cannot block impacts().
+
+        Unified difference from F01: the transition scan filters foreign-company
+        records before parsing their payload, so a malformed foreign-company
+        record is ignored instead of raising.  F01 raised on the same record.
+        """
+        original = self.ingest()["id"]
+        snapshot = self.engine.performance("aud", "ACME", [original], ["site"])["version"]
+        correction = self.correct(self.ingest(revenue="101", source="s1")["conflict_id"], 1)
+        key = correction["correction_id"]
+        before = self.service.impacts("aud", key)
+        with self.brain.db.transaction() as conn:
+            self.brain.event(conn, "op", "evidence_impact", "other-malformed", {
+                "correction_id": "other-malformed", "company": "OTHER",
+                "original_evidence_ids": [original], "replacement_id": None, "objects": [],
+            })
+            self.brain.event(conn, "op", "evidence_impact_review", "other-malformed", {})
+        after = self.service.impacts("aud", key)
+        self.assertEqual(after, before)
+        projected = {item["object_id"]: item for item in after["latest_active_versions"]}
+        self.assertEqual(projected[snapshot]["active_version_id"], snapshot)
+
 
 class MutationSurvivorTests(unittest.TestCase):
     """Targeted coverage for the M01-M13 mutation survivors outside or inside F01."""
@@ -243,26 +296,39 @@ class MutationSurvivorTests(unittest.TestCase):
                                        "request_recalculation", "AUTH")
 
     def test_m13_attestation_is_bound_to_latest_request_per_object(self):
-        """M13: a superseded request cannot be attested after a newer one is recorded."""
+        """M13: the generation attestation binds to the *latest* request for the object.
+
+        Two requests are recorded before the replacement calculation runs.  The
+        attestation must bind to the newer request (the latest by journal
+        sequence), so `record_recalculation` succeeds.  A first-seen-wins
+        regression would bind the receipt to the superseded request (M13).
+        """
         original = self.ingest()["id"]
         snapshot = self.engine.performance("aud", "ACME", [original], ["site"])["version"]
         correction = self.correct(self.ingest(revenue="101", source="s1")["conflict_id"], 1)
         key, replacement = correction["correction_id"], correction["replacement_id"]
         self.service.review_impact("rev", key, "req-1", snapshot, "request_recalculation", "AUTH")
-        state = {}
         with self.brain.db.transaction() as conn:
-            row = conn.execute(
-                "SELECT sequence, reference, details FROM journal WHERE action='evidence_impact_review' "
-                "ORDER BY sequence DESC LIMIT 1").fetchone()
-            state["sequence"] = row["sequence"]
+            first = conn.execute(
+                "SELECT sequence FROM journal WHERE action='evidence_impact_review' "
+                "ORDER BY sequence DESC LIMIT 1").fetchone()["sequence"]
+        self.service.review_impact("rev", key, "req-2", snapshot, "request_recalculation", "AUTH")
+        with self.brain.db.transaction() as conn:
+            latest = conn.execute(
+                "SELECT sequence FROM journal WHERE action='evidence_impact_review' "
+                "ORDER BY sequence DESC LIMIT 1").fetchone()["sequence"]
+        self.assertGreater(latest, first)
         output = self.engine.performance("aud", "ACME", [replacement], ["site"])
         with self.brain.db.transaction() as conn:
             receipts = conn.execute(
                 "SELECT details FROM journal WHERE action='recalculation_generated'").fetchall()
         self.assertEqual(len(receipts), 1)
         receipt = json.loads(receipts[0]["details"])
-        self.assertEqual(receipt["request_sequence"], state["sequence"])
+        self.assertEqual(receipt["request_sequence"], latest)
         self.assertEqual(receipt["object_id"], snapshot)
+        recorded = self.service.review_impact("rev", key, "rec", snapshot, "record_recalculation",
+                                              "AUTH", output["version"])
+        self.assertEqual(recorded["replacement_output_id"], output["version"])
 
     def test_m04_manifest_digest_field_must_match_its_manifest(self):
         """M04 direct contract: a request whose manifest digest field is wrong cannot match."""
@@ -321,6 +387,19 @@ class MutationSurvivorTests(unittest.TestCase):
             self.assertIsNotNone(_recalculation_generation_event(
                 conn, "generated-version", second, key, snapshot, replacement))
 
+    def test_m10_expected_inputs_normalizes_evidence_order(self):
+        """M10: expected inputs normalize the persisted evidence collection order."""
+        first, second = "0" * 64, "1" * 64
+        manifest = {
+            "lineage_version": 1, "company": "ACME", "correction_id": "c", "object_id": "o",
+            "kind": "snapshot", "predecessors": [], "replacement": "r", "references": [],
+            "substitutions": [],
+            "inputs": {"company": "ACME", "kind": "performance/v1",
+                       "inputs": {"dimensions": ["site"], "evidence_ids": [second, first]}},
+        }
+        expected = _expected_inputs(manifest)
+        self.assertEqual(expected["inputs"]["evidence_ids"], [first, second])
+
     def test_m01_m02_m06_m07_m09_m10_selectors_exist_in_unified_source(self):
         """Recovered selector presence for the original mutation campaign.
 
@@ -355,8 +434,9 @@ class ReconstructedScenarioTests(unittest.TestCase):
     def calculate(self, ids, dimensions=("site",)):
         return self.engine.performance("aud", "ACME", ids, list(dimensions))["version"]
 
-    def test_authentic_a_b_c_d_sequential_and_stale_request(self):
-        """A/B/C/D/L: sequential corrections, stale request rejection, fresh reissue."""
+    def test_reconstructed_a_b_c_d_sequential_and_stale_request(self):
+        """Reconstructed A/B/C/D/L (not authentic evidence): sequential corrections,
+        stale request rejection, fresh reissue."""
         original = self.ingest()["id"]
         snapshot = self.calculate([original])
         first = self.correct(self.ingest(revenue="101", source="a")["conflict_id"], 1)
@@ -454,17 +534,28 @@ class ReconstructedScenarioTests(unittest.TestCase):
                                     effective_at=self.day + "T00:00:00Z")
 
     def test_concurrent_same_request_key_accepts_once(self):
-        """Concurrency: two writers racing the same receipt key record a single receipt."""
+        """Concurrency: two writers racing the same receipt key record a single receipt.
+
+        Opening a ``Brain`` runs ``verify_database()``, whose audit-chain check reads
+        ``journal`` and ``COUNT(*) audit_links`` as two separate statements; a commit
+        by a racing writer between them yields a spurious "audit chain has orphaned
+        links" error.  That is a property of the verification read, not of receipt
+        recording, so both writers open their ``Brain`` first and synchronise on the
+        barrier before racing ``review_impact``.  The assertions on the concurrent
+        receipt are unchanged.
+        """
         original = self.ingest()["id"]
         snapshot = self.calculate([original])
         correction = self.correct(self.ingest(revenue="101", source="conc")["conflict_id"], 1)
         key, replacement = correction["correction_id"], correction["replacement_id"]
         self.service.review_impact("rev", key, "request", snapshot, "request_recalculation", "AUTH")
         output = self.calculate([replacement])
+        gate = Barrier(2)
 
         def run(request_id):
             other = Brain(self.brain.db.path.parent, self.principals, company="ACME")
             try:
+                gate.wait(timeout=10)
                 return Reconciliation(other).review_impact(
                     "rev", key, request_id, snapshot, "record_recalculation", "AUTH", output)
             except ValueError as error:

@@ -69,3 +69,16 @@ temporary `sqlite3` compatibility shim on `PYTHONPATH`. `pysqlite3-binary`
 evidence environment used SQLite 3.54.1. Production/deployment hosts continue
 to be responsible for their own measured SQLite version and probe result.
 
+## Unified NONPROD lock deviation (measured)
+
+`requirements.lock.txt` and `verification/audit-test-requirements.lock.txt` are
+pinned for "CPython 3.12" and require `pycparser==3.0` (hash-pinned in the audit
+lock). In the Arena verification environment the installed distribution is
+`pycparser 3.12`, and the interpreter is CPython 3.11.2. The other pins match
+(`cryptography 50.0.0`, `cffi 2.1.1`, `jsonschema 4.26.0`, `attrs 26.1.0`,
+`referencing 0.37.0`, `jsonschema-specifications 2025.9.1`, `rpds-py 2026.9.1`,
+`typing_extensions 4.16.0`). No dependency was installed, upgraded or downgraded
+for the unified verification runs, so the lock-exact CPython 3.12 environment was
+**NOT TESTED**. This document does not claim exact lockfile reproducibility or
+CPython 3.12 compatibility in this environment.
+

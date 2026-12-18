@@ -2,11 +2,10 @@
   "mode": "local signer and Brain subprocesses; synthetic files; no live provider",
   "modified_csv_rejected": true,
   "unlicensed_operation_refused": true,
-  "decision_with_signed_evidence": "6ca4e4f3a8ad860c6bb05b846e21101f7f02c086943b5fbb2cfc48797af07c02",
-  "erp_receipt": "c83a23c7a7931d9b9f2c1d9b8c7e973d565e2ccddac0ac536796cb736e1b04c6",
-  "operations_receipt": "867f990fc6ec10ae3a545532ee4924b972e9a2b572ad62ba5419674eea1c8ef7",
-  "forecast_version": "e0f4005629fdcd01413c75e473db7fc5725a8032a39d8cc1e11510d08398628f",
-  "market_receipt": "8788a302b588e9cc782ce7886608fa362ab676ad913469b36465c501739109c4",
+  "decision_with_signed_evidence": "58287220a0c51f046397ff2528458bdd7da7ffae4b5e7b1eac6e4f75cb8ddbf0",
+  "erp_receipt": "ae6ed13e0f546fd933439e5dbb7b247c8f4a861b3f7cd6d54fdc1dacb77ef5a5",
+  "operations_receipt": "8cd4ea077a46e7ddc883bf47c0d7b1e39272dbb86827204ab72d729064d57394",
+  "forecast_version": "fa00cbbf6238f8cac43df542d536601a6b0ac1fcad85343873db4074feae60ae",
+  "market_receipt": "1b47f21ba2bb931af6ab42fdb0789f557e868d8e5965fbbefe7c58d9a9c00ff6",
   "market_change": "10"
 }
-EXIT=0

@@ -1,8 +1,8 @@
 {
   "file": "SUPER_SEZAR_BRAIN_v0.9_UNIFIED_NONPROD.zip",
-  "sha256": "48ce7540ea90c4ed8484c9a6173cc754ea69e7baadccab413d96ef9271308420",
-  "bytes": 538743,
+  "sha256": "638d81ade9677f374939989d0d4ab3ccf29a843a8fff643d94c6f324e035bf0f",
+  "bytes": 541910,
   "members": 184,
   "prefix": "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD",
-  "manifest_sha256": "0abf21428a1d617ace61f1fea8bc873c63a8fb94c70ef9d57166a0480ff3d1e3"
+  "manifest_sha256": "0b2050d3df5c1d4f3234a4e72bc4f73f13cbe488054f5e664b7b4c2d39179eaa"
 }

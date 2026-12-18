@@ -1,6 +1,6 @@
 # SUPER SEZAR BRAIN v0.9 — Unified NONPROD Reconciliation Ledger
 
-**Status:** UNIFIED NONPROD BUILD — READY FOR INDEPENDENT ACCEPTANCE (build record only; not an independent sign-off)  
+**Status:** UNIFIED NONPROD BUILD — CONDITIONALLY ACCEPTED — NONPROD (independent review verdict on `67afc2e`; findings closure in `ACCEPTANCE_FINDINGS_CLOSURE.md`; build record only, not a production sign-off)  
 **Working branch:** `arena/50c0e895-draft` (session-fixed name; logical branch `release/super-sezar-brain-v0.9-unified-nonprod`)  
 **Baseline commit:** `b5f546f5ecbcf168f6a213aad1f970ac5db45971`  
 **Baseline branch:** `arena/8ccf5031-draft`  
@@ -57,12 +57,13 @@ These are point-in-time comparisons and must be refreshed before final branch cl
 
 ## 5. Current gate
 
-**UNIFIED CANDIDATE: BUILT — READY FOR INDEPENDENT ACCEPTANCE**  
+**UNIFIED CANDIDATE: CONDITIONALLY ACCEPTED — NONPROD** (independent review verdict on the first-build commit `67afc2e`; findings closure recorded in `ACCEPTANCE_FINDINGS_CLOSURE.md`)  
 **FUNCTIONAL RECONCILIATION: COMPLETE** (source-level R2/R3 reconciliation recorded in `RECONCILIATION_AND_IMPLEMENTATION_PLAN.md` §4)  
-**FULL TEST SUITE: PASS — 437 runtime tests across 41 modules, 2 shards, exit 0** (`reports/unified/evidence/unified-full/`)  
-**MUTATION VALIDATION: PASS — M01–M13 all DETECTED** (recovered selectors, labelled reconstructed)  
-**PACKAGE EXPORT: CREATED & VERIFIED** — `SUPER_SEZAR_BRAIN_v0.9_UNIFIED_NONPROD.zip`, 184 members, SHA-256 `48ce7540ea90c4ed8484c9a6173cc754ea69e7baadccab413d96ef9271308420`, reproducible  
-**INDEPENDENT ACCEPTANCE: NOT RUN** (this ledger is a build record, not a sign-off)  
+**FULL TEST SUITE: PASS — 440 runtime tests across 40 modules (F01 baseline 417 across 39), 2 shards, exit 0** (`reports/unified/evidence/unified-full/`)  
+**MUTATION VALIDATION: PASS — M01–M13 = 13/13 behavioural DETECTED** (closure-corrected harness; reconstructed selectors; M06/M09/M13 replacement definitions corrected)  
+**PACKAGE EXPORT: CREATED & VERIFIED** — `SUPER_SEZAR_BRAIN_v0.9_UNIFIED_NONPROD.zip`, 184 members, SHA-256 recorded in `reports/unified/evidence/zip_integrity.json` (see `ACCEPTANCE_FINDINGS_CLOSURE.md` for the closure build digest), reproducible  
+**INDEPENDENT ACCEPTANCE: COMPLETED — CONDITIONALLY ACCEPTED — NONPROD** (external report `INDEPENDENT_ACCEPTANCE_REVIEW.md`, not in this repository; original verdict preserved)  
+**FINDINGS CLOSURE: COMPLETED** (F1–F6; see `ACCEPTANCE_FINDINGS_CLOSURE.md`)  
 **PRODUCTION: LOCKED**
 
 ## 6. Incorporated changes (source-verified only)
@@ -75,9 +76,11 @@ These are point-in-time comparisons and must be refreshed before final branch cl
 3. `contracts/brain.reconciliation.v1.schema.json` — repaired drift: declared
    `calculation_transitions`, `latest_active_versions`, `lineage_references`,
    `lineage_review_required`.
-4. `runtime/tests/test_02i_unified_lineage_projection.py` — 20 newly authored
-   (reconstructed, labelled) tests.
+4. `runtime/tests/test_02i_unified_lineage_projection.py` — 23 newly authored
+   (reconstructed, labelled) tests (20 at first build + 3 closure tests: two
+   `impacts()` F01-difference tests and the deterministic M10 test).
 5. Docs/manifests refreshed; `SHA256SUMS` regenerated (183 entries, coverage == `git ls-files`).
+   Acceptance-closure updates are listed in `ACCEPTANCE_FINDINGS_CLOSURE.md` (F1–F6).
 
 All other R2/R3 deltas were classified as already implemented in F01, superseded,
 obsolete, or incompatible→redesign (details in `RECONCILIATION_AND_IMPLEMENTATION_PLAN.md` §4–5).

@@ -49,6 +49,33 @@ retained in `superseded_versions` in receipt order; foreign-company review recor
 are excluded using `_foreign_impact_review_event`; nothing is written to storage.
 Zero configuration changes and no schema change are required.
 
+The helper signature is `_latest_active_projection(conn, report)`; an earlier
+unused `transitions` parameter was removed in the acceptance findings closure
+(internal helper only, no external caller). The projection re-derives edges from
+the company-scoped journal rather than reusing the report's transition list.
+
+### Deliberate `impacts()` differences from F01
+
+Two behavior differences versus the F01 baseline were independently reproduced
+and are retained as intentional, fail-closed / isolation-improving changes:
+
+1. **Malformed same-company review event with no calculation objects.** All
+   company-scoped `evidence_impact_review` events are parsed and validated before
+   their action is inspected, so a malformed same-company record makes
+   `impacts()` raise `ValueError("malformed recalculation review journal event")`
+   even when the report lists only non-calculation objects (for example a
+   `conflict_snapshot`). F01 returned such a report. This is the fail-closed
+   direction.
+2. **Malformed foreign-company review event.** Foreign-company records are
+   excluded by `_foreign_impact_review_event` before their payload is parsed, so
+   a malformed foreign-company record is ignored and cannot block `impacts()`.
+   F01 raised on the same record. This is the company-isolation direction and
+   removes a cross-company denial-of-service path.
+
+Both are covered by tests
+`test_malformed_same_company_review_event_fails_closed_without_calculations` and
+`test_malformed_foreign_company_review_event_is_ignored`.
+
 ## Acceptance boundary
 
 This implementation strengthens the recalculation review path. It does not by itself close the remaining 02E applicability conditions or establish production acceptance.
