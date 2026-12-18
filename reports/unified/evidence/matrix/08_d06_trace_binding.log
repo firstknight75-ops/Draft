@@ -1,0 +1,8 @@
+COMMAND=/usr/bin/python3 -m unittest tests.test_d06_explanation tests.test_d06_explanation_contract tests.test_d06_explanation_integration
+CWD=/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+EXIT=0
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 24.346s
+
+OK

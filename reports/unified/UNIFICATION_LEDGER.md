@@ -1,7 +1,7 @@
 # SUPER SEZAR BRAIN v0.9 — Unified NONPROD Reconciliation Ledger
 
-**Status:** IN PROGRESS — NOT AN ACCEPTANCE OR RELEASE RECORD  
-**Working branch:** `release/super-sezar-brain-v0.9-unified-nonprod`  
+**Status:** UNIFIED NONPROD BUILD — READY FOR INDEPENDENT ACCEPTANCE (build record only; not an independent sign-off)  
+**Working branch:** `arena/50c0e895-draft` (session-fixed name; logical branch `release/super-sezar-brain-v0.9-unified-nonprod`)  
 **Baseline commit:** `b5f546f5ecbcf168f6a213aad1f970ac5db45971`  
 **Baseline branch:** `arena/8ccf5031-draft`  
 **Environment:** NONPROD
@@ -57,11 +57,29 @@ These are point-in-time comparisons and must be refreshed before final branch cl
 
 ## 5. Current gate
 
-**UNIFIED CANDIDATE: NOT BUILT**  
-**FUNCTIONAL RECONCILIATION: IN PROGRESS**  
-**FULL TEST SUITE: NOT RUN ON THIS BRANCH**  
-**PACKAGE EXPORT: NOT CREATED**  
-**INDEPENDENT ACCEPTANCE: NOT RUN**  
+**UNIFIED CANDIDATE: BUILT — READY FOR INDEPENDENT ACCEPTANCE**  
+**FUNCTIONAL RECONCILIATION: COMPLETE** (source-level R2/R3 reconciliation recorded in `RECONCILIATION_AND_IMPLEMENTATION_PLAN.md` §4)  
+**FULL TEST SUITE: PASS — 437 runtime tests across 41 modules, 2 shards, exit 0** (`reports/unified/evidence/unified-full/`)  
+**MUTATION VALIDATION: PASS — M01–M13 all DETECTED** (recovered selectors, labelled reconstructed)  
+**PACKAGE EXPORT: CREATED & VERIFIED** — `SUPER_SEZAR_BRAIN_v0.9_UNIFIED_NONPROD.zip`, 184 members, SHA-256 `48ce7540ea90c4ed8484c9a6173cc754ea69e7baadccab413d96ef9271308420`, reproducible  
+**INDEPENDENT ACCEPTANCE: NOT RUN** (this ledger is a build record, not a sign-off)  
 **PRODUCTION: LOCKED**
 
-No test result from a source branch is represented here as a fresh run on this branch.
+## 6. Incorporated changes (source-verified only)
+
+1. `runtime/rc3/independent/reconciliation.py` — `_latest_active_projection()` and
+   `latest_active_versions` key in `Reconciliation.impacts()` (new, genuine gap in F01/R3).
+2. `runtime/rc3/independent/reconciliation.py` — ported R3 defensive duplicate-predecessor
+   guard in `_correct` (reachable via legacy hand-seeded `ingest_conflict` records;
+   classification revised from obsolete to incorporate after empirical probe).
+3. `contracts/brain.reconciliation.v1.schema.json` — repaired drift: declared
+   `calculation_transitions`, `latest_active_versions`, `lineage_references`,
+   `lineage_review_required`.
+4. `runtime/tests/test_02i_unified_lineage_projection.py` — 20 newly authored
+   (reconstructed, labelled) tests.
+5. Docs/manifests refreshed; `SHA256SUMS` regenerated (183 entries, coverage == `git ls-files`).
+
+All other R2/R3 deltas were classified as already implemented in F01, superseded,
+obsolete, or incompatible→redesign (details in `RECONCILIATION_AND_IMPLEMENTATION_PLAN.md` §4–5).
+No test result from a source branch is represented here as a fresh run on this branch;
+see `UNIFIED_BUILD_ACCEPTANCE_REPORT.md` §9–§10 for exact commands, counts, exit codes and logs.

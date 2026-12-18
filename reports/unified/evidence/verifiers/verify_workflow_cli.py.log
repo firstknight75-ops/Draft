@@ -1,0 +1,14 @@
+{
+  "status": "PASSED",
+  "fixture": "representative",
+  "revision": 6,
+  "premature_execution_denied": true,
+  "duplicate_event_idempotent": true,
+  "linked_learning_proposal_created": true,
+  "opportunity_exact": 30,
+  "opportunity_attempted": 30,
+  "opportunity_unresolved_reasons": {},
+  "schedule_base_status": "OPTIMAL",
+  "opportunity_nodes": 1663
+}
+EXIT=0

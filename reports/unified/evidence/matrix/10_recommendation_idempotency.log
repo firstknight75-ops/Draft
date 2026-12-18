@@ -1,0 +1,8 @@
+COMMAND=/usr/bin/python3 -m unittest tests.test_02f_recommendation_idempotency
+CWD=/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+EXIT=0
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.329s
+
+OK

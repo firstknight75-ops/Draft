@@ -1,0 +1,15 @@
+{
+  "M01_receipt_exact_compare": "DETECTED",
+  "M02_generation_exact_compare": "DETECTED",
+  "M03_manifest_sha_in_proof": "DETECTED",
+  "M04_manifest_self_hash": "DETECTED",
+  "M05_manifest_identity_binding": "DETECTED",
+  "M06_legacy_guard": "DETECTED",
+  "M07_proof_request_sequence": "DETECTED",
+  "M08_single_receipt": "DETECTED",
+  "M09_commit_inside_try": "DETECTED",
+  "M10_performance_sort": "DETECTED",
+  "M11_manifest_duplicate_refs": "DETECTED",
+  "M12_original_content_identity": "DETECTED",
+  "M13_attest_latest_request_only": "DETECTED"
+}

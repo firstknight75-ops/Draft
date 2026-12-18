@@ -1,0 +1,8 @@
+COMMAND=/usr/bin/python3 -m unittest tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_close_wrapper_failure_falls_back_to_closing_sqlite_handle tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock tests.test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection tests.test_02e_workflow_transactions
+CWD=/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD
+EXIT=0
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.225s
+
+OK

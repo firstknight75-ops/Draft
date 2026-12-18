@@ -1,0 +1,13 @@
+{
+  "mode": "representative fixtures; one host, separate Brain and provider processes",
+  "erp_export_sha256": "99b222036384397d2a180fe95842702c4d8d0b9b57e375823900ac830a3f7ea6",
+  "operations_export_sha256": "28963162f5b63d1f61e47cef0bd362da1430916b977c4508f7a843c686f6f718",
+  "market_bulletin_sha256": "d7fd5cb77418fd528485726f4ad5723294fbce8810c22b0ad9abda2354010be7",
+  "provider_failure_closed": true,
+  "provider_restart_verified": true,
+  "sqlite_restore_replay_verified": true,
+  "provider_received_only_pseudonyms_for_protected_names": true,
+  "live_erp_market_or_ai_provider": false,
+  "two_physical_servers_verified": false
+}
+EXIT=0

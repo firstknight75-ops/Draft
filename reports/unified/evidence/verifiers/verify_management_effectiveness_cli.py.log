@@ -1,0 +1,2 @@
+PASS D11 public CLI: schema migration, evaluate, idempotency, read, replay, accountability, period comparison, tenant scope
+EXIT=0
