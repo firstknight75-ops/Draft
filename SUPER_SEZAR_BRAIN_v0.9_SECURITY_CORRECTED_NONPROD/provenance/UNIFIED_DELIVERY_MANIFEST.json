@@ -1,0 +1,44 @@
+{
+  "artifact": "SUPER_SEZAR_BRAIN_v0.9_UNIFIED_NONPROD",
+  "mode": "NONPROD",
+  "acceptance": "PENDING_INDEPENDENT_ACCEPTANCE",
+  "schema": 21,
+  "cli_contract": "brain.cli/v1",
+  "evidence_export": "brain.evidence-export/v1",
+  "reconciliation_contract": "brain.reconciliation.v1",
+  "baseline_branch": "release/super-sezar-brain-v0.9-unified-nonprod",
+  "baseline_commit": "b5f546f5ecbcf168f6a213aad1f970ac5db45971",
+  "source_package": "SUPER_SEZAR_BRAIN_v0.9_UNIFIED_NONPROD.zip",
+  "source_sha256": null,
+  "source_sha256_note": "The delivery ZIP digest is recorded outside the package in reports/unified/evidence/zip_integrity.json to avoid a self-referential digest cycle.",
+  "release_signed": false,
+  "inventory": {
+    "files_in_manifest": 183,
+    "runtime_python_files": 46,
+    "test_modules": 40,
+    "contracts": 9,
+    "docs": 16
+  },
+  "tests": {
+    "runtime_total": 437,
+    "runtime_passed": 437,
+    "runtime_failed": 0,
+    "runtime_errors": 0,
+    "runtime_skipped": 0,
+    "unified_added": 20,
+    "environment": {
+      "python": "3.11.2",
+      "sqlite": "3.51.1 (pysqlite3-binary 0.5.4.post2 compatibility shim)",
+      "original_sqlite": "3.40.1 (system) \u2014 incompatible with the runtime's fail-closed JSON probe"
+    },
+    "evidence": "reports/unified/evidence/unified-full/"
+  },
+  "mutation_validation": {
+    "detected": 13,
+    "not_detected": 0,
+    "not_executed": 0,
+    "evidence": "reports/unified/evidence/mutation/mutation_results.csv"
+  },
+  "current_evidence": "evidence/f01-implementation (historical) + reports/unified/evidence/",
+  "current_reports": "reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md"
+}

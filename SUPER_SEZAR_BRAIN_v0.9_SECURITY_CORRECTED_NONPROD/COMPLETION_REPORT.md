@@ -21,3 +21,14 @@ authorization is provided.
 ## Subsequent integration note — schema 18
 
 The current development line has an ordered schema history through schema 17. Recommendation request idempotency from the separate Prompt 02F line is being reconciled as schema 18, not by importing its historical schema-10 migration. The source implementation and regression tests have been added on a dedicated migration branch. They have **not been executed or independently accepted**. This note does not revise the historical evidence above or claim production readiness.
+
+## Unified NONPROD v0.9 build note
+
+The unified candidate on branch `release/super-sezar-brain-v0.9-unified-nonprod`
+(baseline F01 `b5f546f5ecbcf168f6a213aad1f970ac5db45971`) preserves the history
+above and adds the reconciled increments listed in `README.md`. Schema history
+stands at schema 21. Runtime tests: 437 across 41 modules, all passing in the
+recorded environment (`reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md`).
+The earlier "not executed" note above is historical and superseded by that
+report for the unified build only. Production remains LOCKED.
+

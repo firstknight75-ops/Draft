@@ -32,4 +32,4 @@ Existing records are not rewritten by schema 18. Existing schema 1–17 database
 
 Regression tests have been added for CLI replay, persistence after reopen, mismatched-key rejection, distinct keys, concurrent requests, transaction rollback/retry, replay after evidence conflict, invalid keys, receipt immutability, and schema-17-to-18 migration.
 
-**Status: NOT RUN.** No test or CI execution is claimed. Migration and compatibility acceptance remain pending.
+**Status: PASS in the unified NONPROD environment.** `test_02f_recommendation_idempotency` and the full runtime suite passed on CPython 3.11.2 with the pysqlite3-binary 0.5.4.post2 SQLite shim; see `reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md`. The original R2/R3-era NOT RUN note is retained as history. Production acceptance remains LOCKED.

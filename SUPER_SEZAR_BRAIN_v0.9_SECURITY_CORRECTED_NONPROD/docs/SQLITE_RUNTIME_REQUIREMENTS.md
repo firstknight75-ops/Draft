@@ -44,3 +44,28 @@ Before accepting an on-premise installation, record:
 The source-level guard and its regression tests are authored on the migration
 branch. They have **not** been executed. This document does not establish
 compatibility with any specific customer host or production readiness.
+
+## Unified NONPROD environment note (measured)
+
+The unified NONPROD build was exercised in the Arena sandbox on CPython 3.11.2
+with a system SQLite of **3.40.1**. That library satisfies the 3.31.0 version
+floor and exposes the JSON1 functions, but it rejects JSON expressions inside
+schema DDL while `PRAGMA trusted_schema = OFF` is active:
+
+```
+sqlite3.OperationalError: unsafe use of json_extract()
+```
+
+The failure occurs during `store._apply_schema` on unmodified F01/F01-derived
+schema files. It is a known SQLite 3.37–3.40 defect in JSON-function
+innocuousness classification, fixed in later releases, and is **not** a product
+defect in the Brain runtime. The runtime probe correctly refused an SQLite build
+it could not safely run, which is the intended fail-closed behavior.
+
+Workaround used for verification only (no product file changed):
+`pysqlite3-binary==0.5.4.post2`, which bundles SQLite 3.51.1, exposed through a
+temporary `sqlite3` compatibility shim on `PYTHONPATH`. `pysqlite3-binary`
+0.5.0–0.5.3 bundle SQLite 3.40.1 and do not resolve the defect. The F01
+evidence environment used SQLite 3.54.1. Production/deployment hosts continue
+to be responsible for their own measured SQLite version and probe result.
+

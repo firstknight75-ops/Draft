@@ -23,8 +23,34 @@ For an affected forecast, compare subject, series kind, training end, window, mo
 
 A failed scope or ordering check must leave no review event or request receipt, so a caller may retry the same request ID with a valid output.
 
+## Latest-active-version projection (unified NONPROD v0.9)
+
+`Reconciliation.impacts()` now returns `latest_active_versions`, a deterministic,
+read-only projection derived from the same company-scoped `evidence_impact_review`
+journal the review path already validates:
+
+```
+latest_active_versions: [
+  {
+    "object_id": <affected object>, "kind": "snapshot" | "forecast" | ...,
+    "active_version_id": <current version>,
+    "superseded_versions": [<ordered earlier versions>],
+    "correction_id": <latest accepted receipt correction or null>,
+    "request_sequence": <latest accepted request sequence or null>,
+    "receipt_sequence": <latest accepted receipt sequence or null>
+  }, ...
+]
+```
+
+Rules: one entry per object in the impact report; for each object the most recent
+accepted `record_recalculation` receipt (by journal sequence) defines its successor;
+following those edges yields the active version; every intermediate version is
+retained in `superseded_versions` in receipt order; foreign-company review records
+are excluded using `_foreign_impact_review_event`; nothing is written to storage.
+Zero configuration changes and no schema change are required.
+
 ## Acceptance boundary
 
 This implementation strengthens the recalculation review path. It does not by itself close the remaining 02E applicability conditions or establish production acceptance.
 
-**Verification status: NOT RUN on the current migration branch.**
+**Verification status: PASS in the unified NONPROD environment (CPython 3.11.2 / SQLite 3.51.1 via pysqlite3-binary 0.5.4.post2 shim).** See `reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md` in the repository root reports directory. Production acceptance remains LOCKED.

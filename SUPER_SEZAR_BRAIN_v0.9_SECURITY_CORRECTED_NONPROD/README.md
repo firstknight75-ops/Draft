@@ -21,6 +21,37 @@ and learning publication. The compatibility default is false; enabling this cont
 is an explicit deployment decision. A disclosed interest permanently recuses that
 principal for the affected decision revision.
 
+## Unified NONPROD v0.9 build (this candidate)
+
+This tree is the **UNIFIED NONPROD build** produced on branch
+`release/super-sezar-brain-v0.9-unified-nonprod` from the F01 baseline
+`b5f546f5ecbcf168f6a213aad1f970ac5db45971`. It preserves F01 behavior and adds
+independently verified, individually reconciled increments:
+
+- `Reconciliation.impacts()` now returns `latest_active_versions`, a deterministic
+  read-only projection of the current and superseded calculation versions per
+  affected object (see [recalculation scope](docs/RECALCULATION_SCOPE.md)).
+- `contracts/brain.reconciliation.v1.schema.json` now declares the fields F01
+  already emits (`calculation_transitions`, `latest_active_versions`,
+  `lineage_references`, `lineage_review_required`), removing a real contract drift.
+- The R3 duplicate-predecessor guard in `_correct` is ported as a labelled
+  defensive check, reachable through legacy hand-seeded `ingest_conflict` records.
+- New test module `runtime/tests/test_02i_unified_lineage_projection.py` (20 tests)
+  covering the projection, contract conformance, mutation survivors M04/M05/M07,
+  reconstructed lineage scenarios and concurrent request-key idempotency.
+- Runtime test inventory is **437 tests across 41 test modules**.
+
+Verification evidence for this exact build (commands, versions, counts, exit
+codes, logs) is under `reports/unified/` in the repository root, summarised by
+`reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md`. Production remains locked;
+this is a NONPROD candidate requiring independent acceptance.
+
+Environment note: verified on CPython 3.11.2 with SQLite 3.51.1 supplied by
+`pysqlite3-binary==0.5.4.post2` through a compatibility shim, because the sandbox
+system SQLite 3.40.1 rejects JSON expressions in schema DDL under
+`PRAGMA trusted_schema = OFF` (SQLite defect fixed after 3.40; see
+[docs/SQLITE_RUNTIME_REQUIREMENTS.md](docs/SQLITE_RUNTIME_REQUIREMENTS.md)).
+
 ## Verify, install and run
 
 Install the runtime dependencies (including the fail-closed `brain.cli/v1` JSON Schema validator) in the same Python environment used by the service:
