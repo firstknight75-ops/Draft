@@ -310,6 +310,76 @@
             "AFFECTED",
             "UNCHANGED_BY_DISPOSITION"
           ]
+        },
+        "lineage_references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "evidence_id",
+              "edges"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  ]
+                }
+              },
+              "evidence_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "correction_id",
+                    "predecessor",
+                    "replacement"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "correction_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "predecessor": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "replacement": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "disposition": {
+                      "enum": [
+                        "RESOLVED",
+                        "SUPERSEDED",
+                        "WITHDRAWN",
+                        "REJECTED"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "lineage_review_required": {
+          "type": "boolean"
         }
       }
     },
@@ -361,6 +431,118 @@
           "type": "array",
           "items": {
             "type": "object"
+          }
+        },
+        "calculation_transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "original_id",
+              "replacement_id",
+              "correction_id",
+              "receipt_sequence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "original_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "replacement_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "correction_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "request_sequence": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "receipt_sequence": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "latest_active_versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "object_id",
+              "kind",
+              "active_version_id",
+              "superseded_versions",
+              "correction_id",
+              "request_sequence",
+              "receipt_sequence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "object_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "active_version_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "superseded_versions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "correction_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "request_sequence": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "receipt_sequence": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
           }
         }
       }

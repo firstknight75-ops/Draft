@@ -849,6 +849,62 @@ def attest_recalculation(brain, conn, actor, kind, version, body):
             })
 
 
+def _latest_active_projection(conn, report, transitions):
+    """Project the latest active calculation version for each affected object.
+
+    The projection is derived from the company-scoped review journal and the
+    validated ``record_recalculation`` receipts for the objects in this impact
+    report.  For each report object the most recent accepted receipt (by journal
+    sequence) defines its successor; following those edges yields the currently
+    active version.  Every intermediate version, including an earlier receipt
+    for the same object that a newer receipt superseded, is retained in
+    ``superseded_versions`` in receipt order.  The result is deterministic and
+    read-only.
+    """
+    company = report["company"]
+    objects = {obj["object_id"]: obj for obj in report["objects"]}
+    latest, replacements = {}, {}
+    for row in events(conn, "evidence_impact_review"):
+        if _foreign_impact_review_event(conn, row, company):
+            continue
+        item = _recalculation_review_details(row)
+        if item["action"] != "record_recalculation":
+            continue
+        original = item["object_id"]
+        replacement = item.get("replacement_output_id")
+        if not isinstance(replacement, str) or not replacement.strip():
+            raise ValueError("malformed recalculation review journal event")
+        latest[original] = {"replacement_id": replacement, "correction_id": row["reference"],
+                            "request_sequence": item.get("request_sequence"),
+                            "receipt_sequence": row["sequence"]}
+        replacements.setdefault(original, []).append(replacement)
+    projected = []
+    for object_id in sorted(objects):
+        chain, seen, last = [object_id], {object_id}, None
+        while chain[-1] in latest:
+            edge = latest[chain[-1]]
+            replacement = edge["replacement_id"]
+            if replacement in seen:
+                raise ValueError("recalculation transition is cyclic")
+            chain.append(replacement)
+            seen.add(replacement)
+            last = edge
+        active = chain[-1]
+        superseded = list(chain[:-1])
+        for node in chain:
+            for replacement in replacements.get(node, ()):
+                if replacement != active and replacement not in superseded:
+                    superseded.append(replacement)
+        projected.append({
+            "object_id": object_id,
+            "kind": objects[object_id]["kind"],
+            "active_version_id": active,
+            "superseded_versions": superseded,
+            "correction_id": last["correction_id"] if last else None,
+            "request_sequence": last["request_sequence"] if last else None,
+            "receipt_sequence": last["receipt_sequence"] if last else None,
+        })
+    return projected
 
 
 class Reconciliation:
@@ -1039,6 +1095,10 @@ class Reconciliation:
     def _correct(self, conn, actor, item, action, result):
         from .authority import require_authority
         old = item["existing_evidence"]
+        if len(set(old)) != len(old):
+            # Defensive guard for legacy or hand-seeded conflict records; the
+            # public ingest path cannot produce a duplicate predecessor list.
+            raise ValueError("duplicate predecessor evidence reference")
         retired = {key for row in item["submissions"] for key in row.get("retired", ())}
         effective = utc(result["effective_at"])
         for entry in bodies(conn, "evidence_correction"):
@@ -1138,6 +1198,8 @@ class Reconciliation:
         calculation_ids = {obj["object_id"] for obj in report["objects"] if obj.get("lineage_references")}
         transitions = []
         for row in events(conn, "evidence_impact_review") if calculation_ids else ():
+            if _foreign_impact_review_event(conn, row, report["company"]):
+                continue
             item = _recalculation_review_details(row)
             if (item["action"] == "record_recalculation" and item["object_id"] in calculation_ids
                     and item.get("replacement_output_id") in calculation_ids):
@@ -1146,7 +1208,9 @@ class Reconciliation:
                     "correction_id": row["reference"], "request_sequence": item.get("request_sequence"),
                     "receipt_sequence": row["sequence"],
                 })
-        return {**report, "review_history": history, "calculation_transitions": transitions}
+        projection = _latest_active_projection(conn, report, transitions)
+        return {**report, "review_history": history, "calculation_transitions": transitions,
+                "latest_active_versions": projection}
 
     def impacts(self, actor, correction_id):
         self._scope(actor, "operator", "reviewer", "auditor")
