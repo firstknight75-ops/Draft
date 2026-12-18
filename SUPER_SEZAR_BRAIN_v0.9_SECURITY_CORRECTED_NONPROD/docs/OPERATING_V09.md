@@ -98,8 +98,42 @@ This is a NONPROD implementation. It does not establish calibration against outc
 
 Schema 18 adds the immutable `recommendation_requests` receipt table. A caller may provide an optional `idempotency_key` to the `recommend` operation (nonblank string, maximum 128 characters). The request key is derived from the company scope, authenticated actor, and caller key; the request fingerprint binds it to the operation, evidence ID, and evidence kind. Repeating an identical request returns the original decision receipt without creating a second decision or journal event. Reusing the key for a different request is rejected. The receipt is committed atomically with the decision and its audit event and cannot be updated or deleted through SQL.
 
-Calls that omit `idempotency_key` retain the existing behavior. Existing schema versions 1–17 migrate through the current ordered migration chain to schema 18; the historical Prompt 02F schema-10 migration is not reused because schema 10 already has a different meaning in this branch. This change is NONPROD and remains unverified until the migration and regression tests are explicitly run.
+Calls that omit `idempotency_key` retain the existing behavior. Existing schema versions 1–17 migrate through the current ordered migration chain to schema 18; the historical Prompt 02F schema-10 migration is not reused because schema 10 already has a different meaning in this branch. The focused persistence/idempotency tests and full runtime regression were exercised in the isolated CPython 3.11.2 / SQLite 3.54.1 environment recorded under `evidence/f01-implementation/`; the package-pinned CPython 3.12 environment and production acceptance remain unverified.
 
+
+## F01 — fail-closed inventory precision policy (NONPROD)
+
+New canonical inventory recommendations and inventory baseline/candidate learning
+regressions apply a precision preflight in `Brain._evaluate` before the existing
+replenishment skill executes. Learning publication performs an admission-only
+preflight over each regression evidence item using both the effective baseline
+policy and the proposed policy; adoption repeats the preflight for all items
+before executing any regression skill. A rejected preflight is inside the existing
+SQLite transaction and cannot leave a recommendation, idempotency receipt,
+published proposal, promotion, or partial regression record.
+
+The preflight admits exactly representable binary64 integers beyond `2**53` when
+their low bits fit the binary64 spacing and rejects values whose decimal or derived
+integer distinctions would be lost under the approved F01 predicate. This is not
+a blanket magnitude limit and does not promise exact decimal arithmetic for every
+fractional result. The existing `reorder_point_v1` arithmetic is unchanged:
+safety stock and reorder point continue to be rounded with the skill's existing
+six-decimal `round` calls; reorder point uses unrounded safety stock; and
+`on_hand <= rounded_reorder_point` continues to mean `REPLENISH`.
+
+New evaluations have no caller-selectable `historical` or signature-verification
+bypass. Brain recommendation replay accepts only a decision ID, verifies the
+decision checksum, canonical recommendation receipt and its matching checksum,
+and local audit chain, then reconstructs the recorded trace without writes.
+Unlinked/orphan recommendation rows are not eligible for replay. Authentic
+pre-D08 traces retain their recorded shape and checksum; the separate
+`DecisionRevision/v1` path remains revision-linked and outside F01.
+
+F01 is limited to persisted inventory recommendations and inventory learning
+regression/publication. Direct `engine.evaluate_decision()` and
+`reorder_point_v1()` calls and the separate `DecisionRevision/v1` management path
+remain outside this guard. This is a NONPROD control; it is not formal acceptance
+or production readiness.
 
 ## SQLite runtime compatibility
 
@@ -107,5 +141,6 @@ The independent runtime requires SQLite 3.31.0 or newer and the JSON1 functions
 `json_valid`, `json_extract`, and `json_each`. Each new connection performs
 a fail-closed feature probe; see [SQLite runtime requirements](SQLITE_RUNTIME_REQUIREMENTS.md).
 Record the exact Python and SQLite versions and the successful probe as part of
-on-premise deployment acceptance. The guard and its regression tests are
-authored but have not been executed.
+on-premise deployment acceptance. The runtime feature probe and its negative
+requirement test passed in the isolated CPython 3.11.2 / SQLite 3.54.1 environment;
+package-pinned CPython 3.12 and deployment acceptance remain unverified.

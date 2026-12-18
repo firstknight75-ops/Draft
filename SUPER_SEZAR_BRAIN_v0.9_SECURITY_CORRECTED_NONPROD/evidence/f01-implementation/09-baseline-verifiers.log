@@ -1,0 +1,10 @@
+UTC=2026-12-18T07:27:00Z
+COMMAND=find /home/user/F01_EVIDENCE_STAGING_2026-12-18 /home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD -type f \( -name '*.zip' -o -name '*.ZIP' \) -printf '%p\n'
+RESULT=no ZIP archives found in either searched tree.
+
+STATUS=NOT_RUN for verification/verify_v4_upgrade.py and verification/verify_overlay.sh.
+REASON=Both require a pinned historical ZIP artifact as an input; verify_v4_upgrade.py also checks a fixed archive SHA-256. No substitute archive was available in the workspace, and none was fetched or modified.
+
+HISTORICAL_F01_PATCH_SHA256=a986964c9163a014d592ec679d1ced0387963de8588b7c4260c4674429f44383
+HISTORICAL_F01_PATCH_STATUS=reference only; not applied.
+PATCH_SHA256_OBSERVED=a986964c9163a014d592ec679d1ced0387963de8588b7c4260c4674429f44383

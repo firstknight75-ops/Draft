@@ -1,0 +1,175 @@
+test_evaluator_has_no_caller_selectable_history_or_signature_bypass (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_evaluator_has_no_caller_selectable_history_or_signature_bypass) ... ERROR
+test_failed_publish_does_not_corrupt_active_policy_or_rollback_state (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_failed_publish_does_not_corrupt_active_policy_or_rollback_state) ... ERROR
+test_fractional_derived_thresholds_and_irrational_root (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_fractional_derived_thresholds_and_irrational_root) ... ERROR
+test_idempotency_key_remains_available_after_precision_rejection (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_idempotency_key_remains_available_after_precision_rejection) ... ERROR
+test_integer_boundaries_and_rejection_leave_no_partial_recommendation (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_integer_boundaries_and_rejection_leave_no_partial_recommendation) ... ERROR
+test_normal_signed_skill_verification_remains_mandatory (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_normal_signed_skill_verification_remains_mandatory) ... ERROR
+test_on_hand_below_equal_and_above_rounded_threshold (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_on_hand_below_equal_and_above_rounded_threshold) ... ERROR
+test_precision_rejection_in_adoption_is_atomic_for_legacy_published_proposal (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_precision_rejection_in_adoption_is_atomic_for_legacy_published_proposal) ... ERROR
+test_precision_rejection_in_publish_leaves_proposal_and_all_state_unchanged (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_precision_rejection_in_publish_leaves_proposal_and_all_state_unchanged) ... ERROR
+test_precision_rejection_precedes_skill_execution (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_precision_rejection_precedes_skill_execution) ... ERROR
+test_replay_requires_existing_checksum_and_recommendation_receipt_and_is_read_only (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_replay_requires_existing_checksum_and_recommendation_receipt_and_is_read_only) ... ERROR
+test_rounding_ties_and_neighbors_preserve_existing_skill_behavior (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_rounding_ties_and_neighbors_preserve_existing_skill_behavior) ... ERROR
+
+======================================================================
+ERROR: test_evaluator_has_no_caller_selectable_history_or_signature_bypass (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_evaluator_has_no_caller_selectable_history_or_signature_bypass)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_failed_publish_does_not_corrupt_active_policy_or_rollback_state (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_failed_publish_does_not_corrupt_active_policy_or_rollback_state)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_fractional_derived_thresholds_and_irrational_root (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_fractional_derived_thresholds_and_irrational_root)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_idempotency_key_remains_available_after_precision_rejection (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_idempotency_key_remains_available_after_precision_rejection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_integer_boundaries_and_rejection_leave_no_partial_recommendation (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_integer_boundaries_and_rejection_leave_no_partial_recommendation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_normal_signed_skill_verification_remains_mandatory (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_normal_signed_skill_verification_remains_mandatory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_on_hand_below_equal_and_above_rounded_threshold (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_on_hand_below_equal_and_above_rounded_threshold)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_precision_rejection_in_adoption_is_atomic_for_legacy_published_proposal (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_precision_rejection_in_adoption_is_atomic_for_legacy_published_proposal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_precision_rejection_in_publish_leaves_proposal_and_all_state_unchanged (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_precision_rejection_in_publish_leaves_proposal_and_all_state_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_precision_rejection_precedes_skill_execution (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_precision_rejection_precedes_skill_execution)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_replay_requires_existing_checksum_and_recommendation_receipt_and_is_read_only (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_replay_requires_existing_checksum_and_recommendation_receipt_and_is_read_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+======================================================================
+ERROR: test_rounding_ties_and_neighbors_preserve_existing_skill_behavior (tests.test_f01_precision_policy.F01PrecisionPolicyTests.test_rounding_ties_and_neighbors_preserve_existing_skill_behavior)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/tests/test_f01_precision_policy.py", line 20, in setUp
+    self.brain = Brain(self.root, self.roles, initialize=True, company="LAB")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 221, in __init__
+    self._apply_schema(connection, migrations[version])
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime/rc3/independent/store.py", line 266, in _apply_schema
+    connection.execute(statement)
+sqlite3.OperationalError: unsafe use of json_extract()
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.021s
+
+FAILED (errors=12)
+
+EXIT_CODE=1

@@ -1,0 +1,24 @@
+UTC=2026-12-18T06:40:56Z
+COMMAND=bash reports/audit/regression.sh
+PYTHON=Python 3.11.2
+SQLITE=3.54.1
+Results: /tmp/f01-controlled-correction-943ec387-20261218/regression-logs/tmp.wOPAOKzTzp
+Discovered 417
+Shard 0 exit 0
+
+----------------------------------------------------------------------
+Ran 209 tests in 1551.823s
+
+OK
+Shard 1 exit 0
+
+----------------------------------------------------------------------
+Ran 208 tests in 1978.804s
+
+OK
+
+FINAL_STATUS=completed after the initiating tool timeout; tracked wrapper shell PID exited and its output log reached EOF.
+SHARD_1=exit 0 (208 tests; see 06-runtime-shard-1.log)
+WRAPPER_EXIT=0 (both wait commands reported exit 0; script's rc remained 0 and its final command is `exit "$rc"`)
+INITIATING_TOOL_RESULT=timeout after 1800.103 seconds; the underlying wrapper and test shard continued after the tool returned.
+FINAL_EXIT_BASIS=both recorded wait results are 0 and reports/audit/regression.sh sets rc=1 only when a wait fails, then exits with rc; wrapper exit 0 is derived from its completed log and script flow, not returned by the timed-out tool call.

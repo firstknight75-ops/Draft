@@ -1,0 +1,209 @@
+UTC_START=2026-12-18T07:21:20Z
+PYTHON=3.11.2 (main, Apr  8 2026, 01:58:00) [GCC 12.2.0]
+SQLITE=3.54.1
+LD_LIBRARY_PATH=/tmp/f01-controlled-correction-943ec387-20261218/sqlite
+PYTHONPATH=/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD:/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime
+
+===== pip-check =====
+UTC=2026-12-18T07:21:20Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python -m pip check
+No broken requirements found.
+EXIT_CODE=0
+UTC_END=2026-12-18T07:21:20Z
+
+===== cli-contract =====
+UTC=2026-12-18T07:21:20Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python verification/check_cli_contract.py
+brain.cli/v1 contract parity: PASS (120 operations)
+EXIT_CODE=0
+UTC_END=2026-12-18T07:21:20Z
+
+===== schema-documents =====
+UTC=2026-12-18T07:21:20Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python -c import\ json\;\ from\ pathlib\ import\ Path\;\ from\ jsonschema\ import\ Draft202012Validator\;\ paths=sorted\(Path\(\"contracts\"\).glob\(\"\*.schema.json\"\)\)\;\ \[Draft202012Validator.check_schema\(json.loads\(p.read_text\(\)\)\)\ for\ p\ in\ paths\]\;\ print\(f\"validated\ \{len\(paths\)\}\ JSON\ Schemas\"\)
+validated 7 JSON Schemas
+EXIT_CODE=0
+UTC_END=2026-12-18T07:21:21Z
+
+===== runtime =====
+UTC=2026-12-18T07:21:21Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python verification/verify_runtime.py
+{
+  "https_local_round_trip": "passed",
+  "https_redirect_rejected": "passed",
+  "external_provider": "not invoked",
+  "decisions": 200,
+  "median_ms": 1.838,
+  "p95_ms": 2.264,
+  "performance_scope": "serial local SQLite fixture; no SLA asserted"
+}
+EXIT_CODE=0
+UTC_END=2026-12-18T07:21:22Z
+
+===== forecast-cli =====
+UTC=2026-12-18T07:21:22Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python verification/verify_forecast_cli.py
+{
+  "fixture": "synthetic",
+  "forecast": {
+    "version": "0e87a4e9c13db7ac368609dfed4f0652d66c98b906c9322790c9edda25ed7c06",
+    "model": "moving-average-daily/v1",
+    "status": "FORECAST",
+    "subject": [
+      "C",
+      "A"
+    ],
+    "training_end": "2026-12-03",
+    "window": 2,
+    "history": [
+      "41f6446aba8ce9fe0f58ee392178b0754d2df1eda65c47a25c28d4e1159b01b5",
+      "8744a82b51c6f11e36794d66ccfd7c87ae69b3512e5dbebd5b6b5d812851aebb",
+      "bfc62c8dbbc3ec7a51e53b5133592a242e0833cb7769cd2f2a829001434758d0"
+    ],
+    "limitations": [
+      "constant projected level",
+      "no causal or seasonal adjustment",
+      "backtest is one step ahead",
+      "zero actuals excluded from MAPE"
+    ],
+    "backtest": {
+      "count": 1,
+      "mae": "3",
+      "rmse": "3",
+      "mape_percent": "50.0",
+      "mape_count": 1
+    },
+    "forecast": [
+      {
+        "day": "2026-12-04",
+        "units": "5"
+      },
+      {
+        "day": "2026-12-05",
+        "units": "5"
+      }
+    ]
+  },
+  "actual_comparison": {
+    "version": "0e87a4e9c13db7ac368609dfed4f0652d66c98b906c9322790c9edda25ed7c06",
+    "actual_evidence_ids": [
+      "b59d7f46f7f0f3717abbe0ec3c1aed11f915f798b39822b47cabdde277d6495c",
+      "e45677834434c27d02d5d39dc1c943771241e5d61eff049665c99f59c37db680"
+    ],
+    "unmatched_forecast_days": 0,
+    "metrics": {
+      "count": 2,
+      "mae": "4",
+      "rmse": "4.123105625617660549821409856",
+      "mape_percent": "37.500",
+      "mape_count": 1
+    }
+  },
+  "same_version_on_reordered_evidence": true
+}
+EXIT_CODE=0
+UTC_END=2026-12-18T07:21:28Z
+
+===== learning-cli =====
+UTC=2026-12-18T07:21:28Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python verification/verify_cli_learning.py
+{
+  "case_id": "436b904f-69c8-4ca3-b434-032b0d9e8261",
+  "closed_case_required": true,
+  "unlinked_legacy_adoption_refused": true,
+  "baseline": "HOLD",
+  "after": "REPLENISH",
+  "approved_version": "50a55639-f0f6-4d14-9533-c6d3dc7bcf28",
+  "control": "HOLD",
+  "candidate_engine_executed": {
+    "passed": true,
+    "cases": [
+      {
+        "evidence_id": "a26ac8487a18fe4b7c6547bcdcf97c68c80b91895af61df1f52c1b7e2eb1d5bc",
+        "before": "HOLD",
+        "after": "REPLENISH",
+        "before_hash": "600c0df3d23012679a78aa6e7c4d19275500eb917919365241f59d64eaff13d0",
+        "after_hash": "aee9abc17761037bc3cc8ad83bd10d9bc0bd6e7e78fe4a755f022e8bc9e32a8d",
+        "passed": true
+      },
+      {
+        "evidence_id": "34005de9ac64e5e87c85630fbb11c3856dcbec5aa3d2f1384598c9e0ec1820e4",
+        "before": "HOLD",
+        "after": "HOLD",
+        "before_hash": "ff3bdf5beefb8d2100e7296433de0a37ae00624d3e17001ec164f6f5ea623b5d",
+        "after_hash": "43359d9640376c5527be92b161a03056032508ff2f69e002d173aba4c043682b",
+        "passed": true
+      }
+    ]
+  },
+  "rollback": "HOLD",
+  "historical_trace_matches": true,
+  "rollback_digest_matches": true,
+  "before_point": 20.0,
+  "after_point": 35.656854
+}
+EXIT_CODE=0
+UTC_END=2026-12-18T07:22:18Z
+
+===== signed-source-cli =====
+UTC=2026-12-18T07:22:18Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python verification/verify_signed_source_cli.py
+{
+  "mode": "local signer and Brain subprocesses; synthetic files; no live provider",
+  "modified_csv_rejected": true,
+  "unlicensed_operation_refused": true,
+  "decision_with_signed_evidence": "88d6cdbcb4ab33352717ae1eb0dfcffd070ca215ab8af5065276ac58abd79de3",
+  "erp_receipt": "a93b6771d8909075a45af9d1e9f08d702ddd0842de14f756b1ba711286cc5ee3",
+  "operations_receipt": "db50a7dd351950da276f7b5998024c1066198e6fa9526cc8d0b2282377e0672d",
+  "forecast_version": "945aa480ee0b4bdf77a07c084169ae19f9512654c0b81387bb83806289198413",
+  "market_receipt": "b21a5fa33a9a64bfbc13be167df8e17d69b85a1d650ca258a66354dff195a0d9",
+  "market_change": "10"
+}
+EXIT_CODE=0
+UTC_END=2026-12-18T07:22:32Z
+
+===== representative-integration =====
+UTC=2026-12-18T07:22:32Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python verification/verify_representative_integration.py
+{
+  "mode": "representative fixtures; one host, separate Brain and provider processes",
+  "erp_export_sha256": "99b222036384397d2a180fe95842702c4d8d0b9b57e375823900ac830a3f7ea6",
+  "operations_export_sha256": "28963162f5b63d1f61e47cef0bd362da1430916b977c4508f7a843c686f6f718",
+  "market_bulletin_sha256": "d7fd5cb77418fd528485726f4ad5723294fbce8810c22b0ad9abda2354010be7",
+  "provider_failure_closed": true,
+  "provider_restart_verified": true,
+  "sqlite_restore_replay_verified": true,
+  "provider_received_only_pseudonyms_for_protected_names": true,
+  "live_erp_market_or_ai_provider": false,
+  "two_physical_servers_verified": false
+}
+EXIT_CODE=0
+UTC_END=2026-12-18T07:22:47Z
+
+===== management-effectiveness-cli =====
+UTC=2026-12-18T07:22:47Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python verification/verify_management_effectiveness_cli.py
+PASS D11 public CLI: schema migration, evaluate, idempotency, read, replay, accountability, period comparison, tenant scope
+EXIT_CODE=0
+UTC_END=2026-12-18T07:22:53Z
+
+===== workflow-cli =====
+UTC=2026-12-18T07:22:53Z
+COMMAND=/tmp/f01-controlled-correction-943ec387-20261218/venv/bin/python verification/verify_workflow_cli.py
+{
+  "status": "PASSED",
+  "fixture": "representative",
+  "revision": 6,
+  "premature_execution_denied": true,
+  "duplicate_event_idempotent": true,
+  "linked_learning_proposal_created": true,
+  "opportunity_exact": 30,
+  "opportunity_attempted": 30,
+  "opportunity_unresolved_reasons": {},
+  "schedule_base_status": "OPTIMAL",
+  "opportunity_nodes": 1663
+}
+EXIT_CODE=0
+UTC_END=2026-12-18T07:26:00Z
+OVERALL_FAILED=0
+UTC_FINISH=2026-12-18T07:26:00Z

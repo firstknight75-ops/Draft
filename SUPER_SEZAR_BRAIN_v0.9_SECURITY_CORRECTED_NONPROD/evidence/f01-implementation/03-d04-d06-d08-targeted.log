@@ -1,0 +1,55 @@
+UTC=2026-12-18T06:39:10Z
+COMMAND=python3 -m unittest -v tests.test_d06_explanation tests.test_d06_explanation_contract tests.test_d06_explanation_integration tests.test_d08_confidence tests.test_d14_trust_security
+test_credit_explanation_reports_recorded_credit_reasons (tests.test_d06_explanation.ExplanationContractTests.test_credit_explanation_reports_recorded_credit_reasons) ... ok
+test_decision_revision_explanation_contract_from_trace (tests.test_d06_explanation.ExplanationContractTests.test_decision_revision_explanation_contract_from_trace) ... ok
+test_explanation_does_not_reselect_current_policy (tests.test_d06_explanation.ExplanationContractTests.test_explanation_does_not_reselect_current_policy) ... ok
+test_explanation_enforces_role_and_unknown_decision (tests.test_d06_explanation.ExplanationContractTests.test_explanation_enforces_role_and_unknown_decision) ... ok
+test_legacy_explanation_is_trace_bound_and_read_only (tests.test_d06_explanation.ExplanationContractTests.test_legacy_explanation_is_trace_bound_and_read_only) ... ok
+test_checked_read_without_evaluation (tests.test_d06_explanation_contract.Contract.test_checked_read_without_evaluation) ... ok
+test_revision_is_read_only (tests.test_d06_explanation_integration.GovernedExplanation.test_revision_is_read_only) ... ok
+test_cli_assessment_enforces_scope_and_role (tests.test_d08_confidence.ConfidenceAssessmentTests.test_cli_assessment_enforces_scope_and_role) ... ok
+test_ineligible_and_revoked_evidence_are_insufficient (tests.test_d08_confidence.ConfidenceAssessmentTests.test_ineligible_and_revoked_evidence_are_insufficient) ... ok
+test_market_observation_optional_timestamps_are_not_required (tests.test_d08_confidence.ConfidenceAssessmentTests.test_market_observation_optional_timestamps_are_not_required) ... ok
+test_missing_invalid_and_stale_fields_reduce_assessment (tests.test_d08_confidence.ConfidenceAssessmentTests.test_missing_invalid_and_stale_fields_reduce_assessment) ... ok
+test_non_string_authority_status_fails_closed (tests.test_d08_confidence.ConfidenceAssessmentTests.test_non_string_authority_status_fails_closed) ... ok
+test_pre_d08_decision_replay_preserves_original_checksum (tests.test_d08_confidence.ConfidenceAssessmentTests.test_pre_d08_decision_replay_preserves_original_checksum) ... ok
+test_signed_complete_fresh_evidence_is_supported_not_truth_guaranteed (tests.test_d08_confidence.ConfidenceAssessmentTests.test_signed_complete_fresh_evidence_is_supported_not_truth_guaranteed) ... ok
+test_signed_evidence_requires_current_active_issuer_authority (tests.test_d08_confidence.ConfidenceAssessmentTests.test_signed_evidence_requires_current_active_issuer_authority) ... ok
+test_unknown_authority_status_fails_closed (tests.test_d08_confidence.ConfidenceAssessmentTests.test_unknown_authority_status_fails_closed) ... ok
+test_unknown_freshness_and_unvalidated_status_are_insufficient (tests.test_d08_confidence.ConfidenceAssessmentTests.test_unknown_freshness_and_unvalidated_status_are_insufficient) ... ok
+test_unsigned_complete_evidence_is_limited_not_high_confidence (tests.test_d08_confidence.ConfidenceAssessmentTests.test_unsigned_complete_evidence_is_limited_not_high_confidence) ... ok
+test_backup_checks_both_audit_chains (tests.test_d14_trust_security.TrustBoundaryTests.test_backup_checks_both_audit_chains) ... ok
+test_cli_sensitive_operation_cannot_bypass_governance (tests.test_d14_trust_security.TrustBoundaryTests.test_cli_sensitive_operation_cannot_bypass_governance) ... ok
+test_cross_company_skill_scope_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_cross_company_skill_scope_rejected) ... ok
+test_database_and_audit_chains_verify_on_clean_store (tests.test_d14_trust_security.TrustBoundaryTests.test_database_and_audit_chains_verify_on_clean_store) ... ok
+test_evidence_issuer_revocation_is_fail_closed (tests.test_d14_trust_security.TrustBoundaryTests.test_evidence_issuer_revocation_is_fail_closed) ... ok
+test_expired_skill_key_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_expired_skill_key_rejected) ... ok
+test_governance_event_tampering_fails_closed (tests.test_d14_trust_security.TrustBoundaryTests.test_governance_event_tampering_fails_closed) ... ok
+test_group_readable_secret_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_group_readable_secret_rejected) ... ok
+test_group_writable_workspace_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_group_writable_workspace_rejected) ... ok
+test_hard_linked_secret_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_hard_linked_secret_rejected) ... ok
+test_journal_tampering_fails_closed (tests.test_d14_trust_security.TrustBoundaryTests.test_journal_tampering_fails_closed) ... ok
+test_legacy_single_pinned_skill_signature_compatibility (tests.test_d14_trust_security.TrustBoundaryTests.test_legacy_single_pinned_skill_signature_compatibility) ... ok
+test_mapping_cipher_binds_actor_and_request (tests.test_d14_trust_security.TrustBoundaryTests.test_mapping_cipher_binds_actor_and_request) ... ok
+test_mapping_cipher_nonce_uniqueness (tests.test_d14_trust_security.TrustBoundaryTests.test_mapping_cipher_nonce_uniqueness) ... ok
+test_mapping_cipher_tamper_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_mapping_cipher_tamper_rejected) ... ok
+test_not_yet_valid_skill_key_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_not_yet_valid_skill_key_rejected) ... ok
+test_path_traversal_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_path_traversal_rejected) ... ok
+test_private_file_read_is_bounded (tests.test_d14_trust_security.TrustBoundaryTests.test_private_file_read_is_bounded) ... ok
+test_revoked_skill_key_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_revoked_skill_key_rejected) ... ok
+test_revoked_skill_manifest_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_revoked_skill_manifest_rejected) ... ok
+test_safe_child_stays_in_workspace (tests.test_d14_trust_security.TrustBoundaryTests.test_safe_child_stays_in_workspace) ... ok
+test_signed_evidence_receipt_replay_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_signed_evidence_receipt_replay_rejected) ... ok
+test_skill_manifest_scope_tampering_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_skill_manifest_scope_tampering_rejected) ... ok
+test_skill_signature_tampering_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_skill_signature_tampering_rejected) ... ok
+test_symlink_directory_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_symlink_directory_rejected) ... ok
+test_symlink_file_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_symlink_file_rejected) ... ok
+test_tampered_backup_is_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_tampered_backup_is_rejected) ... ok
+test_trusted_versioned_skill_signature_accepted (tests.test_d14_trust_security.TrustBoundaryTests.test_trusted_versioned_skill_signature_accepted) ... ok
+test_unregistered_skill_key_rejected (tests.test_d14_trust_security.TrustBoundaryTests.test_unregistered_skill_key_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 47 tests in 26.388s
+
+OK
+EXIT_CODE=0

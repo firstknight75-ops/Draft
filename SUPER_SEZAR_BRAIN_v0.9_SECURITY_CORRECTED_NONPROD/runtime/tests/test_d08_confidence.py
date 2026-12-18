@@ -70,8 +70,11 @@ class ConfidenceAssessmentTests(unittest.TestCase):
         decision_id=str(uuid4())
         digest=fingerprint(trace)
         with brain.db.transaction() as conn:
-            conn.execute("INSERT INTO decisions VALUES (?,?,?)",(decision_id,stable(trace),digest))
-        self.assertEqual(brain.replay("aud",decision_id),trace)
+            conn.execute("INSERT INTO decisions VALUES (?,?,?)", (decision_id, stable(trace), digest))
+            # A legacy-format trace is replayable only as an actual persisted
+            # recommendation with its immutable checksum receipt in the journal.
+            brain.event(conn, "op", "recommend", decision_id, {"checksum": digest})
+        self.assertEqual(brain.replay("aud", decision_id), trace)
 
     def test_cli_assessment_enforces_scope_and_role(self):
         temp=tempfile.TemporaryDirectory()

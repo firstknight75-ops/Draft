@@ -1,7 +1,9 @@
 """Independent, locally operated Brain database and governed decisions."""
-from decimal import Decimal, localcontext
+from decimal import Decimal, InvalidOperation, localcontext
+from fractions import Fraction
 import json
 import os
+from math import isfinite, isqrt, sqrt
 from pathlib import Path
 import sqlite3
 from uuid import uuid4
@@ -23,6 +25,117 @@ from .trust_boundary import (verify_private_path, verify_database, artifact_sequ
 ROLES = {"operator", "reviewer", "auditor", "ai_operator"}
 POLICY_TABLES = {"inventory": "active_policy", "credit": "active_credit_policy"}
 SCHEMA = Path(__file__).with_name("schema.sql")
+
+
+class InventoryPrecisionError(ValueError):
+    """Stable, value-free rejection for an unsafe inventory precision input."""
+
+
+def _inventory_preflight(data, policy):
+    """Reject specified binary64 precision losses without changing skill arithmetic.
+
+    The calculation itself remains reorder_point_v1's existing float path, including
+    its six-decimal rounding. This check only admits the original decimal operands
+    and the intermediate values whose loss can collapse distinct integer quantities.
+    """
+    def reject(name):
+        raise InventoryPrecisionError(f"inventory precision loss: {name}")
+
+    if not isinstance(data, dict) or not isinstance(policy, dict):
+        reject("input")
+
+    fields = ("on_hand", "average_daily_demand", "demand_sd_daily", "lead_time_days")
+    policy_fields = ("service_level_z", "review_period_days")
+    if any(name not in data for name in fields) or set(policy) != set(policy_fields):
+        reject("input")
+
+    exact = {}
+    for name, value in {**{key: data[key] for key in fields}, **policy}.items():
+        if type(value) not in (str, int):
+            reject(name)
+        try:
+            decimal = Decimal(value)
+            if not decimal.is_finite() or decimal < 0:
+                reject(name)
+            exact[name] = Fraction(decimal)
+        except (InvalidOperation, TypeError, ValueError, OverflowError, ZeroDivisionError):
+            reject(name)
+
+    def check(name, expected, binary_value):
+        # Exactly representable integers beyond 2**53 remain admissible when their
+        # low bits fit the binary64 spacing at that magnitude.
+        for number in (expected, binary_value):
+            if number.denominator == 1:
+                shift = max(0, abs(number.numerator).bit_length() - 53)
+                if number.numerator % (1 << shift):
+                    reject(name)
+        try:
+            value = float(binary_value)
+        except (OverflowError, ValueError):
+            reject(name)
+        if not isfinite(value):
+            reject(name)
+        if (expected.denominator == 1 and Fraction(value) != expected) or (
+                expected.denominator != 1 and value.is_integer()
+                and Fraction(str(value)) != expected):
+            reject(name)
+        return Fraction(value)
+
+    binary = {}
+    for name, number in exact.items():
+        binary[name] = check(name, number, number)
+        # Intake preserves decimal strings. Require a direct operand to survive the
+        # float conversion and shortest-decimal round trip before the skill sees it.
+        try:
+            round_trip = Fraction(str(float(binary[name])))
+        except (OverflowError, ValueError, ZeroDivisionError):
+            reject(name)
+        if round_trip != number:
+            reject(name)
+
+    def step(name, operation):
+        try:
+            expected = operation(exact)
+            binary_value = operation(binary)
+        except (ArithmeticError, OverflowError, TypeError, ValueError):
+            reject(name)
+        exact[name] = expected
+        binary[name] = check(name, expected, binary_value)
+
+    step("period", lambda values: values["lead_time_days"] + values["review_period_days"])
+    step("demand", lambda values: values["average_daily_demand"] * values["period"])
+    step("scale", lambda values: values["service_level_z"] * values["demand_sd_daily"])
+
+    lead = exact["lead_time_days"]
+    try:
+        rational_root = Fraction(isqrt(lead.numerator), isqrt(lead.denominator))
+        binary["root"] = Fraction(sqrt(float(binary["lead_time_days"])))
+    except (ArithmeticError, OverflowError, TypeError, ValueError):
+        reject("lead_time_days")
+
+    if rational_root * rational_root == lead or exact["scale"] == 0:
+        exact["root"] = rational_root
+        step("safety_stock", lambda values: values["scale"] * values["root"])
+        step("reorder_point", lambda values: values["demand"] + values["safety_stock"])
+    else:
+        # A nonzero rational scale times an irrational square root cannot be an
+        # integer. Reject only when the binary result collapses to an integer or
+        # reaches a magnitude without unit resolution, as in the F01 predicate.
+        try:
+            safety_stock = binary["scale"] * binary["root"]
+            binary_safety = Fraction(float(safety_stock))
+            derived = {
+                "safety_stock": safety_stock,
+                "reorder_point": binary["demand"] + binary_safety,
+            }
+            for name, number in derived.items():
+                value = float(number)
+                if not isfinite(value) or number >= 2**53 or value.is_integer():
+                    reject(name)
+        except InventoryPrecisionError:
+            raise
+        except (ArithmeticError, OverflowError, TypeError, ValueError):
+            reject("safety_stock")
 
 
 class Brain:
@@ -303,18 +416,25 @@ class Brain:
             raise ValueError("company scope mismatch")
         return artifact["policy"]
 
-    def _evaluate(self, connection, kind, evidence, version, policy=None, context=None, verify_signature=True):
-        company = evidence["data"]["company"]
-        self.check_company(company)
-        selected = Catalog.context(connection, kind, evidence) if context is None else context
-        skill = selected.get("skill")
-        if skill and verify_signature:
-            self.verify_skill(company, kind, skill["body"])
+    def _effective_policy(self, connection, company, kind, version, selected, policy=None):
         if policy is None:
             policy = self.policy(connection, company, version, kind)
             if version is None:
                 policy = next((item["body"]["policy"] for item in selected.get("knowledge", [])
                                if item["body"]["policy"] is not None), policy)
+        return policy
+
+    def _evaluate(self, connection, kind, evidence, version, policy=None):
+        """Evaluate a new/current decision; callers cannot disable verification or preflight."""
+        company = evidence["data"]["company"]
+        self.check_company(company)
+        selected = Catalog.context(connection, kind, evidence)
+        skill = selected.get("skill")
+        if skill:
+            self.verify_skill(company, kind, skill["body"])
+        policy = self._effective_policy(connection, company, kind, version, selected, policy)
+        if kind == "inventory":
+            _inventory_preflight(evidence["data"], policy)
         trace = evaluate_decision(kind, evidence, policy, version)
         if skill and (trace["skill"] != skill["body"]["manifest"]["entry_point"] or
                       set(trace["calculation"]) != set(skill["body"]["manifest"]["outputs"])):
@@ -322,6 +442,24 @@ class Brain:
         if selected:
             trace["catalog"] = selected
         return trace
+
+    def _preflight_inventory_learning(self, connection, company, artifact, baseline, *, historical):
+        """Admit every inventory regression operand before any skill is executed."""
+        if artifact.get("kind", "inventory") != "inventory":
+            return
+        candidate_policy = artifact.get("policy")
+        for check in artifact["checks"]:
+            evidence = self.evidence(connection, check["evidence_id"], "inventory",
+                                     historical=historical)
+            self.check_company(evidence["data"]["company"])
+            if evidence["data"]["company"] != company:
+                raise ValueError("learning regression evidence outside proposal company")
+            selected = Catalog.context(connection, "inventory", evidence)
+            baseline_policy = self._effective_policy(
+                connection, company, "inventory", baseline, selected
+            )
+            _inventory_preflight(evidence["data"], baseline_policy)
+            _inventory_preflight(evidence["data"], candidate_policy)
 
     def recommend(self, actor, evidence_id, kind="inventory", idempotency_key=None):
         self.require(actor, "operator")
@@ -432,12 +570,26 @@ class Brain:
         return trace
 
     def replay(self, actor, decision_id):
-        old = self.recorded_trace(actor, decision_id)
+        """Read-only reconstruction of a provenance-checked persisted decision ID."""
+        self.require(actor, "operator", "auditor")
+        # The audit chain, immutable decision row, and recommendation receipt jointly
+        # establish that this is an existing Brain record—not caller-supplied history.
+        audit_integrity.verify(self.db.connection)
+        old = self.explanation_trace(actor, decision_id)
         if old.get("contract") == "DecisionRevision/v1":
             return old
-        replayed = self._evaluate(self.db.connection, decision_kind(old), old["evidence"],
-                                  old["policy_version"], policy=old["policy"],
-                                  context=old.get("catalog", {}), verify_signature=False)
+
+        kind = decision_kind(old)
+        selected = old.get("catalog", {})
+        if not isinstance(selected, dict):
+            raise ValueError("historical replay verification failed")
+        replayed = evaluate_decision(kind, old["evidence"], old["policy"], old["policy_version"])
+        skill = selected.get("skill")
+        if skill and (replayed["skill"] != skill["body"]["manifest"]["entry_point"] or
+                      set(replayed["calculation"]) != set(skill["body"]["manifest"]["outputs"])):
+            raise ValueError("historical replay verification failed")
+        if selected:
+            replayed["catalog"] = selected
         # Decisions created before D08 did not persist a confidence assessment.
         # Preserve their immutable historical checksum during replay.
         if "confidence_assessment" not in old:
@@ -576,6 +728,10 @@ class Brain:
             if action not in transitions or row["state"] != transitions[action][0]:
                 raise ValueError("illegal learning transition")
             state = transitions[action][1]
+            if action == "publish" and kind == "inventory":
+                self._preflight_inventory_learning(
+                    connection, company, artifact, baseline, historical=True
+                )
             if action == "adopt":
                 schema = connection.execute("PRAGMA user_version").fetchone()[0]
                 attached = (connection.execute("SELECT id FROM management_cases WHERE decision_id=?",
@@ -612,6 +768,9 @@ class Brain:
     def _regress(self, connection, company, row, artifact, baseline):
         results = []
         kind = artifact.get("kind", "inventory")
+        self._preflight_inventory_learning(
+            connection, company, artifact, baseline, historical=False
+        )
         for check in artifact["checks"]:
             evidence = self.evidence(connection, check["evidence_id"], kind)
             require_authority(self, connection, evidence, kind)
@@ -619,8 +778,8 @@ class Brain:
             expected = artifact.get("catalog_contexts", {}).get(check["evidence_id"], {})
             if context != expected:
                 raise ValueError("catalog baseline changed; rebase the proposal")
-            before = self._evaluate(connection, kind, evidence, baseline, context=context)
-            after = self._evaluate(connection, kind, evidence, row["id"], policy=artifact["policy"], context=context)
+            before = self._evaluate(connection, kind, evidence, baseline)
+            after = self._evaluate(connection, kind, evidence, row["id"], policy=artifact["policy"])
             results.append({"evidence_id": check["evidence_id"], "before": before["recommended"],
                             "after": after["recommended"], "before_hash": fingerprint(before),
                             "after_hash": fingerprint(after),
