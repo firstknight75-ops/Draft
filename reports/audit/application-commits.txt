@@ -1,0 +1,13 @@
+82293d8d72d8ca85aacf068087d04d422d4350c1 Verify durable queue denial and no learning activation on corrupt review; use nested issue evidence
+ab600235fb68dc3e0c906bc459cbc65746682d98 Assert specific missing-trigger rejection and reconcile tracked NONPROD integrity manifest
+a04b8ea8ba2544d71e0c080e7746eef3ded6e452 Exercise verified execution before outcome guards and repair schema 21 CLI rehearsals
+df84af4cd3e6c8ee8914091988747dcb990a8b58 Reject invalid event and lineage records, align market ordering and test real prior SQLite schemas
+dc0f70875e86352132ec460bfd7074449e5fa3e0 Bind D06 to checked recorded traces, verify governed CLI immutability and restore dispatcher parity
+613da77de388a2a0b90269c5bbc04bef01969821 feat(explanation): implement trace-bound D06 contract
+1d2025595b3ed3f3da849557ab49389e4fd5eff4 fix(confidence): enforce evidence and authority assessment
+850a6616e678ebb9f2252e3e10708a8b73b0773f fix(confidence): enforce evidence and authority assessment
+76efab778f3abd17ab53fcbe7f0f7162b9fdfa83 Remove duplicate market schemas from CLI contract delta
+7d3fa695c7ef6a8f742108351f133cb56e604e06 Keep CLI schema diff focused on contract corrections
+6a75ff6a56cd84af57df2089d4367ea3706680e4 Preserve nullable CLI input compatibility
+960f27dba88bd072c5029a64095aa6111152ffa4 Validate nested D13 operation payloads
+d304ba21822269cf47e2ba14816de5607f788726 Enforce brain.cli/v1 request contract at runtime

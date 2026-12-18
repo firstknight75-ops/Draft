@@ -162,7 +162,7 @@ class ManagementAcceptance(unittest.TestCase):
                 "severity": "high", "dimensions": {"site": "HQ"},
                 "start": self.yesterday, "end": self.yesterday}
 
-    def prepare(self, subject, *, portfolio=False, entity_type=None):
+    def prepare(self, subject, *, portfolio=False, entity_type=None, explain=True):
         evidence, analysis = self.analysis(subject, portfolio=portfolio)
         opened = self.apply("owner", subject, "open", 0, self.issue_payload(subject, analysis["version"]))
         self.validate("ManagementIssue", opened["body"])
@@ -238,7 +238,8 @@ class ManagementAcceptance(unittest.TestCase):
         self.validate("DecisionRevision", decision["body"])
         self.assertEqual(decision["body"]["recommendation"], "adjust")
         self.assertEqual(self.call("auditor", "replay", {"decision_id": decision["id"]}), decision["body"])
-        self.assertEqual(self.call("auditor", "explain", {"decision_id": decision["id"]})["recommendation"], "adjust")
+        if explain:
+            self.assertEqual(self.call("auditor", "explain", {"decision_id": decision["id"]})["recommendation"], "adjust")
         return decision, analysis
 
     def receipt(self, path, phase, *, issuer=None, time=None, override=""):
@@ -251,65 +252,7 @@ class ManagementAcceptance(unittest.TestCase):
         self.validate("ExecutionReceipt", result["receipt"])
         return result
 
-    def complete(self, subject, *, portfolio=False, negative=False, entity_type=None, rollback=True):
-        proposal, analysis = self.prepare(subject, portfolio=portfolio,entity_type=entity_type)
-        decision = proposal
-        approval = {"decision_hash": proposal["decision_hash"]}
-        if negative:
-            self.enqueue("other", subject, "approve", 2, approval, error="PermissionError")
-            self.apply("approver", subject, "approve", 1, approval, state="DEAD")
-        self.validate("Approval", self.apply("approver", subject, "approve", 2, approval)["body"])
-        assignment = {"owner": "owner", "responsibilities": ["execute approved local fixture"], "deadline": stamp(240)}
-        self.validate("ResponsibilityAssignment", self.apply("approver", subject, "assign", 3, assignment)["body"])
-        if negative:
-            self.apply("other", subject, "request", 4, {"adapter": "file-outbox/v1"}, state="DEAD")
-        request = self.apply("owner", subject, "request", 4, {"adapter": "file-outbox/v1"})
-        self.validate("ExecutionRequest", request["body"])
-        if negative:
-            self.enqueue("auditor", subject, "dispatch", 5, event_id="dispatch-retry")
-            self.assertEqual(self.step()["state"], "RETRY")
-        self.outbox.mkdir(mode=0o700, exist_ok=True)
-        if negative:
-            dispatched = self.step()
-            self.assertEqual((dispatched["state"], dispatched["attempts"]), ("COMPLETED", 2))
-        else:
-            self.apply("auditor", subject, "dispatch", 5)
-        path = self.outbox / (request["id"] + ".json")
-        self.assertEqual(json.loads(path.read_text()), request)
-        ack = self.receipt(path, "acknowledgement")
-        if negative:
-            wrong = self.receipt(path, "acknowledgement", override="0" * 64)
-            self.apply("owner", subject, "acknowledge", 6, wrong, state="DEAD")
-            early = self.receipt(path, "acknowledgement", time=stamp(-86400))
-            self.apply("owner", subject, "acknowledge", 6, early, state="DEAD")
-            changed = json.loads(json.dumps(ack))
-            changed["receipt"]["observation_reference"] = "changed-after-signing"
-            self.apply("owner", subject, "acknowledge", 6, changed, state="DEAD")
-        self.apply("owner", subject, "acknowledge", 6, ack)
-        self.apply("owner", subject, "claim", 7, self.receipt(path, "claim"))
-        if negative:
-            self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration", issuer="external-executor"), state="DEAD")
-            self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration", issuer="alias-observer"), state="DEAD")
-        accepted = self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration"))
-        self.assertEqual(accepted["body"]["status"], "INDEPENDENT_SIGNED_CORROBORATION")
-        self.validate("StoredExecutionReceipt", accepted["body"])
-        if negative:
-            missing = {"evidence_id": "0" * 64, "external_factors": [], "uncertainty": "Fixture only"}
-            self.apply("owner", subject, "measure", 9, missing, state="DEAD")
-            self.apply("owner", subject, "learn", 9, {"lesson": "premature", "priority": "high"}, state="DEAD")
-        if entity_type:
-            sample={"company":"ACME","entity_type":entity_type,"entity_id":subject,"metric":"contribution",
-                    "unit":"IQD","currency":"IQD","day":self.today,"observed_at":stamp(),"observed_value":"63"}
-            for changes in ({"entity_id":"other"},{"currency":"USD"},{"unit":"USD"}):
-                wrong=self.ingest("entity_observation",{**sample,**changes})
-                self.apply("owner",subject,"measure",9,{"evidence_ids":[wrong["id"]],"external_factors":[],
-                    "uncertainty":"audit fixture"},state="DEAD")
-            actual=self.ingest("entity_observation",sample)
-            evidence={"evidence_ids":[actual["id"]]}
-        else:
-            actual = self.ingest("business_actual", {"company": "ACME", "product": subject, "metric": "contribution",
-                                 "unit": "IQD", "day": self.today, "units": "63"})
-            evidence={"evidence_id":actual["id"]}
+    def verify_execution(self, subject, request, evidence):
         # The new decision lifecycle requires a signed responsibility-level
         # execution result and independent verification before measurement.
         execution_evidence_ids = evidence.get("evidence_ids") or [evidence["evidence_id"]]
@@ -328,7 +271,7 @@ class ManagementAcceptance(unittest.TestCase):
             "assignment_id": assignment["id"],
             "status": "COMPLETED",
             "responsibility_results": [{
-                "responsibility": "execute approved local fixture",
+                "responsibility": assignment["body"]["responsibilities"][0],
                 "status": "COMPLETED",
                 "evidence_ids": execution_evidence_ids,
             }],
@@ -392,6 +335,66 @@ class ManagementAcceptance(unittest.TestCase):
             ),
         })
 
+    def complete(self, subject, *, portfolio=False, negative=False, entity_type=None, rollback=True):
+        proposal, analysis = self.prepare(subject, portfolio=portfolio,entity_type=entity_type)
+        decision = proposal
+        approval = {"decision_hash": proposal["decision_hash"]}
+        if negative:
+            self.enqueue("other", subject, "approve", 2, approval, error="PermissionError")
+            self.apply("approver", subject, "approve", 1, approval, state="DEAD")
+        self.validate("Approval", self.apply("approver", subject, "approve", 2, approval)["body"])
+        assignment = {"owner": "owner", "responsibilities": ["execute approved local fixture"], "deadline": stamp(240)}
+        self.validate("ResponsibilityAssignment", self.apply("approver", subject, "assign", 3, assignment)["body"])
+        if negative:
+            self.apply("other", subject, "request", 4, {"adapter": "file-outbox/v1"}, state="DEAD")
+        request = self.apply("owner", subject, "request", 4, {"adapter": "file-outbox/v1"})
+        self.validate("ExecutionRequest", request["body"])
+        if negative:
+            self.enqueue("auditor", subject, "dispatch", 5, event_id="dispatch-retry")
+            self.assertEqual(self.step()["state"], "RETRY")
+        self.outbox.mkdir(mode=0o700, exist_ok=True)
+        if negative:
+            dispatched = self.step()
+            self.assertEqual((dispatched["state"], dispatched["attempts"]), ("COMPLETED", 2))
+        else:
+            self.apply("auditor", subject, "dispatch", 5)
+        path = self.outbox / (request["id"] + ".json")
+        self.assertEqual(json.loads(path.read_text()), request)
+        ack = self.receipt(path, "acknowledgement")
+        if negative:
+            wrong = self.receipt(path, "acknowledgement", override="0" * 64)
+            self.apply("owner", subject, "acknowledge", 6, wrong, state="DEAD")
+            early = self.receipt(path, "acknowledgement", time=stamp(-86400))
+            self.apply("owner", subject, "acknowledge", 6, early, state="DEAD")
+            changed = json.loads(json.dumps(ack))
+            changed["receipt"]["observation_reference"] = "changed-after-signing"
+            self.apply("owner", subject, "acknowledge", 6, changed, state="DEAD")
+        self.apply("owner", subject, "acknowledge", 6, ack)
+        self.apply("owner", subject, "claim", 7, self.receipt(path, "claim"))
+        if negative:
+            self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration", issuer="external-executor"), state="DEAD")
+            self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration", issuer="alias-observer"), state="DEAD")
+        accepted = self.apply("owner", subject, "corroborate", 8, self.receipt(path, "corroboration"))
+        self.assertEqual(accepted["body"]["status"], "INDEPENDENT_SIGNED_CORROBORATION")
+        self.validate("StoredExecutionReceipt", accepted["body"])
+        if negative:
+            missing = {"evidence_id": "0" * 64, "external_factors": [], "uncertainty": "Fixture only"}
+            self.apply("owner", subject, "measure", 9, missing, state="DEAD")
+            self.apply("owner", subject, "learn", 9, {"lesson": "premature", "priority": "high"}, state="DEAD")
+        if entity_type:
+            sample={"company":"ACME","entity_type":entity_type,"entity_id":subject,"metric":"contribution",
+                    "unit":"IQD","currency":"IQD","day":self.today,"observed_at":stamp(),"observed_value":"63"}
+            for changes in ({"entity_id":"other"},{"currency":"USD"},{"unit":"USD"}):
+                wrong=self.ingest("entity_observation",{**sample,**changes})
+                self.apply("owner",subject,"measure",9,{"evidence_ids":[wrong["id"]],"external_factors":[],
+                    "uncertainty":"audit fixture"},state="DEAD")
+            actual=self.ingest("entity_observation",sample)
+            evidence={"evidence_ids":[actual["id"]]}
+        else:
+            actual = self.ingest("business_actual", {"company": "ACME", "product": subject, "metric": "contribution",
+                                 "unit": "IQD", "day": self.today, "units": "63"})
+            evidence={"evidence_id":actual["id"]}
+        self.verify_execution(subject, request, evidence)
         outcome = self.apply("owner", subject, "measure", 9,
                              {**evidence, "external_factors": [], "uncertainty": "No counterfactual"})
         self.validate("OutcomeMeasurement", outcome["body"])
@@ -756,10 +759,11 @@ class ManagementAcceptance(unittest.TestCase):
 
     def test_02a_close_blocks_conflicted_outcome(self):
         subject = "guard-close"
-        self._guard02a_execution_stage(subject, 9)
+        path = self._guard02a_execution_stage(subject, 9)
         facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
                  "day": self.today, "units": "63"}
         actual = self.ingest("business_actual", facts)
+        self.verify_execution(subject, json.loads(path.read_text()), {"evidence_id": actual["id"]})
         self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
                    "external_factors": [], "uncertainty": "No counterfactual"})
         self.ingest("business_actual", {**facts, "units": "67"})
@@ -781,20 +785,22 @@ class ManagementAcceptance(unittest.TestCase):
 
     def test_02a_measure_blocks_conflicted_actual(self):
         subject = "guard-measure"
-        self._guard02a_execution_stage(subject, 9)
+        path = self._guard02a_execution_stage(subject, 9)
         facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
                  "day": self.today, "units": "63"}
         actual = self.ingest("business_actual", facts)
+        self.verify_execution(subject, json.loads(path.read_text()), {"evidence_id": actual["id"]})
         self.ingest("business_actual", {**facts, "units": "67"})
         self._guard02a_rejected("owner", subject, "measure", 9, {"evidence_id": actual["id"],
                                 "external_factors": [], "uncertainty": "No counterfactual"})
 
     def test_02a_learner_blocks_conflicted_outcome(self):
         subject = "guard-learn"
-        self._guard02a_execution_stage(subject, 9)
+        path = self._guard02a_execution_stage(subject, 9)
         facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
                  "day": self.today, "units": "63"}
         actual = self.ingest("business_actual", facts)
+        self.verify_execution(subject, json.loads(path.read_text()), {"evidence_id": actual["id"]})
         self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
                    "external_factors": [], "uncertainty": "No counterfactual"})
         self.apply("approver", subject, "close", 10)
@@ -835,10 +841,11 @@ class ManagementAcceptance(unittest.TestCase):
         for action in ("approve_learning", "publish_learning"):
             with self.subTest(action=action):
                 subject = "guard-" + action
-                self._guard02a_execution_stage(subject, 9)
+                path = self._guard02a_execution_stage(subject, 9)
                 facts = {"company": "ACME", "product": subject, "metric": "contribution", "unit": "IQD",
                          "day": self.today, "units": "63"}
                 actual = self.ingest("business_actual", facts)
+                self.verify_execution(subject, json.loads(path.read_text()), {"evidence_id": actual["id"]})
                 self.apply("owner", subject, "measure", 9, {"evidence_id": actual["id"],
                            "external_factors": [], "uncertainty": "No counterfactual"})
                 self.apply("approver", subject, "close", 10)
@@ -959,7 +966,7 @@ class ManagementAcceptance(unittest.TestCase):
         subject = "portfolio-conflict-lineage"
         decision, _ = self.prepare(subject)
         issue = self.call("auditor", "management_read", {"issue_id": subject})["issue"]
-        evidence_id = issue["evidence_ids"][0]
+        evidence_id = issue["body"]["evidence_ids"][0]
         common = {
             "company": "ACME", "horizon": "day", "unit": "IQD",
             "capacity": {"crew": 1}, "conflicts": [],
@@ -1054,9 +1061,26 @@ class ManagementAcceptance(unittest.TestCase):
                             separators=(",", ":")), review_row["id"]),
             )
 
-        failed_approval = self.apply("approver", subject, "approve_learning", 12, state="FAILED")
+        def assert_dead_learning_event(event, forbidden_kind):
+            # D13 authorizes the step; the queue records its own terminal rejection.
+            with sqlite3.connect(self.data / "brain.sqlite") as conn:
+                receipt = conn.execute(
+                    "SELECT state,reason,result FROM governance_events WHERE issue_id=? AND id=?",
+                    (subject, event["event_id"])).fetchone()
+                self.assertEqual(receipt, ("DEAD", "management artifact integrity check failed", None))
+                journal = conn.execute(
+                    "SELECT details FROM journal WHERE action='management_step' AND reference=? "
+                    "AND json_extract(details,'$.event_id')=?", (subject, event["event_id"])).fetchall()
+                self.assertEqual([json.loads(row[0])["state"] for row in journal], ["DEAD"])
+                self.assertIsNone(conn.execute(
+                    "SELECT id FROM general_artifacts WHERE issue_id=? AND kind=?",
+                    (subject, forbidden_kind)).fetchone())
+                self.assertIsNone(conn.execute(
+                    "SELECT 1 FROM active_issue_lessons WHERE lesson_id=?", (learning["id"],)).fetchone())
+
+        failed_approval = self.apply("approver", subject, "approve_learning", 12, state="DEAD")
         self.assertIn("integrity", failed_approval["reason"].lower())
-        self.assert_last_governance_failure("ValueError")
+        assert_dead_learning_event(failed_approval, "LearningApproval/v1")
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             conn.execute(
                 "UPDATE general_artifacts SET body=? WHERE id=?",
@@ -1074,9 +1098,9 @@ class ManagementAcceptance(unittest.TestCase):
                 (json.dumps(corrupted_review, ensure_ascii=False, sort_keys=True,
                             separators=(",", ":")), learning["body"]["review_id"]),
             )
-        failed_publication = self.apply("approver", subject, "publish_learning", 13, state="FAILED")
+        failed_publication = self.apply("approver", subject, "publish_learning", 13, state="DEAD")
         self.assertIn("integrity", failed_publication["reason"].lower())
-        self.assert_last_governance_failure("ValueError")
+        assert_dead_learning_event(failed_publication, "LearningPublication/v1")
         with sqlite3.connect(self.data / "brain.sqlite") as conn:
             conn.execute(
                 "UPDATE general_artifacts SET body=? WHERE id=?",
@@ -2034,7 +2058,7 @@ class ManagementAcceptance(unittest.TestCase):
 
         restored.execute("DROP TRIGGER general_artifact_sequence_append")
         from rc3.independent.trust_boundary import TrustBoundaryError
-        with self.assertRaisesRegex(TrustBoundaryError, "sequence verification failed"):
+        with self.assertRaisesRegex(TrustBoundaryError, "artifact sequence protection trigger definition changed"):
             verify_database(restored)
 
 

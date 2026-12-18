@@ -81,7 +81,7 @@ def verify():
                 "--metadata", str(source / "meta.json"), "--csv", str(source / "source.csv"),
                 "--key", str(source / "key")], text=True, timeout=20))["input"]
 
-        assert call("auditor", "health", {}, "--initialize")["result"]["schema"] == 16
+        assert call("auditor", "health", {}, "--initialize")["result"]["schema"] == 21
         assert call("auditor", "backup", {"name": "disallowed.sqlite"}, rejection=True)["error"] == "PermissionError"
         erp = signed_export("erp", "inventory", b"Org,SKU,Date,Stock,Avg,SD,Lead\r\nA,X,2026-12-10,25,10,2,2\r\n",
                    dict(company="Org", product="SKU", day="Date", on_hand="Stock", average_daily_demand="Avg",

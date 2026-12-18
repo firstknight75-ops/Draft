@@ -2,3 +2,4 @@
 cryptography==50.0.0
 cffi==2.1.1
 pycparser==3.0
+jsonschema==4.26.0

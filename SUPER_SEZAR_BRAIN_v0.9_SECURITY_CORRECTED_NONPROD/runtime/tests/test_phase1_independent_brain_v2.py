@@ -124,17 +124,14 @@ class IndependentV2(unittest.TestCase):
     def test_v1_upgrade_through_cli_preserves_original_decision(self):
         base = self.directory / "legacy"
         base.mkdir(mode=0o700)
-        database = base / "brain.sqlite"
-        with sqlite3.connect(database) as connection:
-            connection.executescript(SCHEMA.read_text())
-        database.chmod(0o600)
-        legacy = Brain(base, self.principals)
+        from tests.legacy_fixture import inventory_database
+        legacy = self.brain
         row = {"company": "C1", "product": "S1", "day": "2026-12-01", "on_hand": 25,
                "average_daily_demand": 10, "demand_sd_daily": 2, "lead_time_days": 2}
         evidence_id = legacy.ingest("op", "inventory", "legacy", [row], {k: k for k in row},
                                     "2026-12-12")["records"][0]["id"]
         old = legacy.recommend("op", evidence_id)
-        legacy.db.close()
+        inventory_database(base, legacy, 1)
         token = "fixture-token-" * 4
         principal_file = base / "principals.json"
         principal_file.write_text(json.dumps({
@@ -148,7 +145,7 @@ class IndependentV2(unittest.TestCase):
             [sys.executable, "-m", "rc3.independent", "--directory", str(base), "--actor", "aud",
              "--initialize"], input='{"contract":"brain.cli/v1","operation":"health"}',
             env={**os.environ, "SEZAR_BRAIN_TOKEN": token}, capture_output=True, text=True, check=True)
-        self.assertEqual(json.loads(result.stdout)["result"]["schema"], 16)
+        self.assertEqual(json.loads(result.stdout)["result"]["schema"], 21)
         upgraded = Brain(base, self.principals, initialize=True, company="C1")
         self.addCleanup(upgraded.db.close)
         self.assertEqual(upgraded.replay("aud", old["decision_id"]), old["trace"])

@@ -50,7 +50,7 @@ def verify():
             return call(actor, "workflow_event", {"workflow_id": "D-1", "event_id": action,
                         "action": action, "expected_revision": revision, "payload": payload}, allow=allow)
 
-        assert call("auditor", "health", initialize=True)["schema"] == 16
+        assert call("auditor", "health", initialize=True)["schema"] == 21
         evidence = ingest("inventory", {"company": "A", "product": "P", "day": "2026-12-01",
                           "on_hand": "12", "average_daily_demand": "5",
                           "demand_sd_daily": "1", "lead_time_days": "3"})
@@ -64,16 +64,16 @@ def verify():
             return {"effects": effects, "evidence_ids": [evidence], "assumptions": ["CLI regression fixture"]}
 
         strategy = {
-            "sales": {"unit": "IQD", "horizon": "short", "direction": "maximize",
+            "sales": {"unit": "IQD", "horizon": "2026-12", "direction": "maximize",
                       "reference": "100", "scale": "100", "weight": "0.6",
                       "priority": 1, "minimum": None, "maximum": None},
-            "margin": {"unit": "percent", "horizon": "short", "direction": "maximize",
+            "margin": {"unit": "percent", "horizon": "2026-12", "direction": "maximize",
                        "reference": "10", "scale": "2", "weight": "0.4",
                        "priority": 1, "minimum": None, "maximum": None}
         }
         constraints = [{
             "constraint_id": "MIN-MARGIN", "objective_id": "margin", "operator": ">=",
-            "bound": "10", "unit": "percent", "horizon": "short",
+            "bound": "10", "unit": "percent", "horizon": "2026-12",
             "source": "approved-margin-policy", "mandatory": True
         }]
         strategic_policy = call("reviewer", "policy_approve", {
@@ -116,7 +116,7 @@ def verify():
             "context_version": "CLI-CONTEXT-1", "strategy_snapshot_id": management_strategy["version"]})
         management_decisions = {
             key: {"value": row["value"], "attention": row["priority"], "resources": row["resources"],
-                  "requires": [], "evidence_ids": [evidence],
+                  "requires": [], "evidence_ids": [evidence], "objective_ids": row["objectives"],
                   "attention_factors": {"impact": "0.8" if key == "balanced" else "0.3",
                                         "expected_loss": "0.6" if key == "balanced" else "0.1",
                                         "risk": "0.4", "urgency": "0.7" if key == "balanced" else "0.2",
@@ -126,7 +126,7 @@ def verify():
         management_portfolio_definition = {
             "horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
             "decisions": management_decisions, "conflicts": [],
-            "conflict_snapshot_id": management_conflict["version"],
+            "conflict_snapshot_id": management_conflict["version"], "strategy_snapshot_id": management_strategy["version"],
             "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
             "context_version": "CLI-CONTEXT-1"}
         management_portfolio_policy = call("reviewer", "policy_approve", {
@@ -135,7 +135,7 @@ def verify():
         management_portfolio = call("operator", "portfolio_evaluate", {
             "company": "A", "horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
             "decisions": management_decisions, "conflicts": [],
-            "conflict_snapshot_id": management_conflict["version"],
+            "conflict_snapshot_id": management_conflict["version"], "strategy_snapshot_id": management_strategy["version"],
             "policy_version": management_portfolio_policy["policy_version"],
             "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
             "context_version": "CLI-CONTEXT-1"})
@@ -258,7 +258,7 @@ def verify():
             assert processed["event_id"] == event_id and processed["state"] == "COMPLETED", processed
             return processed["result"]["artifact"]
 
-        management_step("B03-M-ASSIGN", "assign", 3, "reviewer", {
+        assignment = management_step("B03-M-ASSIGN", "assign", 3, "reviewer", {
             "owner": "operator", "responsibilities": ["execute approved sales plan"],
             "deadline": "2030-01-01T00:00:00Z"})
         management_step("B03-M-REQUEST", "request", 4, "operator", {"adapter": "file-outbox/v1"})
@@ -290,6 +290,26 @@ def verify():
             "mapping": {"company": "company", "product": "product", "day": "day",
                         "metric": "metric", "unit": "unit", "units": "units"},
             "as_of": today})["records"][0]["id"]
+        report = {
+            "contract": "ExecutionResultReport/v1", "issuer": "executor-main",
+            "request_id": request_id, "decision_hash": decision_hash, "assignment_id": assignment["id"],
+            "status": "COMPLETED", "evidence_ids": [actual],
+            "responsibility_results": [{"responsibility": "execute approved sales plan",
+                                         "status": "COMPLETED", "evidence_ids": [actual]}],
+            "occurred_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "external_reference": "ERP-ORDER-B03-1",
+            "observation_reference": "result-obs-1", "reason": "Fixture sales plan completed"}
+        result = call("operator", "execution_result_report", {
+            "issue_id": "B03-ISSUE", "report": report,
+            "signature": b64encode(private_keys[report["issuer"]].sign(stable(report).encode())).decode()})
+        verification = {
+            "contract": "ExecutionResultVerification/v1", "issuer": "observer-independent",
+            "result_id": result["id"], "request_id": request_id, "status": "CONFIRMED",
+            "report_fingerprint": sha256(stable([result["id"], result["body"]]).encode()).hexdigest(),
+            "verified_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), "evidence_ids": [actual],
+            "observation_reference": "verification-obs-1"}
+        call("auditor", "execution_result_verify", {
+            "issue_id": "B03-ISSUE", "result_id": result["id"], "verification": verification,
+            "signature": b64encode(private_keys[verification["issuer"]].sign(stable(verification).encode())).decode()})
         measured = management_step("B03-M-MEASURE", "measure", 9, "operator", {
             "evidence_id": actual, "external_factors": [],
             "uncertainty": "Observed outcome follows independently corroborated execution."})
@@ -464,12 +484,13 @@ def verify():
             "C": {"value": "15", "attention": "70", "resources": {"team": "1"},
                   "requires": [], "evidence_ids": [evidence]}
         }
-        for row in portfolio_decisions.values():
+        for key, row in portfolio_decisions.items():
+            row["objective_ids"] = pair_issues[key]["objectives"]
             row["attention_factors"] = dict.fromkeys(
                 ("impact", "expected_loss", "risk", "urgency", "dependency_impact", "confidence"), "0.5")
         portfolio_definition = {"horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
                                 "decisions": portfolio_decisions, "conflicts": [["A", "C"]],
-                                "conflict_snapshot_id": pair_conflict["version"],
+                                "conflict_snapshot_id": pair_conflict["version"], "strategy_snapshot_id": strategic["version"],
                                 "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
                                 "context_version": "CLI-CONTEXT-1"}
         portfolio_policy = call("reviewer", "policy_approve", {
@@ -478,7 +499,7 @@ def verify():
         portfolio = call("operator", "portfolio_evaluate", {
             "company": "A", "horizon": "2026-12", "unit": "IQD", "capacity": {"team": "2"},
             "decisions": portfolio_decisions, "conflicts": [],
-            "conflict_snapshot_id": pair_conflict["version"],
+            "conflict_snapshot_id": pair_conflict["version"], "strategy_snapshot_id": strategic["version"],
             "policy_version": portfolio_policy["policy_version"],
             "attention_policy_version": portfolio_definition["attention_policy_version"],
             "context_version": "CLI-CONTEXT-1"})

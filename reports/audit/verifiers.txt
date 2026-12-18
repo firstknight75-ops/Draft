@@ -1,0 +1,146 @@
+### verify_cli_learning.py exit 0
+{
+  "case_id": "01ea1001-5aa9-4a29-9d81-0573998419dc",
+  "closed_case_required": true,
+  "unlinked_legacy_adoption_refused": true,
+  "baseline": "HOLD",
+  "after": "REPLENISH",
+  "approved_version": "22a0636d-19b5-4849-994b-20e80b38194b",
+  "control": "HOLD",
+  "candidate_engine_executed": {
+    "passed": true,
+    "cases": [
+      {
+        "evidence_id": "a26ac8487a18fe4b7c6547bcdcf97c68c80b91895af61df1f52c1b7e2eb1d5bc",
+        "before": "HOLD",
+        "after": "REPLENISH",
+        "before_hash": "600c0df3d23012679a78aa6e7c4d19275500eb917919365241f59d64eaff13d0",
+        "after_hash": "69900f30361d43b5958622f27c3e0fdf7dc599bf5af3fc71d78c30977082d8f1",
+        "passed": true
+      },
+      {
+        "evidence_id": "34005de9ac64e5e87c85630fbb11c3856dcbec5aa3d2f1384598c9e0ec1820e4",
+        "before": "HOLD",
+        "after": "HOLD",
+        "before_hash": "ff3bdf5beefb8d2100e7296433de0a37ae00624d3e17001ec164f6f5ea623b5d",
+        "after_hash": "d5e9a958db2612f026ddd0bdbc81cb462fee2d668365d5b4c4bec65e3aefcdd6",
+        "passed": true
+      }
+    ]
+  },
+  "rollback": "HOLD",
+  "historical_trace_matches": true,
+  "rollback_digest_matches": true,
+  "before_point": 20.0,
+  "after_point": 35.656854
+}
+### verify_forecast_cli.py exit 0
+{
+  "fixture": "synthetic",
+  "forecast": {
+    "version": "0e87a4e9c13db7ac368609dfed4f0652d66c98b906c9322790c9edda25ed7c06",
+    "model": "moving-average-daily/v1",
+    "status": "FORECAST",
+    "subject": [
+      "C",
+      "A"
+    ],
+    "training_end": "2026-12-03",
+    "window": 2,
+    "history": [
+      "41f6446aba8ce9fe0f58ee392178b0754d2df1eda65c47a25c28d4e1159b01b5",
+      "8744a82b51c6f11e36794d66ccfd7c87ae69b3512e5dbebd5b6b5d812851aebb",
+      "bfc62c8dbbc3ec7a51e53b5133592a242e0833cb7769cd2f2a829001434758d0"
+    ],
+    "limitations": [
+      "constant projected level",
+      "no causal or seasonal adjustment",
+      "backtest is one step ahead",
+      "zero actuals excluded from MAPE"
+    ],
+    "backtest": {
+      "count": 1,
+      "mae": "3",
+      "rmse": "3",
+      "mape_percent": "50.0",
+      "mape_count": 1
+    },
+    "forecast": [
+      {
+        "day": "2026-12-04",
+        "units": "5"
+      },
+      {
+        "day": "2026-12-05",
+        "units": "5"
+      }
+    ]
+  },
+  "actual_comparison": {
+    "version": "0e87a4e9c13db7ac368609dfed4f0652d66c98b906c9322790c9edda25ed7c06",
+    "actual_evidence_ids": [
+      "b59d7f46f7f0f3717abbe0ec3c1aed11f915f798b39822b47cabdde277d6495c",
+      "e45677834434c27d02d5d39dc1c943771241e5d61eff049665c99f59c37db680"
+    ],
+    "unmatched_forecast_days": 0,
+    "metrics": {
+      "count": 2,
+      "mae": "4",
+      "rmse": "4.123105625617660549821409856",
+      "mape_percent": "37.500",
+      "mape_count": 1
+    }
+  },
+  "same_version_on_reordered_evidence": true
+}
+### verify_management_effectiveness_cli.py exit 0
+PASS D11 public CLI: schema migration, evaluate, idempotency, read, replay, accountability, period comparison, tenant scope
+### verify_representative_integration.py exit 0
+{
+  "mode": "representative fixtures; one host, separate Brain and provider processes",
+  "erp_export_sha256": "99b222036384397d2a180fe95842702c4d8d0b9b57e375823900ac830a3f7ea6",
+  "operations_export_sha256": "28963162f5b63d1f61e47cef0bd362da1430916b977c4508f7a843c686f6f718",
+  "market_bulletin_sha256": "d7fd5cb77418fd528485726f4ad5723294fbce8810c22b0ad9abda2354010be7",
+  "provider_failure_closed": true,
+  "provider_restart_verified": true,
+  "sqlite_restore_replay_verified": true,
+  "provider_received_only_pseudonyms_for_protected_names": true,
+  "live_erp_market_or_ai_provider": false,
+  "two_physical_servers_verified": false
+}
+### verify_runtime.py exit 0
+{
+  "https_local_round_trip": "passed",
+  "https_redirect_rejected": "passed",
+  "external_provider": "not invoked",
+  "decisions": 200,
+  "median_ms": 1.521,
+  "p95_ms": 1.792,
+  "performance_scope": "serial local SQLite fixture; no SLA asserted"
+}
+### verify_signed_source_cli.py exit 0
+{
+  "mode": "local signer and Brain subprocesses; synthetic files; no live provider",
+  "modified_csv_rejected": true,
+  "unlicensed_operation_refused": true,
+  "decision_with_signed_evidence": "81b7b9aa4ee70b51a82fb759ce1aa01c7260a89d045c92710aee05ed64546bf4",
+  "erp_receipt": "6cb7f4fd545bc898e75a3cf03a02fe800b06c10dbeb69d79dbb0f2c41d6910f1",
+  "operations_receipt": "f5e2dd86819ae36b76a93da13d0a77d5c24a55d324ed6e264105c04a106b3871",
+  "forecast_version": "ac1490212881aca4158aa43ef833f230303b180ffa6ada8261a10692c34d477c",
+  "market_receipt": "e29345e091936399adfd7c59d436ca3255987d4953c9f105c0791cd33e408a6c",
+  "market_change": "10"
+}
+### verify_workflow_cli.py exit 0
+{
+  "status": "PASSED",
+  "fixture": "representative",
+  "revision": 6,
+  "premature_execution_denied": true,
+  "duplicate_event_idempotent": true,
+  "linked_learning_proposal_created": true,
+  "opportunity_exact": 30,
+  "opportunity_attempted": 30,
+  "opportunity_unresolved_reasons": {},
+  "schedule_base_status": "OPTIMAL",
+  "opportunity_nodes": 1663
+}

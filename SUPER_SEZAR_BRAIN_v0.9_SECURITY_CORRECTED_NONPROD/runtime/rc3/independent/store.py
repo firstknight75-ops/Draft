@@ -399,7 +399,7 @@ class Brain:
         self.event(connection, actor, "recommend", decision_id, details)
         return {"decision_id": decision_id, "checksum": checksum, "trace": trace}
 
-    def replay(self, actor, decision_id):
+    def recorded_trace(self, actor, decision_id):
         self.require(actor, "operator", "auditor")
         row = self.db.one("SELECT * FROM decisions WHERE id=?", (decision_id,))
         if row is None:
@@ -410,6 +410,31 @@ class Brain:
             if fingerprint(old) != row["checksum"] or old["decision_id"] != decision_id:
                 raise ValueError("historical general decision integrity check failed")
             return old
+        if fingerprint(old) != row["checksum"]:
+            raise ValueError("historical replay verification failed")
+        self.check_company(old["evidence"]["data"]["company"])
+        return old
+
+    def explanation_trace(self, actor, decision_id):
+        trace = self.recorded_trace(actor, decision_id)
+        if trace.get("contract") == "DecisionRevision/v1":
+            link = self.db.one(
+                "SELECT 1 FROM general_decision_revisions WHERE id=? AND issue_id=? AND issue_revision=?",
+                (decision_id, trace["issue_id"], trace["revision"]))
+            if not link:
+                raise ValueError("unlinked decision revision")
+        else:
+            receipt = self.db.one(
+                "SELECT details FROM journal WHERE action='recommend' AND reference=? "
+                "ORDER BY sequence DESC LIMIT 1", (decision_id,))
+            if not receipt or json.loads(receipt["details"]).get("checksum") != fingerprint(trace):
+                raise ValueError("recommendation receipt mismatch")
+        return trace
+
+    def replay(self, actor, decision_id):
+        old = self.recorded_trace(actor, decision_id)
+        if old.get("contract") == "DecisionRevision/v1":
+            return old
         replayed = self._evaluate(self.db.connection, decision_kind(old), old["evidence"],
                                   old["policy_version"], policy=old["policy"],
                                   context=old.get("catalog", {}), verify_signature=False)
@@ -417,7 +442,7 @@ class Brain:
         # Preserve their immutable historical checksum during replay.
         if "confidence_assessment" not in old:
             replayed.pop("confidence_assessment", None)
-        if fingerprint(old) != row["checksum"] or fingerprint(replayed) != row["checksum"]:
+        if fingerprint(replayed) != fingerprint(old):
             raise ValueError("historical replay verification failed")
         return replayed
 

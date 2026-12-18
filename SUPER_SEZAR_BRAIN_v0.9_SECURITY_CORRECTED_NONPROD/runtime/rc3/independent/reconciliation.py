@@ -654,8 +654,8 @@ def _expected_inputs(manifest):
                 del parent[index]
     if manifest["kind"] == "snapshot":
         inputs = result["inputs"]
-        if result["kind"] == "performance/v1":
-            # performance() persists this one collection as a sorted set.
+        if result["kind"] in {"performance/v1", "market_intelligence/v1"}:
+            # Both producers persist the flat evidence collection in sorted order.
             inputs["evidence_ids"] = sorted(inputs["evidence_ids"])
         list(_evidence_locations(inputs, result["kind"]))
     elif len(set(result["history"])) != len(result["history"]):
@@ -747,6 +747,8 @@ def _recalculation_request_details(row, details=None):
     manifest = details.get("input_manifest")
     digest = details.get("input_manifest_sha256")
     if manifest is None:
+        if ("scope" in details or "output_kind" in details) and not details.get("replacement_evidence_id"):
+            raise ValueError("malformed recalculation request journal event")
         # Historical requests may predate the explicit replacement/kind/scope
         # fields. They remain readable as unbound history, never as receipts.
         if digest is not None:
@@ -776,7 +778,7 @@ def _recalculation_generation_event(conn, version, request_sequence, correction_
         if (not isinstance(details, dict)
                 or type(details.get("request_sequence")) is not int
                 or details["request_sequence"] < 1
-                or any(not isinstance(details.get(field), str) or not details[field]
+                or any(not isinstance(details.get(field), str) or not details[field].strip()
                        for field in ("correction_id", "object_id", "replacement_evidence_id"))):
             raise ValueError("malformed recalculation generation journal event")
         if not (event["sequence"] > request_sequence
@@ -1126,7 +1128,7 @@ class Reconciliation:
     def _impact(self, conn, correction_id):
         records = bodies(conn, "evidence_impact", correction_id)
         if len(records) != 1:
-            raise ValueError("missing or duplicate impact")
+            raise ValueError("unknown impact" if not records else "duplicate impact")
         report = records[0]
         self.brain.check_company(report["company"])
         history = [{key: value for key, value in item.items() if key not in {

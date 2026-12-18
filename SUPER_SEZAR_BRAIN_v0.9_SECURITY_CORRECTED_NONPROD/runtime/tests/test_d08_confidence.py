@@ -89,3 +89,147 @@ class ConfidenceAssessmentTests(unittest.TestCase):
             invoke(brain,"wrong","confidence_assess",{"evidence_ids":[evidence]},_governed=True)
         with self.assertRaises(ValueError):
             invoke(brain,"op","confidence_assess",{"evidence_ids":["missing"]},_governed=True)
+
+    def test_market_observation_optional_timestamps_are_not_required(self):
+        from rc3.independent.data import OPTIONAL_FIELDS
+
+        optional = OPTIONAL_FIELDS["market_observation"]
+        data = {
+            field: "1"
+            for field in TYPES["market_observation"]
+            if field not in optional
+        }
+        data.update(company="ACME", day="2026-12-14")
+
+        record = {
+            "id": "market-evidence-1",
+            "data": data,
+            "issues": {},
+            "as_of": "2026-12-15",
+            "status": "VALIDATED",
+            "signed_export": "receipt",
+        }
+
+        result = assess_record(record, "market_observation")
+
+        self.assertEqual(result["level"], "SUPPORTED")
+        self.assertEqual(result["missing_fields"], [])
+        self.assertFalse(optional.intersection(result["required_fields"]))
+
+    def test_signed_evidence_requires_current_active_issuer_authority(self):
+        from base64 import b64encode
+        from datetime import datetime, timedelta, timezone
+        from hashlib import sha256
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        from rc3.independent.authority import ingest_signed
+        from rc3.independent.confidence import Confidence
+        from rc3.independent.data import stable
+
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name)
+
+        brain = Brain(
+            path,
+            {"op": "operator", "rev": "reviewer", "aud": "auditor"},
+            initialize=True,
+            company="ACME",
+        )
+        self.addCleanup(brain.db.close)
+
+        signer = Ed25519PrivateKey.generate()
+        public = signer.public_key().public_bytes(
+            Encoding.PEM, PublicFormat.SubjectPublicKeyInfo
+        )
+        (path / "issuer_public.pem").write_bytes(public)
+        (path / "issuer_public.pem").chmod(0o600)
+
+        issuer = {
+            "company": "ACME",
+            "public_key_file": "issuer_public.pem",
+            "public_key_sha256": sha256(public).hexdigest(),
+            "kinds": ["inventory"],
+        }
+        config_path = path / "evidence_issuers.json"
+        config_path.write_bytes(stable({"test-issuer": issuer}).encode())
+        config_path.chmod(0o600)
+
+        content = (
+            "company,product,day,on_hand,average_daily_demand,"
+            "demand_sd_daily,lead_time_days\n"
+            "ACME,SKU-1,2026-12-14,10,2,1,3\n"
+        )
+        now = datetime.now(timezone.utc)
+        manifest = {
+            "contract": "brain.evidence-export/v1",
+            "issuer": "test-issuer",
+            "company": "ACME",
+            "kind": "inventory",
+            "as_of": "2026-12-15",
+            "mapping": {field: field for field in TYPES["inventory"]},
+            "content_sha256": sha256(content.encode()).hexdigest(),
+            "valid_from": (now - timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
+            "expires_at": (now + timedelta(minutes=10)).isoformat().replace("+00:00", "Z"),
+        }
+        signature = b64encode(signer.sign(stable(manifest).encode())).decode()
+
+        imported = ingest_signed(brain, "op", manifest, signature, content)
+        evidence_id = imported["records"][0]["id"]
+
+        confidence = Confidence(brain)
+
+        active = confidence.assess("op", [evidence_id])
+        self.assertEqual(active["level"], "SUPPORTED")
+        self.assertEqual(active["evidence"][0]["source_authority"], "AUTHENTICATED")
+
+        issuer["status"] = "REVOKED"
+        config_path.write_bytes(stable({"test-issuer": issuer}).encode())
+        config_path.chmod(0o600)
+
+        revoked = confidence.assess("op", [evidence_id])
+        self.assertEqual(revoked["level"], "INSUFFICIENT")
+        self.assertEqual(revoked["evidence"][0]["source_authority"], "UNAUTHORIZED")
+        self.assertIn(
+            "SOURCE_AUTHORITY_NOT_AUTHENTICATED",
+            revoked["evidence"][0]["reasons"],
+        )
+
+        config_path.write_bytes(stable({}).encode())
+        config_path.chmod(0o600)
+
+        removed = confidence.assess("op", [evidence_id])
+        self.assertEqual(removed["level"], "INSUFFICIENT")
+        self.assertEqual(removed["evidence"][0]["source_authority"], "UNAUTHORIZED")
+        self.assertIn(
+            "SOURCE_AUTHORITY_NOT_AUTHENTICATED",
+            removed["evidence"][0]["reasons"],
+        )
+
+    def test_unknown_authority_status_fails_closed(self):
+        result = assess_record(
+            self.record(signed=True),
+            "inventory",
+            authority_status="UNKNOWN_AUTHORITY",
+        )
+
+        self.assertEqual(result["level"], "INSUFFICIENT")
+        self.assertEqual(result["source_authority"], "UNKNOWN_AUTHORITY")
+        self.assertIn(
+            "UNKNOWN_SOURCE_AUTHORITY_STATUS",
+            result["reasons"],
+        )
+
+    def test_non_string_authority_status_fails_closed(self):
+        for authority_status in (["AUTHENTICATED"], {"status": "AUTHENTICATED"}, 123):
+            with self.subTest(authority_status=authority_status):
+                result = assess_record(
+                    self.record(signed=True),
+                    "inventory",
+                    authority_status=authority_status,
+                )
+                self.assertEqual(result["level"], "INSUFFICIENT")
+                self.assertIn(
+                    "UNKNOWN_SOURCE_AUTHORITY_STATUS",
+                    result["reasons"],
+                )

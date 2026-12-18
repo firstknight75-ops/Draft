@@ -11,12 +11,12 @@ class EnterpriseContextTests(unittest.TestCase):
  def tearDown(self):
   self.brain.db.close(); self.tmp.cleanup()
  def _publish(self):
-  x=self.ctx.create("op","ACME","product",{"sku":"P1","unit":"case"},entity_type="product",entity_id="P1",expected_revision=0,reason="seed")
+  x=self.ctx.create("op","ACME","product",{"sku":"P1","unit":"case"},entity_type="product",entity_id="P1",valid_from="2026-12-01T00:00:00Z",expected_revision=0,reason="seed")
   self.ctx.approve("review","ACME",x["snapshot_id"],reason="reviewed")
   self.ctx.publish("audit","ACME",x["snapshot_id"],expected_active_revision=0,reason="publish")
   return x
  def test_migration_and_immutable_snapshot(self):
-  self.assertEqual(self.brain.db.one("PRAGMA user_version")[0],16); x=self._publish()
+  self.assertEqual(self.brain.db.one("PRAGMA user_version")[0], 21); x=self._publish()
   got=self.ctx.get("op","ACME","product",entity_type="product",entity_id="P1")
   self.assertEqual(got["snapshot_id"],x["snapshot_id"]); self.assertEqual(got["body"]["unit"],"case")
   with self.assertRaises(Exception):

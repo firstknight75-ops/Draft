@@ -14,6 +14,7 @@ from .authority import ingest_signed
 from .catalog import Catalog
 from .deployment import consume_mfa, mfa_counter, settings
 from .engine import explain
+from .explanation import build_explanation
 from .confidence import Confidence
 from .forecast import Forecasts
 from .entitlement import authorize
@@ -42,6 +43,7 @@ from .context import EnterpriseContext
 from .conflict import ConflictEngine
 from .governance import Governance
 from .trust_boundary import read_private, verify_local
+from .cli_contract import validate_request
 
 CONTRACT = "brain.cli/v1"
 
@@ -72,11 +74,14 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
     if operation == "governance_reject":
         return governance.reject(actor, data["request_id"], data["reason"], mfa_verified)
     if operation == "governance_execute":
+        def dispatch_validated(governed_operation, governed_input):
+            request = validate_request({"contract": CONTRACT, "operation": governed_operation,
+                                        "input": governed_input})
+            return invoke(brain, actor, request["operation"], request["input"], _governed=True,
+                          mfa_verified=mfa_verified, entitlement_check=entitlement_check)
+
         return governance.execute(
-            actor, data["request_id"],
-            lambda governed_operation, governed_input: invoke(
-                brain, actor, governed_operation, governed_input, _governed=True,
-                mfa_verified=mfa_verified, entitlement_check=entitlement_check),
+            actor, data["request_id"], dispatch_validated,
             mfa_verified=mfa_verified,
             entitlement_check=lambda op, required: entitlement_check(op, required) if entitlement_check else None)
     if operation == "governance_revoke":
@@ -231,14 +236,15 @@ def invoke(brain, actor, operation, data, *, _governed=False, mfa_verified=False
     if operation == "replay":
         return brain.replay(actor, **data)
     if operation == "explain":
-        trace = brain.replay(actor, **data)
+        trace = brain.explanation_trace(actor, **data)
         if trace.get("contract") == "DecisionRevision/v1":
-            return {**intelligence.explain(actor, trace["strategy_snapshot_id"]),
-                    "decision_id": trace["decision_id"], "issue_id": trace["issue_id"]}
-        explanation = explain(trace)
-        if "catalog" in trace:
-            explanation["catalog"] = trace["catalog"]
-        return explanation
+            rendered = {**intelligence.explain(actor, trace["strategy_snapshot_id"]),
+                        "issue_id": trace["issue_id"]}
+        else:
+            rendered = explain(trace)
+            if "catalog" in trace:
+                rendered["catalog"] = trace["catalog"]
+        return build_explanation(trace, rendered, decision_id=data["decision_id"])
     if operation == "propose":
         return {"version": brain.propose(actor, **data)}
     if operation == "learning_proposal_read":
@@ -311,9 +317,7 @@ def main():
             raise PermissionError("service deployment must prove a company scope")
         if principal.get("company") != company:
             raise PermissionError("principal is not scoped to this deployment company")
-        request = json.load(sys.stdin)
-        if request["contract"] != CONTRACT:
-            raise ValueError("unsupported contract")
+        request = validate_request(json.load(sys.stdin))
         if not request["operation"].startswith("governance_"):
             authorize(args.directory, request["operation"], args.require_license, Brain._private)
         counter = None

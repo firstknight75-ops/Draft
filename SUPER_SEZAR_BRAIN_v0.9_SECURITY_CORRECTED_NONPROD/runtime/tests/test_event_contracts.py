@@ -338,7 +338,7 @@ class TypedEventContractTests(unittest.TestCase):
             conflict_relationships, conflict_approval["policy_version"], "context/v1")
         portfolio_definition = {"horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
                                  "decisions": decisions, "conflicts": [["A", "C"]],
-                                 "conflict_snapshot_id": conflict["version"],
+                                 "strategy_snapshot_id": None, "conflict_snapshot_id": conflict["version"],
                                  "attention_policy_version": "lexicographic-impact-loss-risk-urgency-dependency-confidence/v1",
                                  "context_version": "context/v1"}
         portfolio_approval = Portfolio(self.brain).approve_policy(
@@ -376,7 +376,7 @@ class TypedEventContractTests(unittest.TestCase):
         }
         scalar_definition = {"horizon": "2026-Q4", "unit": "IQD", "capacity": {"team": "2"},
                              "decisions": scalar_decisions, "conflicts": [["A", "C"]],
-                             "conflict_snapshot_id": conflict["version"],
+                             "strategy_snapshot_id": None, "conflict_snapshot_id": conflict["version"],
                              "attention_policy_version": "declared-attention/v1",
                              "context_version": "context/v1"}
         scalar_policy = Portfolio(self.brain).approve_policy(
@@ -718,6 +718,7 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(self.inbox.status("auditor", "data-waiter-1")["state"], "QUEUED")
 
     def test_context_revision_invalidates_only_matching_queued_entity_events(self):
+        self.publish_product("P-1")
         pending = self.envelope(
             event_id="pending-data-1", event_type="DataRequired",
             idempotency_key="pending-data-key",
@@ -729,7 +730,7 @@ class TypedEventContractTests(unittest.TestCase):
         changed = self.envelope(
             event_id="context-change-1", event_type="ContextVersionChanged",
             idempotency_key="context-change-key", actor_id="reviewer", priority=0,
-            payload={"dimension": "product_master", "revision": 1,
+            payload={"dimension": "product", "revision": 1,
                      "entity_type": "product", "entity_id": "P-1", "reason": "master corrected"}
         )
         self.inbox.enqueue_typed("reviewer", changed)
@@ -1047,7 +1048,10 @@ class TypedEventContractTests(unittest.TestCase):
         with patch.object(TypedEventHandlers, "execute", side_effect=ValueError("parent fails")):
             self.inbox.worker_process(
                 "auditor", claim["event_id"], claim["worker_id"], claim["lease_token"])
-        self.assertEqual(self.inbox.worker_claim("auditor", "causal-explicit-blocker", 30)["state"], "IDLE")
+        # The independent prerequisite is runnable; the child must remain blocked.
+        other_claim = self.inbox.worker_claim("auditor", "causal-explicit-blocker", 30)
+        self.assertEqual(other_claim["event_id"], "causal-explicit-other")
+        self.assertEqual(self.inbox.worker_claim("auditor", "idle-worker", 30)["state"], "IDLE")
         self.assertEqual(self.inbox.status("auditor", "causal-explicit-child")["state"], "BLOCKED")
         self.assertEqual(self.inbox.retry("auditor", "causal-explicit-parent")["state"], "QUEUED")
         claim = self.inbox.worker_claim("auditor", "causal-explicit-retry", 30)
@@ -1161,11 +1165,11 @@ class TypedEventContractTests(unittest.TestCase):
 
     def test_dependency_cycle_detection_includes_causal_predecessor_edges(self):
         parent = self.envelope(
-            event_id="mixed-cycle-parent", idempotency_key="mixed-cycle-parent-key",
+            event_id="mixed-cycle-parent", event_type="DataRequired", idempotency_key="mixed-cycle-parent-key",
             payload={"requirement_id": "REQ-MIXED-PARENT", "entity_type": "product",
                      "entity_id": "P-MIXED-PARENT", "evidence_kind": "demand_actual", "details": {}})
         child = self.envelope(
-            event_id="mixed-cycle-child", idempotency_key="mixed-cycle-child-key",
+            event_id="mixed-cycle-child", event_type="DataRequired", idempotency_key="mixed-cycle-child-key",
             causation_id="mixed-cycle-parent",
             payload={"requirement_id": "REQ-MIXED-CHILD", "entity_type": "product",
                      "entity_id": "P-MIXED-CHILD", "evidence_kind": "demand_actual", "details": {}})
@@ -1263,16 +1267,17 @@ class TypedEventContractTests(unittest.TestCase):
         self.assertEqual(self.inbox.status("auditor", "wake-dependent")["state"], "COMPLETED")
 
     def test_context_revision_query_returns_company_scoped_history(self):
+        self.publish_product("P-9")
         changed = self.envelope(
             event_id="context-history-1", event_type="ContextVersionChanged",
             idempotency_key="context-history-key", actor_id="reviewer",
-            payload={"dimension": "pricing", "revision": 1,
+            payload={"dimension": "product", "revision": 1,
                      "entity_type": "product", "entity_id": "P-9", "reason": "price changed"}
         )
         self.inbox.enqueue_typed("reviewer", changed)
         result = self.inbox.step("auditor")
         self.assertEqual(result["state"], "COMPLETED")
-        history = self.inbox.context_revision("auditor", "pricing", "product", "P-9")
+        history = self.inbox.context_revision("auditor", "product", "product", "P-9")
         self.assertEqual(len(history), 1)
         self.assertEqual(history[0]["revision"], 1)
 
@@ -1615,17 +1620,20 @@ class TypedEventContractTests(unittest.TestCase):
                                    "predecessor_id":None}[column], "forecast-event-1"))
 
 
-    def test_context_version_changed_is_notification_only_and_requires_active_publication(self):
+    def publish_product(self, product):
         from rc3.independent.context import EnterpriseContext
 
         context = EnterpriseContext(self.brain)
         created = context.create(
-            "operator", "A", "product", {"sku": "P-CONTEXT"},
-            entity_type="product", entity_id="P-CONTEXT",
+            "operator", "A", "product", {"sku": product},
+            entity_type="product", entity_id=product,
             expected_revision=0, reason="typed event fixture")
         context.approve("reviewer", "A", created["snapshot_id"], reason="independent review")
         context.publish("auditor", "A", created["snapshot_id"],
                         expected_active_revision=0, reason="publish fixture")
+
+    def test_context_version_changed_is_notification_only_and_requires_active_publication(self):
+        self.publish_product("P-CONTEXT")
         before = self.brain.db.one(
             "SELECT COUNT(*) AS n FROM context_revisions")["n"]
         event = self.envelope(
@@ -1698,7 +1706,7 @@ class TypedEventContractTests(unittest.TestCase):
              "demand_sd_daily": "demand_sd_daily", "lead_time_days": "lead_time_days"},
             "2026-12-13")["records"][0]["id"]
         arrived = self.envelope(
-            event_id="data-arrived-authority-denied",
+            event_id="data-arrived-authority-denied", idempotency_key="arrived-denied",
             event_type="DataArrived",
             payload={"requirement_id": "REQ-AUTH-1", "evidence_id": evidence,
                      "evidence_kind": "inventory"})

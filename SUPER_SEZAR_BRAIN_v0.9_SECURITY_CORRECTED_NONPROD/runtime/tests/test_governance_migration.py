@@ -55,10 +55,10 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_fresh_public_initialization_reaches_schema_17_and_keeps_legacy_table(self):
+    def test_fresh_public_initialization_reaches_schema_21_and_keeps_legacy_table(self):
         brain = Brain(self.directory, PRINCIPALS, initialize=True, company="ACME")
         try:
-            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 17)
+            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 21)
             legacy = {row["name"] for row in brain.db.all("PRAGMA table_info(governance_events)")}
             authorization = {
                 row["name"] for row in brain.db.all("PRAGMA table_info(governance_authorization_events)")
@@ -112,7 +112,7 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
             brain.db.close()
         reopened = Brain(self.directory, PRINCIPALS, initialize=True, company="ACME")
         try:
-            self.assertEqual(reopened.db.one("PRAGMA user_version")[0], 17)
+            self.assertEqual(reopened.db.one("PRAGMA user_version")[0], 21)
             self.assertEqual(reopened.db.one(
                 "SELECT COUNT(*) FROM governance_authorization_events"
             )[0], before)
@@ -124,7 +124,7 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
         create_schema_14(self.directory)
         brain = Brain(self.directory, PRINCIPALS, initialize=True, company="ACME")
         try:
-            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 17)
+            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 21)
             row = brain.db.one(
                 "SELECT id,company,issue_id,action,state FROM governance_events "
                 "WHERE id='legacy-workflow-event'"
@@ -199,7 +199,7 @@ class GovernanceMigrationNamespaceTests(unittest.TestCase):
                 "WHERE entity_type='AUTHORIZATION' AND state='DENIED'"
             )[0], 1)
             self.assertTrue(governance.verify_audit()["verified"])
-            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 17)
+            self.assertEqual(brain.db.one("PRAGMA user_version")[0], 21)
         finally:
             brain.db.close()
 

@@ -331,7 +331,7 @@ class IntelligenceV7(unittest.TestCase):
         self.assertEqual(self.call("workflow_step", "audit")["state"], "COMPLETED")
         failed = self.call("workflow_step", "audit")
         self.assertEqual((failed["event_id"], failed["state"], failed["priority"]), ("invalid", "FAILED", 0))
-        self.assertEqual(self.call("workflow_step", "audit")["state"], "BLOCKED")
+        self.assertEqual(self.brain.db.one("SELECT state FROM workflow_inbox WHERE event_id='dependent'")[0], "BLOCKED")
         self.assertEqual(self.call("workflow_step", "audit")["state"], "IDLE")
 
 

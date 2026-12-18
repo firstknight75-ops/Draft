@@ -1,0 +1,27 @@
+test_acknowledgement_replay (verification.test_release_security.NegativeAcceptance.test_acknowledgement_replay) ... ok
+test_checkpoint_truncation_and_substitution (verification.test_release_security.NegativeAcceptance.test_checkpoint_truncation_and_substitution) ... ok
+test_expired_authority_must_fail_closed (verification.test_release_security.NegativeAcceptance.test_expired_authority_must_fail_closed) ... ok
+test_expired_witness (verification.test_release_security.NegativeAcceptance.test_expired_witness) ... ok
+test_governed_branch_units_entities_learning_duplicate_events (verification.test_release_security.NegativeAcceptance.test_governed_branch_units_entities_learning_duplicate_events) ... ok
+test_invalid_signature (verification.test_release_security.NegativeAcceptance.test_invalid_signature) ... ok
+test_invalid_witness_key (verification.test_release_security.NegativeAcceptance.test_invalid_witness_key) ... ok
+test_key_rotation_pin_failure (verification.test_release_security.NegativeAcceptance.test_key_rotation_pin_failure) ... ok
+test_registered_witness_positive_control (verification.test_release_security.NegativeAcceptance.test_registered_witness_positive_control) ... ok
+test_revoked_authority_flag_must_fail_closed (verification.test_release_security.NegativeAcceptance.test_revoked_authority_flag_must_fail_closed) ... ok
+test_revoked_issuer_removed (verification.test_release_security.NegativeAcceptance.test_revoked_issuer_removed) ... ok
+test_revoked_witness (verification.test_release_security.NegativeAcceptance.test_revoked_witness) ... ok
+test_stale_execution_time (verification.test_release_security.NegativeAcceptance.test_stale_execution_time) ... ok
+test_tampered_signature_body (verification.test_release_security.NegativeAcceptance.test_tampered_signature_body) ... ok
+test_unauthorized_approval (verification.test_release_security.NegativeAcceptance.test_unauthorized_approval) ... ok
+test_unregistered_self_selected_witness_must_fail_closed (verification.test_release_security.NegativeAcceptance.test_unregistered_self_selected_witness_must_fail_closed) ... ok
+test_unsigned_execution (verification.test_release_security.NegativeAcceptance.test_unsigned_execution) ... ok
+test_valid_positive_control (verification.test_release_security.NegativeAcceptance.test_valid_positive_control) ... ok
+test_witness_rotation_old_key_removed (verification.test_release_security.NegativeAcceptance.test_witness_rotation_old_key_removed) ... ok
+test_wrong_company (verification.test_release_security.NegativeAcceptance.test_wrong_company) ... ok
+test_wrong_entity_decision_binding (verification.test_release_security.NegativeAcceptance.test_wrong_entity_decision_binding) ... ok
+test_wrong_phase_out_of_order (verification.test_release_security.NegativeAcceptance.test_wrong_phase_out_of_order) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 228.777s
+
+OK
