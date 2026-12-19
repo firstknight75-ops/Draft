@@ -657,7 +657,19 @@ class HandoffSubmitter:
             if not isinstance(event, dict):
                 raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
                                    "authoritative request event is malformed")
-            observed = self._event_details(event).get("correlation_id")
+            raw_details = event.get("details")
+            if isinstance(raw_details, str):
+                try:
+                    details = json.loads(raw_details)
+                except (TypeError, ValueError):
+                    raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                                       "authoritative event details are malformed") from None
+            else:
+                details = raw_details
+            if not isinstance(details, dict):
+                raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                                   "authoritative event details are malformed")
+            observed = details.get("correlation_id")
             if observed != expected:
                 raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
                                    "authoritative request events belong to another application")
@@ -722,7 +734,7 @@ class HandoffSubmitter:
                 and request_fingerprint != record["request_fingerprint"]):
             raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
                                "approval event request fingerprint does not match the operation")
-        if probe.get("state") == "APPROVED":
+        if probe.get("state") in {"APPROVED", "EXECUTED", "EXECUTION_FAILED"}:
             approved = [item for item in events
                         if isinstance(item, dict) and item.get("state") == "APPROVED"]
             if len(approved) != 1:

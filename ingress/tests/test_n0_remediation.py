@@ -114,6 +114,69 @@ class TwoApplicationAcceptanceTests(unittest.TestCase):
         self.assertIsNone(record["approval"])
         self.assertEqual(record["handoff_status"], "RECONCILIATION_REQUIRED")
 
+    def _terminal_events(self, app, pending, state, approved_mode):
+        """Build a terminal audit probe with a controlled approved transition."""
+        events = deepcopy(self._events(app, pending["request_id"]))
+        approved = next(event for event in events if event.get("state") == "APPROVED")
+        events = [event for event in events if event.get("state") != "APPROVED"]
+        terminal = deepcopy(approved)
+        terminal["state"] = state
+        if approved_mode == "missing":
+            approved_events = []
+        elif approved_mode == "duplicate":
+            approved_events = [deepcopy(approved), deepcopy(approved)]
+        elif approved_mode == "actor":
+            changed = deepcopy(approved)
+            changed["actor"] = "different-approved-actor"
+            approved_events = [changed]
+        elif approved_mode == "count":
+            changed = deepcopy(approved)
+            details = self._details(changed)
+            details["approval_count"] += 1
+            changed["details"] = (json.dumps(details)
+                                  if isinstance(changed.get("details"), str) else details)
+            approved_events = [changed]
+        elif approved_mode == "malformed":
+            changed = deepcopy(approved)
+            changed["details"] = "{not json"
+            approved_events = [changed]
+        else:
+            raise ValueError(f"unknown approved mode: {approved_mode}")
+        return events + approved_events + [terminal]
+
+    def _assert_invalid_terminal_recovery(self, app, raw, batch, pending, events):
+        """Require terminal probes to fail without authorization or execution."""
+        operations = []
+        original = app.client.requester_client.call
+
+        def fake_audit_call(actor, request, **options):
+            operation = request.get("operation")
+            operations.append(operation)
+            if operation == "governance_audit_read":
+                return {"contract": "brain.cli/v1", "ok": True,
+                        "result": {"events": deepcopy(events),
+                                   "integrity": {"verified": True}}}
+            if operation == "governance_execute":
+                raise AssertionError("execution occurred with incomplete transition evidence")
+            return original(actor, request, **options)
+
+        app.client.requester_client.call = fake_audit_call
+        try:
+            with self.assertRaises(OutcomeUnknownError) as caught:
+                app.reconcile(raw, batch)
+            self.assertEqual(caught.exception.code, "RECONCILIATION_REQUIRED")
+            with self.assertRaises(OutcomeUnknownError):
+                app.submit(raw, batch)
+        finally:
+            del app.client.requester_client.call
+        self.assertNotIn("governance_execute", operations)
+        record = app.client.registry.get(pending["submission_idempotency_key"])
+        self.assertEqual(record["handoff_status"], "RECONCILIATION_REQUIRED")
+        self.assertNotEqual(record["handoff_status"], "AUTHORIZED")
+        self.assertNotEqual(record["governance_status"], "APPROVED")
+        self.assertIsNone(record["approval"])
+        self.assertFalse(record["approval_outcome_known"])
+
     def test_01_independent_lifecycle_and_restart(self):
         a = self.fixture.apps["a"]
         b = self.fixture.apps["b"]
@@ -533,6 +596,62 @@ class TwoApplicationAcceptanceTests(unittest.TestCase):
                 break
         self._assert_invalid_recovery(app, raw, batch, pending, ambiguous,
                                       OutcomeUnknownError, "RECONCILIATION_REQUIRED")
+
+    def test_17_terminal_states_require_approved_transition(self):
+        """EXECUTED and EXECUTION_FAILED both require an APPROVED event."""
+        for state in ("EXECUTED", "EXECUTION_FAILED"):
+            with self.subTest(state=state):
+                app = self.fixture.apps["a"]
+                batch = f"n0-r1-final-missing-approved-{state.lower()}"
+                raw = app.build_batch(batch)
+                pending, _event, _details = self._commit_approval_with_lost_response(
+                    app, raw, batch, f"original approval before {state} transition")
+                events = self._terminal_events(app, pending, state, "missing")
+                self._assert_invalid_terminal_recovery(app, raw, batch, pending, events)
+
+    def test_18_terminal_states_reject_duplicate_approved_events(self):
+        for state in ("EXECUTED", "EXECUTION_FAILED"):
+            with self.subTest(state=state, approved_mode="duplicate"):
+                app = self.fixture.apps["a"]
+                batch = f"n0-r1-final-duplicate-approved-{state.lower()}"
+                raw = app.build_batch(batch)
+                pending, _event, _details = self._commit_approval_with_lost_response(
+                    app, raw, batch, "original approval before duplicate approved events")
+                events = self._terminal_events(app, pending, state, "duplicate")
+                self._assert_invalid_terminal_recovery(app, raw, batch, pending, events)
+
+    def test_19_terminal_states_reject_different_approved_actor(self):
+        for state in ("EXECUTED", "EXECUTION_FAILED"):
+            with self.subTest(state=state, approved_mode="actor"):
+                app = self.fixture.apps["a"]
+                batch = f"n0-r1-final-different-approved-actor-{state.lower()}"
+                raw = app.build_batch(batch)
+                pending, _event, _details = self._commit_approval_with_lost_response(
+                    app, raw, batch, "original approval before actor mismatch")
+                events = self._terminal_events(app, pending, state, "actor")
+                self._assert_invalid_terminal_recovery(app, raw, batch, pending, events)
+
+    def test_20_terminal_states_reject_different_approved_count(self):
+        for state in ("EXECUTED", "EXECUTION_FAILED"):
+            with self.subTest(state=state, approved_mode="count"):
+                app = self.fixture.apps["a"]
+                batch = f"n0-r1-final-different-approved-count-{state.lower()}"
+                raw = app.build_batch(batch)
+                pending, _event, _details = self._commit_approval_with_lost_response(
+                    app, raw, batch, "original approval before count mismatch")
+                events = self._terminal_events(app, pending, state, "count")
+                self._assert_invalid_terminal_recovery(app, raw, batch, pending, events)
+
+    def test_21_terminal_states_reject_malformed_approved_event(self):
+        for state in ("EXECUTED", "EXECUTION_FAILED"):
+            with self.subTest(state=state, approved_mode="malformed"):
+                app = self.fixture.apps["a"]
+                batch = f"n0-r1-final-malformed-approved-event-{state.lower()}"
+                raw = app.build_batch(batch)
+                pending, _event, _details = self._commit_approval_with_lost_response(
+                    app, raw, batch, "original approval before malformed approved event")
+                events = self._terminal_events(app, pending, state, "malformed")
+                self._assert_invalid_terminal_recovery(app, raw, batch, pending, events)
 
 
 class DurableIsolationTests(unittest.TestCase):
