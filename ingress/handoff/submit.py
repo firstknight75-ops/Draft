@@ -14,9 +14,11 @@ Brain governance audit has resolved it.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -108,6 +110,7 @@ class SubmissionRegistry(Protocol):
 
     def get(self, key: str) -> dict | None: ...
     def put(self, key: str, record: dict) -> None: ...
+    def find_by_request_id(self, request_id: str) -> tuple[str, dict] | None: ...
 
 
 class MemorySubmissionRegistry:
@@ -126,13 +129,39 @@ class MemorySubmissionRegistry:
         with self._lock:
             self._records[key] = deepcopy(record)
 
+    def find_by_request_id(self, request_id):
+        if not isinstance(request_id, str) or not request_id:
+            return None
+        with self._lock:
+            for key, value in self._records.items():
+                if value.get("request_id") == request_id:
+                    return key, deepcopy(value)
+        return None
+
 
 class JsonFileSubmissionRegistry:
-    """Restart-safe JSON journal written atomically with owner-only permissions."""
+    """Restart-safe JSON journal written atomically with owner-only permissions.
+
+    Every read and write is guarded by an advisory ``flock`` on a sidecar lock
+    file, so concurrent writers in separate processes serialize their
+    read-modify-write cycles instead of silently dropping each other's records.
+    """
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self._lock = RLock()
+        self._lock_path = self.path.with_name(self.path.name + ".lock")
+
+    @contextmanager
+    def _file_lock(self, *, exclusive: bool):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(self._lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
+            yield
+        finally:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+            os.close(descriptor)
 
     def _load(self) -> dict:
         try:
@@ -148,12 +177,21 @@ class JsonFileSubmissionRegistry:
         return raw.get("records", {})
 
     def get(self, key):
-        with self._lock:
+        with self._lock, self._file_lock(exclusive=False):
             value = self._load().get(key)
             return deepcopy(value) if value is not None else None
 
+    def find_by_request_id(self, request_id):
+        if not isinstance(request_id, str) or not request_id:
+            return None
+        with self._lock, self._file_lock(exclusive=False):
+            for key, value in self._load().items():
+                if isinstance(value, dict) and value.get("request_id") == request_id:
+                    return key, deepcopy(value)
+        return None
+
     def put(self, key, record):
-        with self._lock:
+        with self._lock, self._file_lock(exclusive=True):
             records = self._load()
             records[key] = deepcopy(record)
             payload = json.dumps({"contract": "sezar.submission-journal/v1", "records": records},
@@ -170,6 +208,14 @@ class JsonFileSubmissionRegistry:
                 temporary.unlink(missing_ok=True)
                 raise
             os.replace(temporary, self.path)
+            # Persist the rename itself so a crash cannot lose the committed record.
+            directory_descriptor = os.open(self.path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_descriptor)
+            except OSError:
+                pass
+            finally:
+                os.close(directory_descriptor)
 
 
 class HandoffSubmitter:
@@ -178,16 +224,36 @@ class HandoffSubmitter:
     Lifecycle vocabulary comes from ``lifecycle.STATUSES``. Approval is a real,
     independent Brain governance approval by a different principal; this class never
     approves with the requester's identity and never fabricates a Brain response.
+
+    Credential custody: when ``approver_client`` is supplied it must hold only the
+    approver's credential, so the requester's session never possesses the approval
+    token. Without it the legacy single-client layout is used (still with distinct
+    requester/approver principals — the Brain refuses self-approval regardless).
     """
 
     def __init__(self, client: BrainCliClient, *, requester: str, registry: SubmissionRegistry,
-                 approver: str | None = None, reconciler: str | None = None,
+                 approver: str | None = None, approver_client: BrainCliClient | None = None,
+                 reconciler: str | None = None,
                  audit: HashChainAuditLog | None = None, clock=None):
         if not isinstance(requester, str) or not requester:
             raise ValueError("a requester principal is required")
+        if approver is not None:
+            if not isinstance(approver, str) or not approver:
+                raise ValueError("approver must be a principal name")
+            if approver == requester:
+                raise ValueError("the requester principal can never be the approver")
+            if approver_client is not None:
+                tokens = getattr(approver_client, "tokens", None)
+                if not isinstance(tokens, Mapping) or approver not in tokens:
+                    raise ValueError("approver_client must hold the approver's credential")
+                if requester in tokens:
+                    raise ValueError("approver_client must not hold the requester's credential")
+        elif approver_client is not None:
+            raise ValueError("approver_client requires an approver principal")
         self.client = client
         self.requester = requester
         self.approver = approver
+        self.approver_client = approver_client
         self.reconciler = reconciler or approver
         self.registry = registry
         self.audit = audit or HashChainAuditLog()
@@ -279,18 +345,43 @@ class HandoffSubmitter:
             "updated_at": record.get("updated_at"),
         }
 
-    def _audit_state(self, request_id) -> dict:
-        """Read the authoritative governance audit for one request through the CLI."""
-        body = self.client.call(self.reconciler, {
-            "contract": "brain.cli/v1", "operation": "governance_audit_read",
-            "input": {"after_sequence": 0, "limit": 1000}})
-        result = body.get("result") or {}
-        events = [event for event in result.get("events", [])
-                  if event.get("entity_type") == "REQUEST" and event.get("entity_id") == request_id]
-        latest = events[-1] if events else None
+    def _audit_state(self, request_id, *, page_size=1000, max_pages=10000) -> dict:
+        """Read the authoritative governance audit for one request through the CLI.
+
+        Pages forward with ``after_sequence`` until the request's events are found
+        or the chain head is reached, so correctness never depends on the whole
+        audit fitting into a single page. Fails closed if pagination cannot
+        advance or the page budget is exhausted rather than guessing an outcome.
+        """
+        after_sequence = 0
+        matched: list[dict] = []
+        integrity = None
+        pages = 0
+        while True:
+            body = self.client.call(self.reconciler, {
+                "contract": "brain.cli/v1", "operation": "governance_audit_read",
+                "input": {"after_sequence": after_sequence, "limit": page_size}})
+            result = body.get("result") or {}
+            events = result.get("events") or []
+            integrity = result.get("integrity")
+            for event in events:
+                if event.get("entity_type") == "REQUEST" and event.get("entity_id") == request_id:
+                    matched.append(event)
+            if len(events) < page_size:
+                break
+            last_sequence = events[-1].get("sequence")
+            if not isinstance(last_sequence, int) or last_sequence <= after_sequence:
+                raise BrainCliError("governance audit pagination did not advance",
+                                    actor=self.reconciler, operation="governance_audit_read")
+            after_sequence = last_sequence
+            pages += 1
+            if pages >= max_pages:
+                raise BrainCliError("governance audit scan exceeded the page budget before reaching the chain head",
+                                    actor=self.reconciler, operation="governance_audit_read")
+        latest = matched[-1] if matched else None
         return {"state": latest.get("state") if latest else None,
-                "events": events,
-                "integrity": result.get("integrity")}
+                "events": matched,
+                "integrity": integrity}
 
     @staticmethod
     def _event_details(event) -> dict:
@@ -346,6 +437,61 @@ class HandoffSubmitter:
         return "FAILED"
 
     # ------------------------------------------------------------ public surface
+
+    def approve_request(self, request_id: str, *, reason: str) -> dict:
+        """Record an independent management approval for one pending request.
+
+        The approval is issued with the approver principal's credential — through
+        ``approver_client`` when separate custody is configured, so the requester's
+        session never possesses the approval token. The Brain independently refuses
+        any attempt by the requester to approve their own request. Idempotent when
+        the request is already APPROVED or the handoff already ACCEPTED.
+        """
+        if not isinstance(request_id, str) or not request_id:
+            raise HandoffError("SUBMISSION", "INVALID_REQUEST",
+                               "a governance request id is required")
+        if not isinstance(reason, str) or not reason.strip():
+            raise HandoffError("SUBMISSION", "APPROVAL_REASON_REQUIRED",
+                               "an approval reason is required")
+        if self.approver is None:
+            raise HandoffError("SUBMISSION", "APPROVER_NOT_CONFIGURED",
+                               "no approver principal is configured")
+        found = self.registry.find_by_request_id(request_id)
+        if found is None:
+            raise HandoffError("SUBMISSION", "UNKNOWN_SUBMISSION",
+                               "no submission record references this request")
+        key, record = found
+        scope = {"handoff_id": record.get("handoff_id"), "submission_idempotency_key": key}
+        governance = record.get("governance_status")
+        status = record.get("handoff_status")
+        if governance == "APPROVED" or status == "ACCEPTED":
+            return self._outcome(record, deduplicated=(status == "ACCEPTED"))
+        if status == "REJECTED" or governance == "REJECTED":
+            raise HandoffError("SUBMISSION", "HANDOFF_REJECTED",
+                               "the Brain rejected this handoff; a corrected new batch is required")
+        if governance != "PENDING_APPROVAL" or not record.get("request_id"):
+            raise HandoffError("SUBMISSION", "NOT_AWAITING_APPROVAL",
+                               "the submission is not awaiting approval")
+        client = self.approver_client or self.client
+        try:
+            body = client.call(self.approver, {
+                "contract": "brain.cli/v1", "operation": "governance_approve",
+                "input": {"request_id": request_id, "reason": reason}})
+        except BrainCliError as exc:
+            # A denial is a management decision; it never changes the lifecycle state.
+            record["brain_error"] = exc.error_type or type(exc).__name__
+            self._save(scope, record)
+            raise
+        result = body.get("result") or {}
+        record["approval"] = {"approver": self.approver, "reason": reason,
+                              "recorded_at": self._now(), "approval_count": result.get("approval_count")}
+        record["governance_status"] = result.get("status")
+        if record["governance_status"] == "APPROVED":
+            self._transition(record, "AUTHORIZED")
+            self._audit_event("HANDOFF_SUBMISSION_AUTHORIZED", scope, record=record,
+                              stage="AUTHORIZATION", code="INDEPENDENT_APPROVAL")
+        self._save(scope, record)
+        return self._outcome(record)
 
     def submit(self, artifact, *, approval_reason=None) -> dict:
         """Drive the handoff as far as the current state allows; idempotent by key.
@@ -421,25 +567,9 @@ class HandoffSubmitter:
             if approval_reason is None or self.approver is None:
                 self._save(artifact, record)
                 return self._outcome(record)
-            try:
-                body = self.client.call(self.approver, {
-                    "contract": "brain.cli/v1", "operation": "governance_approve",
-                    "input": {"request_id": record["request_id"], "reason": approval_reason}})
-            except BrainCliError as exc:
-                # A denial is a management decision; it never changes the lifecycle state.
-                record["brain_error"] = exc.error_type or type(exc).__name__
-                self._save(artifact, record)
-                raise
-            result = body.get("result") or {}
-            record["approval"] = {"approver": self.approver, "reason": approval_reason,
-                                  "recorded_at": self._now(), "approval_count": result.get("approval_count")}
-            record["governance_status"] = result.get("status")
-            if record["governance_status"] == "APPROVED":
-                self._transition(record, "AUTHORIZED")
-                self._audit_event("HANDOFF_SUBMISSION_AUTHORIZED", artifact, record=record,
-                                  stage="AUTHORIZATION", code="INDEPENDENT_APPROVAL")
-            self._save(artifact, record)
-            if record["governance_status"] != "APPROVED":
+            self.approve_request(record["request_id"], reason=approval_reason)
+            record = self.registry.get(key)
+            if record.get("governance_status") != "APPROVED":
                 return self._outcome(record)
             status = record["handoff_status"]
 

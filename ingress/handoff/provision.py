@@ -37,10 +37,30 @@ def _cli(client: BrainCliClient, actor: str, operation: str, payload: dict) -> d
     return body.get("result") or {}
 
 
-def audit_events(client: BrainCliClient, actor: str) -> list[dict]:
-    """Read the full governance authorization audit (chronological)."""
-    result = _cli(client, actor, "governance_audit_read", {"after_sequence": 0, "limit": 1000})
-    return list(result.get("events", []))
+def audit_events(client: BrainCliClient, actor: str, *, max_pages: int = 10000) -> list[dict]:
+    """Read the full governance authorization audit (chronological).
+
+    Pages with ``after_sequence`` until the chain head is reached so grant/policy
+    lookups cannot silently miss records past a single page; fails closed if
+    pagination cannot advance or the page budget is exhausted.
+    """
+    events: list[dict] = []
+    after_sequence = 0
+    pages = 0
+    while True:
+        result = _cli(client, actor, "governance_audit_read",
+                      {"after_sequence": after_sequence, "limit": 1000})
+        batch = list(result.get("events", []))
+        events.extend(batch)
+        if len(batch) < 1000:
+            return events
+        last_sequence = batch[-1].get("sequence")
+        if not isinstance(last_sequence, int) or last_sequence <= after_sequence:
+            raise ProvisioningError("governance audit pagination did not advance")
+        after_sequence = last_sequence
+        pages += 1
+        if pages >= max_pages:
+            raise ProvisioningError("governance audit scan exceeded the page budget")
 
 
 def policy_status(client: BrainCliClient, actor: str, policy_id: str, version: str) -> str | None:
