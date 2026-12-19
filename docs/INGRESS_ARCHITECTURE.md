@@ -71,7 +71,7 @@ The complete payload is parsed and checked before an envelope is returned: empty
 
 - SHA-256 establishes byte consistency only, not source authenticity, authorization, completeness of business facts or truth. Continue using the existing signed-export verification for sources that require cryptographic origin authentication.
 - Source authorization is currently an explicitly configured source-ID allowlist, not an identity provider or a new governed provisioning workflow. Deployment must protect source policy and the audit path.
-- The ingress package does not open a database, write Brain storage, invoke the Brain CLI, make decisions, create issues, execute work or learn. Accepted envelopes still require a separately reviewed handoff through existing authorization/governance/application controls.
+- The core `ingress` adapter/service layer does not open a database or write Brain storage. The current NONPROD `ingress.handoff` / `sezar.integration` layer invokes the official Brain CLI through `BrainCliClient` for the separately reviewed handoff; it does not bypass CLI validation, entitlement, governance, operator-role, company-scope, or `Brain.ingest` transaction controls. No production acceptance is implied.
 - For filesystem input, V1 rejects temporary-name patterns and symlinks and checks file identity/size/mtime before and after the read. This detects common partial-write cases, not every possible in-place write race or semantically truncated-but-valid file. Producers should use atomic rename/publication into a controlled directory.
 - No autonomous behavior or write-capable ERP/BI/database connection is implemented.
 

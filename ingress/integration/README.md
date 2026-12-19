@@ -24,7 +24,7 @@ Runtime prerequisites (verified in this repository):
 | Requirement | Value / notes |
 |---|---|
 | Python | 3.12.12 (as pinned by the Brain runtime) |
-| SQLite | **≥ 3.41** — the Brain needs `PRAGMA trusted_schema=OFF`. CPython 3.12.12 bundles 3.51.1 (sufficient). On hosts whose *system* SQLite is older (e.g. 3.40.1), install `pysqlite3==3.50.200` and the environment shim `zz_sezar_sqlite_shim.pth` + `sezar_sqlite_shim.py` on `sys.path` (the pattern used by `/tmp/sezar_venv` in this workspace). A wrong SQLite fails closed with `unsafe use of json_extract()` — fix the runtime, never the code. |
+| SQLite | **≥ 3.41** — the Brain needs `PRAGMA trusted_schema=OFF`. CPython 3.12.12 bundles 3.51.1 (sufficient). On hosts whose *system* SQLite is older (e.g. 3.40.1), install `pysqlite3==0.6.2` and activate the `zz_sezar_sqlite_shim.pth` + `sezar_sqlite_shim.py` shim for the interpreter used by `brain.python_executable`; the shim must alias `sqlite3` to `pysqlite3` (verified with SQLite 3.54.1 and the Brain JSON probe). A wrong SQLite fails closed with `unsafe use of json_extract()` — fix the runtime, never the code. |
 | Python deps (Brain CLI) | `jsonschema`, `cryptography` (Brain runtime `requirements.txt`) |
 | Official CLI | `SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime` must be importable as `rc3` from `brain.runtime_path` (the CLI runs with that directory as its cwd) |
 | Brain home (`brain.home`) | Private directory (`0700`, own account) containing `principals.json` and `deployment.json`; the Brain trust boundary refuses non-private storage (`TrustBoundaryError`) |

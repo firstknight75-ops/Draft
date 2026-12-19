@@ -156,8 +156,9 @@ closed by strengthening.
 - `ingress/integration/README.md` §1: Python 3.12.12; **SQLite ≥ 3.41**
   (`PRAGMA trusted_schema=OFF`), the CPython-bundled 3.51.1 case, and the
   documented fallback for hosts with system SQLite < 3.41
-  (`pysqlite3==3.50.200` + `zz_sezar_sqlite_shim.pth` environment shim — never
-  a code change); pinned Brain deps (`jsonschema`, `cryptography`); official CLI
+  (`pysqlite3==0.6.2` + the `zz_sezar_sqlite_shim.pth` / `sezar_sqlite_shim.py`
+  alias shim documented in README §1, verified with SQLite 3.54.1 — never a code
+  change); pinned Brain deps (`jsonschema`, `cryptography`); official CLI
   `runtime_path` requirement; **private `0700` brain home** (the Brain trust
   boundary rejects non-private storage with `TrustBoundaryError` — discovered
   and documented during this verification); `0600` token files with SHA-256
