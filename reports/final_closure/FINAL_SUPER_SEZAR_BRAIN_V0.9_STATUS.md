@@ -250,8 +250,13 @@ packaging metadata only; F01 fail-closed behavior and governance semantics
 are untouched (corroborated by the full regression and the unchanged mutation
 results).
 
-**Exact final HEAD commit:** recorded after the closing commit in §10 and in
-the final response.
+**Exact final HEAD commit:** the closure content commit is
+`e0e328dd3fb7f71b0fc2122d72ad8e8be20a4074` (parent
+`3ae39cb546b9e198d1a0d5f3e0a615d205aaa4dc`, pushed to
+`arena/2efeef3f-draft`, origin verified equal to local). The authoritative
+branch tip at delivery time (this documentation line's own commit or later)
+is stated in the final delivery response; `git log -1` on
+`arena/2efeef3f-draft` is the single source of truth.
 
 ## 10. Limitations
 
