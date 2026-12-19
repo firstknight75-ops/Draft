@@ -24,13 +24,124 @@ bundled SQLite 3.51.1 wording is historical/target context only, not fresh verif
 
 | Requirement | Value / notes |
 |---|---|
-| Python | **Fresh fallback verification:** CPython 3.11.2 with `pysqlite3==0.6.2` / SQLite 3.54.1. **CPython 3.12 wheel availability:** checked for `pysqlite3==0.6.2`; this is platform-specific wheel availability, not a CPython 3.12 runtime test. No CPython 3.12 runtime verification is claimed for this remediation. |
-| SQLite | **Brain source floor:** SQLite ≥ 3.31.0, plus the Brain JSON feature probe; the Brain sets `PRAGMA trusted_schema=OFF`. **Operational deployment guard:** SQLite ≥ 3.41. For hosts below the operational guard (e.g. system SQLite 3.40.1), install `pysqlite3==0.6.2` into the environment used by `brain.python_executable` and activate the `zz_sezar_sqlite_shim.pth` + `sezar_sqlite_shim.py` shim; the shim must alias `sqlite3` to `pysqlite3`. The CPython 3.11.2 fallback probe verified SQLite 3.54.1 and the Brain JSON probe. The old schema path can fail with `unsafe use of json_extract()` — fix the runtime, never the code. |
+| Python | **Fresh NONPROD startup-shim verification:** CPython 3.11.2 with `pysqlite3==0.6.2` / SQLite 3.54.1; normal `.pth` activation, the Brain JSON probe, `Rc3Database._validate_runtime`, and the official CLI path passed. **CPython 3.12 wheel availability:** checked for `pysqlite3==0.6.2`; this is platform-specific wheel availability, not a CPython 3.12 runtime test. No CPython 3.12 runtime verification is claimed. |
+| SQLite | **Brain source floor:** SQLite ≥ 3.31.0, plus the Brain JSON feature probe; `Rc3Database` sets `PRAGMA trusted_schema=OFF`. **Operational recommendation/guard:** SQLite ≥ 3.41, based on the observed system SQLite 3.40.1 schema-DDL failure (`unsafe use of json_extract()`); this is not a source-enforced minimum. For hosts below the operational recommendation, install `pysqlite3==0.6.2` into the environment used by `brain.python_executable` and activate the exact environment-local shim below. The old schema path can fail with `unsafe use of json_extract()` — fix the runtime, never the code. |
 | Python deps (Brain CLI) | `jsonschema`, `cryptography` (Brain runtime `requirements.txt`) |
 | Official CLI | `SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime` must be importable as `rc3` from `brain.runtime_path` (the CLI runs with that directory as its cwd) |
 | Brain home (`brain.home`) | Private directory (`0700`, own account) containing `principals.json` and `deployment.json`; the Brain trust boundary refuses non-private storage (`TrustBoundaryError`) |
 | Token files | One file per principal, mode `0600`, containing only the token (≥ 32 chars, trailing newline tolerated); the SHA-256 must match `principals.json` |
 | Mode | `NONPROD` only. This package makes no production-readiness claim. |
+
+### Exact SQLite startup-shim reproduction (NONPROD)
+
+The shim is environment-local setup tooling, not Brain runtime code and not part
+of the SDK wheel. Install both files into the `purelib` directory of the
+interpreter named by `brain.python_executable`. In the verified environment the
+location was `/tmp/sezar-final-shim-venv/lib/python3.11/site-packages`.
+
+```bash
+python3.11 -m venv /tmp/sezar-final-shim-venv
+/tmp/sezar-final-shim-venv/bin/python -m pip install \
+  pysqlite3==0.6.2 jsonschema==4.26.0 cryptography==50.0.0
+SITE="$(/tmp/sezar-final-shim-venv/bin/python -c \
+  'import sysconfig; print(sysconfig.get_path("purelib"))')"
+cat >"$SITE/zz_sezar_sqlite_shim.pth" <<'EOF'
+import sezar_sqlite_shim
+EOF
+cat >"$SITE/sezar_sqlite_shim.py" <<'EOF'
+"""Alias sqlite3 to pysqlite3 during normal Python startup."""
+import sys
+
+import pysqlite3
+
+sys.modules["sqlite3"] = pysqlite3
+EOF
+```
+
+The exact file contents are therefore:
+
+`zz_sezar_sqlite_shim.pth`:
+
+```text
+import sezar_sqlite_shim
+```
+
+`sezar_sqlite_shim.py`:
+
+```python
+"""Alias sqlite3 to pysqlite3 during normal Python startup."""
+import sys
+
+import pysqlite3
+
+sys.modules["sqlite3"] = pysqlite3
+```
+
+Start a **fresh** interpreter through normal Python startup; do not manually
+import or execute the shim in the probe:
+
+```bash
+cd SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime
+env -u PYTHONPATH /tmp/sezar-final-shim-venv/bin/python -B - <<'PY'
+import importlib.metadata
+import json
+import sqlite3
+import sys
+
+print("interpreter=" + sys.version.replace("\n", " "))
+print("executable=" + sys.executable)
+print("pysqlite3_distribution=" + importlib.metadata.version("pysqlite3"))
+print("sqlite3_module=" + sqlite3.__name__)
+print("sqlite3_file=" + str(sqlite3.__file__))
+print("sqlite_version=" + sqlite3.sqlite_version)
+print("sqlite_version_info=" + repr(sqlite3.sqlite_version_info))
+print("alias_is_pysqlite3=" + str(sqlite3 is sys.modules["pysqlite3"]))
+assert sqlite3 is sys.modules["pysqlite3"]
+assert sqlite3.sqlite_version_info >= (3, 31, 0)
+connection = sqlite3.connect(":memory:")
+connection.execute("PRAGMA trusted_schema = OFF")
+row = connection.execute(
+    "SELECT json_valid('{}'), json_extract('[1]', '$[0]'), "
+    "(SELECT value FROM json_each('[1]'))"
+).fetchone()
+print("brain_json_probe=" + json.dumps(row))
+assert tuple(row) == (1, 1, 1)
+from rc3.db import Rc3Database
+Rc3Database._validate_runtime(connection)
+print("Rc3Database._validate_runtime=PASS")
+connection.close()
+PY
+```
+
+Observed output (CPython 3.11.2, `pysqlite3==0.6.2`, SQLite 3.54.1):
+
+```text
+interpreter=3.11.2 (main, Apr  8 2026, 01:58:00) [GCC 12.2.0]
+executable=/tmp/sezar-final-shim-venv/bin/python
+pysqlite3_distribution=0.6.2
+sqlite3_module=pysqlite3
+sqlite3_file=/tmp/sezar-final-shim-venv/lib/python3.11/site-packages/pysqlite3/__init__.py
+sqlite_version=3.54.1
+sqlite_version_info=(3, 54, 1)
+alias_is_pysqlite3=True
+brain_json_probe=[1, 1, 1]
+Rc3Database._validate_runtime=PASS
+```
+
+Exercise the real CLI with the configured interpreter through the existing
+NONPROD readiness fixture (its configuration uses `sys.executable`, and its
+setup calls the public client's real `initialize()` and governance bootstrap):
+
+```bash
+cd /path/to/repository
+PYTHONDONTWRITEBYTECODE=1 /tmp/sezar-final-shim-venv/bin/python -B -m unittest \
+  ingress.tests.test_external_integration_readiness.ExternalIntegrationReadinessTests.test_01_submission_reaches_the_official_brain_cli -v
+```
+
+Observed result: **1 test, 9.143 s, OK**. A separate public-configuration probe
+also printed `configured_brain_python_executable=/tmp/sezar-final-shim-venv/bin/python`
+and `cli_response={"contract": "brain.cli/v1", "ok": true, "result":
+{"database": "ok", "mode": "NONPROD", "schema": 21}}`.
 
 Setup sequence for a fresh NONPROD environment:
 
@@ -61,7 +172,7 @@ client.provision_governance()  # ACTIVE ingest_csv policy + evidence.ingest gran
   "brain": {
     "home": "/path/to/brain-home",              // principals.json + deployment.json
     "runtime_path": ".../SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime",
-    "python_executable": "python3",             // interpreter with Brain deps + SQLite >= 3.41
+    "python_executable": "python3",             // Brain deps + operational SQLite recommendation >= 3.41
     "timeout_seconds": 120                      // per-CLI-call deadline
   },
   "source": {
@@ -97,7 +208,9 @@ Validation (fail-closed, before any Brain call): contract match, recursive
 unknown-key rejection and nested type/required-field checks for every
 configuration section, brain home/runtime existence, company ↔ `deployment.json`,
 principal ↔ `principals.json` + token SHA-256 match, profile existence, and
-**custody rules** —
+**custody rules**. An omitted optional `setup` section remains valid; an
+explicitly present `"setup": null` is rejected with `CONFIG_INVALID` during
+shape validation, before filesystem or Brain validation —
 
 - `CUSTODY_REQUESTER_IS_APPROVER` — requester and approver principals differ;
 - `CUSTODY_RECONCILER_IS_APPROVER` — approver token never lives in the
@@ -183,6 +296,7 @@ strings stable within a MAJOR.
 
 ```bash
 # from the repository root, with an interpreter meeting §1 prerequisites
+PYTHONPATH=. python -m unittest ingress.tests.test_integration_config_validation -v
 PYTHONPATH=. python -m unittest discover -s ingress/tests -t .        # whole ingress suite
 PYTHONPATH=. python -m unittest ingress.tests.test_external_integration_readiness -v
 ```

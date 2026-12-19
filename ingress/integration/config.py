@@ -132,8 +132,8 @@ def _validate_config_shape(data: dict) -> None:
 
     _require_str(data.get("registry_path"), "registry_path")
 
-    setup_data = data.get("setup")
-    if setup_data is not None:
+    if "setup" in data:
+        setup_data = data["setup"]
         setup = _section(
             setup_data, "setup",
             allowed={"author", "approver", "reason", "grantees", "policy_id",
@@ -441,8 +441,8 @@ class IntegrationConfig:
         registry_path = _resolve(base, _require_str(data.get("registry_path"), "registry_path"))
 
         setup = None
-        setup_data = data.get("setup")
-        if setup_data is not None:
+        if "setup" in data:
+            setup_data = data["setup"]
             if not isinstance(setup_data, dict):
                 raise ConfigurationError("CONFIG_INVALID", "setup must be an object")
             setup_author = _binding(setup_data.get("author"), "author", base, section="setup")

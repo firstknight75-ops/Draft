@@ -1,8 +1,11 @@
 # SUPER SEZAR — External Application Integration Readiness Report
 
-**Repository:** `firstknight75-ops/Draft` · **Base commit:** `0fbfcab4f877e9c0aa26ff0ae9b8431d8b23c194`
-**Environment:** NONPROD · **Session branch:** `arena/89ba8875-draft`
-**Verdict:** Integration capability delivered and demonstrated in NONPROD — **no production-readiness claim**.
+**Historical repository/base:** `firstknight75-ops/Draft` · `0fbfcab4f877e9c0aa26ff0ae9b8431d8b23c194`
+**Historical environment/branch:** NONPROD · `arena/89ba8875-draft`
+**Historical verdict:** Integration capability delivered and demonstrated in NONPROD — **no production-readiness claim**.
+
+**Current remediation (PR #19):** branch `arena/0ec63324-draft`; starting HEAD `278c56e6f50422ce0f740844b185b2174992c84a`; status **REMEDIATION COMPLETE — NONPROD — AWAITING FINAL INDEPENDENT ACCEPTANCE REVIEW**.
+**Current evidence boundary:** F-01/F-02/F-03 results below are historical unless explicitly marked current. Current F-04 startup-shim and CLI evidence is in `ingress/integration/README.md` §1 and the current PR verification record. Final HEAD and wheel identity are recorded in the PR description. No production authorization is granted.
 
 **Historical-report note:** the results below are the earlier report's evidence, not a fresh remediation run. The current remediation branch supersedes the thread-based F3 evidence with independent-OS-process tests; see the current PR for fresh commands and counts.
 
@@ -95,10 +98,12 @@ public integration method for v1 — the smallest safe and maintainable release.
 
 ## 3. Acceptance findings F1–F4 (work item 3)
 
-No governance or authorization control was weakened; all four findings were
-closed by strengthening.
+The F-01–F-03 entries below are **historical remediation evidence**, not current
+F-04 acceptance evidence. No governance or authorization control was weakened.
+Current F-04 status is stated separately in F-04-R2; no blanket F1–F4 closure is
+claimed.
 
-### F1 — pagination in `_audit_state` and reconciliation correctness — **RESOLVED**
+### F1 — pagination in `_audit_state` and reconciliation correctness — **HISTORICAL RESULT**
 
 - `HandoffSubmitter._audit_state` now pages forward with `after_sequence`
   (page_size 1000, budget 10 000 pages) until the request's events are found or
@@ -112,7 +117,7 @@ closed by strengthening.
   reads, latest `EXECUTED` on page 3 found) and the non-advancing-pagination
   guard.
 
-### F2 — separate custody of requester and approver credentials — **RESOLVED**
+### F2 — separate custody of requester and approver credentials — **HISTORICAL RESULT**
 
 - `HandoffSubmitter` accepts `approver_client`: approval is issued through a
   client that **must hold only the approver's credential** (fail-fast
@@ -135,7 +140,7 @@ closed by strengthening.
   real Brain with `PermissionError`, after which the separate-custody approver
   succeeds.
 
-### F3 — durable registry and concurrent-writer protection — **RESOLVED**
+### F3 — durable registry and concurrent-writer protection — **HISTORICAL RESULT; CURRENT PROCESS-BOUNDARY TESTS SUPERSEDED THREAD EVIDENCE**
 
 - Durability already existed (atomic `fsync` + `os.replace`, `0600`); added:
   **advisory `flock` on a sidecar lock file** (`LOCK_EX` for writes, `LOCK_SH`
@@ -151,22 +156,45 @@ closed by strengthening.
   process holds the sidecar exclusive lock. The current tests also reject lost,
   duplicate, truncated or corrupted records and verify `0600` permissions.
 
-### F-04-R1 — SQLite runtime prerequisite and deployment documentation — **REMEDIATED (NONPROD; awaiting independent re-review)**
+### F-04-R1 — SQLite runtime prerequisite and deployment documentation — **HISTORICAL / SUPERSEDED**
 
-- `ingress/integration/README.md` §1 now distinguishes:
-  - **Brain source floor:** SQLite ≥ 3.31.0, plus the Brain JSON feature probe and `PRAGMA trusted_schema=OFF`;
-  - **Operational deployment guard:** SQLite ≥ 3.41;
-  - **Fresh NONPROD fallback verification:** CPython 3.11.2 with `pysqlite3==0.6.2` / SQLite 3.54.1, including the documented alias shim and Brain JSON probe;
-  - **CPython 3.12 wheel availability:** checked for `pysqlite3==0.6.2`; no CPython 3.12 runtime verification is claimed for this remediation;
-  - **Historical/target wording:** the earlier CPython 3.12.12 / bundled SQLite 3.51.1 statement is preserved only as historical/target context, not as fresh verification.
-  The fallback for hosts below the operational guard uses the `zz_sezar_sqlite_shim.pth` / `sezar_sqlite_shim.py` alias shim for the interpreter used by `brain.python_executable`; no Brain code change is involved. Pinned Brain deps (`jsonschema`, `cryptography`); official CLI
-  `runtime_path` requirement; **private `0700` brain home** (the Brain trust
-  boundary rejects non-private storage with `TrustBoundaryError` — discovered
-  and documented during this verification); `0600` token files with SHA-256
-  pinning; NONPROD-only statement.
-- The same prerequisites are enforced fail-fast by `IntegrationConfig`
-  (home/runtime existence, principals/deployment readability, token hashes) so
-  a mis-provisioned environment fails at configuration load, not mid-flight.
+- This earlier entry is retained as history only. Its “awaiting independent
+  re-review” label is not the current PR status and is not acceptance evidence.
+- The earlier report distinguished a Brain source floor of SQLite ≥ 3.31.0 plus
+  the JSON feature probe and `PRAGMA trusted_schema=OFF` from an operational
+  deployment recommendation/guard of SQLite ≥ 3.41. The latter was motivated by
+  an observed SQLite 3.40.1 schema-DDL failure; it is not a source-enforced
+  minimum unless the Brain code explicitly enforces it.
+- The historical CPython 3.12.12 / bundled SQLite 3.51.1 statement remains only
+  as historical/target context. It is not fresh runtime verification.
+- The historical fallback used `zz_sezar_sqlite_shim.pth` /
+  `sezar_sqlite_shim.py` for the interpreter named by `brain.python_executable`;
+  no Brain source change was involved. Pinned Brain dependencies were
+  `jsonschema==4.26.0` and `cryptography==50.0.0`; the official CLI `runtime_path`
+  requirement, a private `0700` brain home, `0600` token files with SHA-256
+  pinning, and NONPROD-only operation remain relevant.
+- The same configuration prerequisites were described as fail-fast checks by
+  `IntegrationConfig` (home/runtime existence, principals/deployment readability,
+  token hashes), so a mis-provisioned environment fails at configuration load,
+  not mid-flight.
+
+### F-04-R2 — current startup-shim and configured-CLI evidence — **VERIFIED IN NONPROD**
+
+The current remediation uses a clean CPython 3.11.2 environment with
+`pysqlite3==0.6.2` (SQLite 3.54.1), `jsonschema==4.26.0`, and
+`cryptography==50.0.0`. Exact shim contents, installation location, commands,
+and output are recorded in `ingress/integration/README.md` §1. Normal Python
+startup/.pth processing was used; the shim was not manually imported or
+executed. A fresh interpreter probe verified that `import sqlite3` resolves to
+`pysqlite3`, the Brain JSON probe returned `[1, 1, 1]`, and
+`Rc3Database._validate_runtime` passed.
+
+The real Brain integration test and the public configured-SDK/CLI probe both
+returned NONPROD health with `database: "ok"` and `schema: 21` using
+`brain.python_executable=/tmp/sezar-final-shim-venv/bin/python`. The current
+focused readiness result is **1/1 OK**; the real-Brain integration result is
+**1/1 OK**. These are current NONPROD results, not production authorization or
+a claim about the unrun 448-test Brain suite.
 
 ## 4. Reusable integration package (work item 4)
 
@@ -196,36 +224,51 @@ synthetic app (`examples/external_app_client/synthetic_external_app.py`) drives
 the public package only, against a real NONPROD Brain home provisioned through
 the real CLI (`initialize` + four-eyes `provision_governance`). Nothing mocked.
 
-| # | Required check | Test | Result |
+**Earlier acceptance-report checklist (historical; not current remediation evidence):**
+
+| # | Required check | Test | Historical report entry |
 |---|---|---|---|
-| 1 | Submission reaches the official Brain CLI | `test_01` — verbatim `brain.cli/v1` response with `ok:true`, `status: EXECUTED`, audit `REQUESTED/APPROVED/EXECUTED` | **PASS** |
-| 2 | Invalid company context rejected | `test_02` — (a) config vs deployment → `BRAIN_COMPANY_MISMATCH`; (b) foreign payload rows → `COMPANY_SCOPE_MISMATCH` with **zero** governance requests created | **PASS** |
-| 3 | Unauthorized requests rejected | `test_03` — principal without `evidence.ingest` grant → `FAILED`/`PermissionError`, no request id, no receipt, no response | **PASS** |
-| 4 | Requester cannot approve own request | `test_04` — (a) custody config refusal; (b) real Brain `PermissionError` on self-approval, independent approver then succeeds | **PASS** |
-| 5 | Approved submissions execute correctly | `test_05` — `ACCEPTED`, `APPROVED`, approver `reviewer1`, receipt present, ≥2 attempts | **PASS** |
-| 6 | Retries do not duplicate execution | `test_06` — second identical submit `deduplicated:true`, identical attempts, exactly **1** `EXECUTED` audit event | **PASS** |
-| 7 | Reconciliation handles uncertain outcomes safely | `test_07` — lost reply *after* real execution → `OutcomeUnknownError` (key attached), blind retry refused, `reconcile()` → `ACCEPTED`, still exactly 1 `EXECUTED`, later submit deduplicated | **PASS** |
-| 8 | Audit evidence identifies the execution | `test_08` — `EXECUTED` event receipt equals the outcome's `execution_receipt`; `APPROVAL_RECORDED` by `reviewer1`; `REQUESTED` by `operator1` | **PASS** |
-| + | F1 pagination + guard | `test_09` | **PASS** |
+| 1 | Submission reaches the official Brain CLI | `test_01` — verbatim `brain.cli/v1` response with `ok:true`, `status: EXECUTED`, audit `REQUESTED/APPROVED/EXECUTED` | Historical PASS; not rerun as a current result |
+| 2 | Invalid company context rejected | `test_02` — (a) config vs deployment → `BRAIN_COMPANY_MISMATCH`; (b) foreign payload rows → `COMPANY_SCOPE_MISMATCH` with **zero** governance requests created | Historical PASS; not rerun as a current result |
+| 3 | Unauthorized requests rejected | `test_03` — principal without `evidence.ingest` grant → `FAILED`/`PermissionError`, no request id, no receipt, no response | Historical PASS; not rerun as a current result |
+| 4 | Requester cannot approve own request | `test_04` — (a) custody config refusal; (b) real Brain `PermissionError` on self-approval, independent approver then succeeds | Historical PASS; not rerun as a current result |
+| 5 | Approved submissions execute correctly | `test_05` — `ACCEPTED`, `APPROVED`, approver `reviewer1`, receipt present, ≥2 attempts | Historical PASS; not rerun as a current result |
+| 6 | Retries do not duplicate execution | `test_06` — second identical submit `deduplicated:true`, identical attempts, exactly **1** `EXECUTED` audit event | Historical PASS; not rerun as a current result |
+| 7 | Reconciliation handles uncertain outcomes safely | `test_07` — lost reply *after* real execution → `OutcomeUnknownError` (key attached), blind retry refused, `reconcile()` → `ACCEPTED`, still exactly 1 `EXECUTED`, later submit deduplicated | **Earlier run aborted during this test; no final passing count** |
+| 8 | Audit evidence identifies the execution | `test_08` — `EXECUTED` event receipt equals the outcome's `execution_receipt`; `APPROVAL_RECORDED` by `reviewer1`; `REQUESTED` by `operator1` | Historical PASS; not rerun as a current result |
+| + | F1 pagination + guard | `test_09` | Historical PASS; not rerun as a current result |
 | + | F3 journal concurrency | historical thread check superseded; current `test_10` + `test_10b` use independent OS processes | **SEE CURRENT PR** |
-| + | No-Brain-internals import rule | `test_11` | **PASS** |
-| + | Durable record readback | `test_12` | **PASS** |
+| + | No-Brain-internals import rule | `test_11` | Historical PASS; not rerun as a current result |
+| + | Durable record readback | `test_12` | Historical PASS; not rerun as a current result |
 
-**Historical test results (not rerun for the current remediation):**
+**Current remediation evidence (NONPROD; commands and logs are in the PR
+verification record and `ingress/integration/README.md` §1):**
 
-| Scope | Command (repo root) | Result |
+| Scope | Result |
+|---|---|
+| F-02 configuration validation | **8/8 OK**: omitted `setup` remains valid; explicit `"setup": null` fails early with `CONFIG_INVALID` |
+| Fresh startup-shim probe | **PASS**: CPython 3.11.2, `pysqlite3==0.6.2`, SQLite 3.54.1, `sqlite3_module=pysqlite3`, Brain JSON probe `[1, 1, 1]`, `Rc3Database._validate_runtime=PASS` |
+| Focused Brain SQLite requirements | **3/3 OK** from the Brain runtime directory; no Brain source change |
+| Public configured SDK/CLI probe | `ok: true`, NONPROD, database `ok`, schema `21` |
+| Focused public readiness test | **1/1 OK, 9.143 s** |
+| Real-Brain controlled-handoff integration | **1/1 OK, 11.836 s** |
+| Full Ingress suite | **79/79 OK, 60.168 s**; rerun for the shared configuration-loader change, including the new F-02 regression |
+
+The **historical 70/70 and 12/12 results below are retained only as earlier
+acceptance-report evidence**. They are not the current remediation counts and
+must not be quoted as such:
+
+| Historical scope | Historical command (repo root) | Historical result |
 |---|---|---|
-| New readiness suite | `PYTHONPATH=. python -m unittest ingress.tests.test_external_integration_readiness -v` | **12/12 OK, 26.9 s** |
-| Whole ingress suite (accepted baseline + new) | `PYTHONPATH=. python -m unittest discover -s ingress/tests -t .` | **70/70 OK, 56.5 s** (58 accepted + 12 new) |
+| Earlier new readiness suite | `PYTHONPATH=. python -m unittest ingress.tests.test_external_integration_readiness -v` | **12/12 OK, 26.9 s** |
+| Earlier whole Ingress suite | `PYTHONPATH=. python -m unittest discover -s ingress/tests -t .` | **70/70 OK, 56.5 s** (58 accepted + 12 new) |
 
-**Baseline preserved, not repeated (with reason):** the acceptance baselines
-(ingress 58/58, focused Brain 96/96, full Brain suite 448 OK / 1 skipped) stand
-unchanged. The full 31-minute Brain regression was **not** repeated because no
-Brain source file was modified in this task — the Brain was instead exercised
-live through dozens of real CLI invocations inside the 12 new end-to-end tests
-(and the 9 accepted handoff tests re-ran green within the 70). No test result
-above is claimed from logs of this task's earlier phases; all were produced by
-the commands shown.
+**Baseline preserved, not repeated (with reason):** the historical acceptance
+baselines (Ingress 58/58, focused Brain 96/96, full Brain suite 448 OK / 1
+skipped) were not used as current evidence. The full 448-test Brain regression
+was **not** rerun because no Brain source file was modified in this remediation.
+The earlier report's statement that dozens of CLI invocations occurred inside
+12 end-to-end tests is historical narrative, not a current test count.
 
 ## 6. Safety-boundary compliance
 
@@ -235,18 +278,25 @@ the commands shown.
   untouched remotely (`0fbfcab…` verified), transfer branch untouched
   (`80753c3…` verified); no merge, no PR, no force.
 - No production-readiness claim; NONPROD throughout.
-- Existing acceptance evidence preserved: `docs/CONTROLLED_HANDOFF_INTEGRATION_REPORT.md`
-  unmodified; Brain suite log `/tmp/brain_full_suite.log` unmodified; all
-  earlier audit/import artifacts untouched.
-- No governance, authorization or approval control weakened; F1–F4 closed by
-  strengthening (fail-closed pagination, split credential custody, journal
-  locking with current independent-process verification, enforced deployment
-  prerequisites).
-- Blocked items: none. No architectural decision or prerequisite prevented
-  implementation; no workaround was invented.
+- Historical acceptance evidence is retained with explicit historical labels;
+  `docs/CONTROLLED_HANDOFF_INTEGRATION_REPORT.md` now carries a note qualifying
+  its old SQLite wording. Brain suite log `/tmp/brain_full_suite.log` and earlier
+  audit/import artifacts were not used as current remediation evidence.
+- No governance, authorization or approval control was weakened. F-01–F-03 are
+  historical results; F-04-R2 has current NONPROD startup-shim and configured-CLI
+  evidence, but final independent acceptance remains pending.
+- Current blocked items: **none for the NONPROD remediation implementation**.
+  Final independent acceptance review is still required; this is not a production
+  authorization or a production-readiness claim.
 
 ## 7. Known NONPROD limitations (carried forward, not new)
 
+- No production authorization or production-readiness claim is made; final
+  independent acceptance review is still required.
+- The ingress JSONL audit sink is process-local and serializes writers only
+  within one process. It is separate from the sidecar-`flock` submission
+  journal; independent-process tests cover the journal, not cross-process
+  locking of the JSONL audit sink.
 - The submission journal's cross-process lock is POSIX `flock` (Linux/macOS);
   a Windows deployment would need an equivalent locking strategy.
 - F5/F6 from the acceptance review (informational: silent AWAITING when

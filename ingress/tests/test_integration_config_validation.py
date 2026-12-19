@@ -227,6 +227,17 @@ class IntegrationConfigValidationTests(unittest.TestCase):
             with self.subTest(path=path, value=value):
                 self._assert_invalid(self._changed(path, value))
 
+    def test_setup_omission_and_explicit_null_contract(self):
+        omitted = self._changed(("setup",), _DELETE)
+        self.assertIsNone(self._load(omitted).setup)
+
+        data = self._changed(("setup",), None)
+        data = self._changed_from(data, ("brain", "home"), str(self.root / "does-not-exist"))
+        with self.assertRaises(ConfigurationError) as caught:
+            self._load(data)
+        self.assertEqual(caught.exception.code, "CONFIG_INVALID")
+        self.assertIn("setup", caught.exception.message)
+
     def test_nested_shape_errors_precede_filesystem_errors(self):
         data = self._changed(("brain", "home"), str(self.root / "does-not-exist"))
         data = self._changed_from(data, ("brain", "typo"), True)
