@@ -1,0 +1,31 @@
+{
+  "review_section": "Gap A — authentic R2-IR A–L fixture (independent search)",
+  "search_performed_by": "independent reviewer, 2026-12-19",
+  "scope": [
+    "git fetch of all 44 origin heads (refs/heads/*) plus all refs/pull/1..18 head and merge refs",
+    "git rev-list --objects --all over the fully unshallowed object store (8498 objects after PR refs)",
+    "path/name pattern search: prompt-02i-ir, 02i-ir-review, review_harness, extra_probes, mutation_check, A_L_SCENARIO, *.bundle",
+    "GitHub releases API: 0 releases; refs/tags: none",
+    "GitHub Actions runs for arena/50c0e895-draft and engineering/super-sezar-brain-v0.9-acceptance-completion: none"
+  ],
+  "results": {
+    "authentic_bundle_upload_prompt_02i_ir_reports_zip_sha256_5f4c75a1": "ABSENT",
+    "authentic_bundle_upload_02i_ir_review_bundle_sha256_7e269bf5": "ABSENT",
+    "harness_review_harness_py_sha256_9059236c": "ABSENT",
+    "harness_extra_probes_py_sha256_f124989c": "ABSENT",
+    "harness_mutation_check_py_sha256_cfae2ce6": "ABSENT",
+    "only_match_found": "reports/prompt-02i-r3/A_L_SCENARIO_VALIDATION.csv (branch record at e7171c0 / engineering/prompt-02i-r3-design-and-test-closure) — an owner-authored status CSV, not the authentic fixture",
+    "branch_records_confirmed": [
+      "reports/prompt-02i-r3/A_L_SCENARIO_VALIDATION.csv (statuses: A,B,C,D,G,H,J,K,L PASS; F PARTIAL; E,I NOT TESTED)",
+      "reports/prompt-02i-r2/MULTI_CORRECTION_ADVERSARIAL_MATRIX.csv (statuses: A,C,D,J,K,L PASS; B,E,F,G,H,I NOT_TESTED)"
+    ],
+    "r3_report_quote_verified": "reports/prompt-02i-r3/R3_REMEDIATION_REPORT.md @ e7171c0: 'No independently hashed R2-IR A–L executable was recovered.' and REGRESSION_AND_COMPATIBILITY_REPORT.md: 'NOT_TESTED — AUTHENTIC HISTORICAL FIXTURE UNAVAILABLE.' — both quotes independently reproduced with git show."
+  },
+  "reconstructed_coverage_in_reviewed_tree": {
+    "covered_letters": ["A", "B", "C", "D", "E", "I", "J", "L"],
+    "not_covered_anywhere": ["F", "G", "H", "K"],
+    "labelling": "test module docstring and test names explicitly say 'Reconstructed ... (not authentic evidence)'; no fabricated authenticity claims found"
+  },
+  "conclusion": "NOT TESTED — authentic A–L fixture absent from every reachable object including PR refs and releases. No fabrication or substitution present. Whether this historical-evidence limitation is waived, and whether F/G/H/K coverage must be added, are product-owner decisions (see report section 11).",
+  "builder_evidence_compared": "reports/acceptance_completion/evidence/gap_a_authentic_al_search.json — findings corroborated by independent search; no contradiction found."
+}

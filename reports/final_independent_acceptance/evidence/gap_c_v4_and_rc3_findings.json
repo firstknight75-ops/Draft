@@ -1,0 +1,68 @@
+{
+  "review_section": "Gap C — V4 upgrade verification and RC3 overlay (independent findings)",
+  "v4": {
+    "archive": "SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING_V4.zip",
+    "located_at": "origin/acceptance/v4-evidence-verification (ebd57524b3b05a970cf402631401a7b483eff940)",
+    "sha256_independently_computed": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+    "expected_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+    "identity_matches": true,
+    "script": "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/verify_v4_upgrade.py",
+    "script_unchanged_f01_to_review_target": true,
+    "script_run_independent": {
+      "command": "/tmp/venv312rev/bin/python verification/verify_v4_upgrade.py /tmp/v4.zip --from-schema 4",
+      "result": "FAIL, exit 1, AssertionError at line 69: assert after['schema'] == 10",
+      "log": "evidence/v4/verify_v4_upgrade_script_run.log",
+      "matches_builder_evidence": "yes (same assertion, same failure mode as reports/acceptance_completion/evidence/v4_upgrade_script_run.log)"
+    },
+    "staleness_demonstrated": [
+      "runtime ships migrations through schema_v21.sql; current health --initialize returns schema 21 (independently observed)",
+      "second stale assertion expects repeat recommend checksum equal to the v4-era checksum; current engine.py unconditionally adds trace['confidence_assessment'] (D08), absent in the v4 runtime",
+      "packaged historical log evidence/verify_v4_upgrade.log records the script passing in the schema-7 era (schema_after 7)",
+      "git history shows this script class was historically maintained for schema expectations ('Update remaining verification schema expectations for v10', 04f55b9)"
+    ],
+    "manual_flow_independent_reproduction": {
+      "script": "reports/final_independent_acceptance/v4_manual_flow_review.py (reviewer-authored; packaged script NOT modified)",
+      "log": "evidence/v4/manual_flow_review.json",
+      "results": {
+        "schema_before": 4,
+        "schema_after": 21,
+        "historical_replay_equal": true,
+        "current_repeat_deterministic": true,
+        "prior_backup_schema": 4,
+        "backup_replay_equal": true,
+        "cross_version_checksum_equal_to_v4": false,
+        "current_trace_has_confidence_assessment": true,
+        "v4_trace_has_confidence_assessment": false,
+        "v4_checksum": "e7fdb7b5f123d2f0829e9b96ae623eb6f1aa33a0b40a4349f3e5f7aef14e5511",
+        "current_checksum": "ed5473b3022f156f70d12898c0fa35dceb47b26f7c633db222d559a6ed6fd577"
+      },
+      "note": "Checksum values are identical to the builder's v4_upgrade_manual_flow.json — deterministic independent reproduction under CPython 3.12.16."
+    },
+    "classification": "Verification-tool (contract) defect, not a product defect: the prescribed script FAILS as written; the intended migration / historical-replay / backup-recovery properties are independently established by the manual flow. A corrected verification contract (script and/or README claim at README.md:186) requires owner-authorized change control and has NOT been dispositioned."
+  },
+  "rc3_overlay": {
+    "expected_archive": "SUPER_SEZAR_RC3_PHASE1_2026-12-12_NONPROD_v3.zip",
+    "expected_sha256": "2ff5c711c986af010e79de51d63ac707f5150301deba39ba957d51f9cb20bdf9",
+    "pin_sources": [
+      "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/verify_overlay.sh line 10",
+      "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/provenance/BRAIN_V5_DELIVERY_MANIFEST.json legacy_reference_sha256"
+    ],
+    "independent_findings": {
+      "archive_present_in_history": "yes — blob 03d074641f77c3982726129a0f9101e43bef0113, added in 765709e (2026-12-12), deleted in b790e0c (2026-12-13), re-added in 59dbc96",
+      "archive_present_at_ref_tips": [
+        "origin/arena/rc3-historical-replay (903bf8cf...)",
+        "origin/evidence/rc3-historical-replay (59dbc96d...)"
+      ],
+      "sha256_of_available_copy": "ae084ffdfd5977a522f4351d64ab72b6b39f05828d5d8310e9932b27960ce188",
+      "size_bytes": 12233799,
+      "matches_pinned_sha256": false,
+      "overlay_gate_independent_run": {
+        "command": "sh verification/verify_overlay.sh /tmp/rc3_v3.zip",
+        "result": "exit 2 — 'The RC3 v3 SHA-256 does not match.'",
+        "log": "evidence/rc3/overlay_hash_gate_run.log"
+      }
+    },
+    "builder_evidence_correction": "reports/acceptance_completion/evidence/gap_c_historical_archives.json states the archive is 'absent from every ref and from all history' and 'present_in_any_ref: false'. This is INCORRECT as to repository history and two ref tips: an archive with the exact required filename IS present there. The substantive outcome is unchanged: the available copy does NOT satisfy the pinned SHA-256, so the exact pinned artifact remains unavailable and the overlay remains NOT TESTED without substituting an archive (which this review forbids).",
+    "classification": "NOT TESTED — exact pinned archive identity cannot be established from repository contents. Closing options require an owner decision: supply bytes hashing to 2ff5c711..., or authenticate the historical copy and authorize a pin change in a change-controlled update."
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "https_local_round_trip": "passed",
+  "https_redirect_rejected": "passed",
+  "external_provider": "not invoked",
+  "decisions": 200,
+  "median_ms": 1.915,
+  "p95_ms": 2.39,
+  "performance_scope": "serial local SQLite fixture; no SLA asserted"
+}

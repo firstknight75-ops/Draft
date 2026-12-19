@@ -1,0 +1,59 @@
+{
+  "review_section": "Post-closure independent review (67afc2e..d38814a) and acceptance-completion additions (d38814a..82b5680)",
+  "post_closure_diff": {
+    "commits": ["d38814a fix: close independent acceptance findings F1-F6 on the unified NONPROD candidate"],
+    "total_changed_paths": 52,
+    "product_subtree_paths": 11,
+    "report_paths": 40,
+    "delivery_zip": "SUPER_SEZAR_BRAIN_v0.9_UNIFIED_NONPROD.zip rebuilt (blob 831342c9...)"
+  },
+  "f1_mutation_harness": {
+    "harness_reviewed": "reports/unified/mutation_validation.py (378 lines)",
+    "isolated_execution": "shutil.copytree of runtime/ + contracts/ to a temp copy before mutation; py_compile gate; no writes to the product tree (independently read)",
+    "independent_reexecution": "13/13 DETECTED, detection_kind=behavioral, exit 0",
+    "field_level_match_with_frozen_evidence": "status, detection_kind, failures, errors, expected_detected_by identical for all 13 rows",
+    "verdict": "PASS"
+  },
+  "f6_dead_parameter": {
+    "ast_check_at_67afc2e": "args=[conn, report, transitions]; 'transitions' referenced in body: False; single caller with 3 positional args (line 1211)",
+    "ast_check_at_d38814a": "args=[conn, report]; single caller with 2 positional args",
+    "verdict": "PASS — provably behaviour-neutral removal"
+  },
+  "f2_al_labelling": {
+    "checks": "module docstring states authentic A–L unavailable and lists reconstructed coverage; renamed test test_authentic_* -> test_reconstructed_* with identical assertion body; no authenticity overclaim found",
+    "verdict": "PASS"
+  },
+  "f3_impacts_differences": {
+    "tests": ["test_malformed_same_company_review_event_fails_closed_without_calculations", "test_malformed_foreign_company_review_event_is_ignored"],
+    "both_passed_in_independent_440_run": true,
+    "verdict": "PASS"
+  },
+  "f4_counts": {
+    "independent_static_count": "40 modules / 440 def test_ methods",
+    "independent_dynamic_count": "440 discovered, 440 ran, 440 OK",
+    "docs_checked": "README.md:44 and COMPLETION_REPORT.md:30 state 440/40 with F01 baseline 417/39; manifest inventory.test_modules=40, tests.runtime_total=440, contracts_breakdown {7 schemas, 2 markdown}",
+    "verdict": "PASS"
+  },
+  "f5_lock": {
+    "lock_file": "verification/audit-test-requirements.lock.txt (9 entries)",
+    "independent_install": "--require-hashes SUCCESS, exact versions incl. pycparser==3.0 on CPython 3.12.16",
+    "verdict": "PASS — deviation finding closed by independent lock-exact reproduction (supersedes the recorded 3.11-era deviation; manifest lock_deviation field remains a historical closure-era record)"
+  },
+  "test_integrity": {
+    "test_module_growth_67af_to_frozen": "20 -> 23 def test_ (net +3 additions; no deletions)",
+    "removed_assertion_lines": ["self.assertEqual(receipt[\"request_sequence\"], state[\"sequence\"]) — replaced by the stronger two-request assertion on 'latest'"],
+    "renames": "test_authentic_a_b_c_d_sequential_and_stale_request -> test_reconstructed_a_b_c_d_sequential_and_stale_request (body assertion-identical)",
+    "concurrency_fixture_fix": "Barrier(2) added before racing review_impact; assertions unchanged (both results dicts equal; exactly 1 record_recalculation receipt)",
+    "conclusion": "no test weakening or deletion found; additions and strengthenings only"
+  },
+  "documentation_and_manifest": {
+    "sha256sums": "183/183 OK (re-verified)",
+    "manifest_counts": "consistent with independent counts",
+    "historical_note": "manifest tests.environment.lock_deviation still records the closure-era 3.11/pycparser-3.12 measurement; the acceptance-completion report supersedes it with the 3.12 lock-exact run — layered historical record, not a contradiction"
+  },
+  "acceptance_completion_additions": {
+    "scope": "d38814a..82b5680: 27 files, all under reports/acceptance_completion/",
+    "evidence_index_integrity": "all 26 indexed files independently re-hashed: 0 mismatches, 0 size mismatches",
+    "builder_evidence_error_found": "gap_c_historical_archives.json claims the RC3 v3 archive is absent from every ref and from all history; independent search shows the named archive exists in history and at two ref tips (hash ae084ffd... vs pin 2ff5c711...) — see gap_c_v4_and_rc3_findings.json. Material outcome (pinned artifact unavailable, NOT TESTED) unchanged."
+  }
+}

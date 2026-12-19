@@ -1,0 +1,35 @@
+{
+  "case_id": "bfd353c8-e274-4cd7-a1d0-46a27711ed6b",
+  "closed_case_required": true,
+  "unlinked_legacy_adoption_refused": true,
+  "baseline": "HOLD",
+  "after": "REPLENISH",
+  "approved_version": "14ee7871-c7cd-4f80-92c7-466e08da07f5",
+  "control": "HOLD",
+  "candidate_engine_executed": {
+    "passed": true,
+    "cases": [
+      {
+        "evidence_id": "a26ac8487a18fe4b7c6547bcdcf97c68c80b91895af61df1f52c1b7e2eb1d5bc",
+        "before": "HOLD",
+        "after": "REPLENISH",
+        "before_hash": "600c0df3d23012679a78aa6e7c4d19275500eb917919365241f59d64eaff13d0",
+        "after_hash": "2ac333b7d7642b157006c68accc36414f86b4110df124d464720f8f1f714098a",
+        "passed": true
+      },
+      {
+        "evidence_id": "34005de9ac64e5e87c85630fbb11c3856dcbec5aa3d2f1384598c9e0ec1820e4",
+        "before": "HOLD",
+        "after": "HOLD",
+        "before_hash": "ff3bdf5beefb8d2100e7296433de0a37ae00624d3e17001ec164f6f5ea623b5d",
+        "after_hash": "6d3f326033e1864367c1bab89f53d730764923f8cd81137a00cff601f173e9fa",
+        "passed": true
+      }
+    ]
+  },
+  "rollback": "HOLD",
+  "historical_trace_matches": true,
+  "rollback_digest_matches": true,
+  "before_point": 20.0,
+  "after_point": 35.656854
+}

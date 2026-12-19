@@ -1,0 +1,18 @@
+{
+  "reviewer": "independent final acceptance review (v4 manual flow)",
+  "archive_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+  "expected_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+  "python": "3.12.16",
+  "schema_before": 4,
+  "schema_after": 21,
+  "expected_current_schema": 21,
+  "historical_replay_equal": true,
+  "current_repeat_deterministic": true,
+  "cross_version_checksum_equal_to_v4": false,
+  "current_trace_has_confidence_assessment": true,
+  "v4_trace_has_confidence_assessment": false,
+  "prior_backup_schema": 4,
+  "backup_replay_equal": true,
+  "v4_checksum": "e7fdb7b5f123d2f0829e9b96ae623eb6f1aa33a0b40a4349f3e5f7aef14e5511",
+  "current_checksum": "ed5473b3022f156f70d12898c0fa35dceb47b26f7c633db222d559a6ed6fd577"
+}

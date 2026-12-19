@@ -1,0 +1,321 @@
+id,file,original_selector,recovered_selector,replacement,selector_matches,status,exit_code,detection_kind,expected_detected_by,detection_detail,detail
+M01_receipt_exact_compare,runtime/rc3/independent/reconciliation.py,"if not _manifest_matches(request, obj[""kind""], newer, correction_id):","if not _manifest_matches(conn, self.brain.company, request, obj[""kind""], newer, correction_id):",if False:,1,DETECTED,1,behavioral,tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt""], ""failed_tests"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_exact_comparison_failure_leaves_receipt_key_available"", ""tests.test_02i_unified_lineage_projection.ReconstructedScenarioTests.test_j_additional_unrelated_evidence_rejected""], ""failures"": 5}","st_sequence=latest[""sequence""], generation_sequence=generated[""sequence""],\n                               input_manifest_sha256=request[""input_manifest_sha256""])\n            self.brain.event(conn, actor, ""evidence_impact_review"", correction_id, details)\n            self.brain.event(conn, actor, ""evidence_request"", request_id, {""digest"": digest, ""result"": result})\n            return result\n'
+
+======================================================================
+FAIL: test_j_additional_unrelated_evidence_rejected (tests.test_02i_unified_lineage_projection.ReconstructedScenarioTests.test_j_additional_unrelated_evidence_rejected)
+J: an unrelated evidence id cannot be injected by a replacement calculation.
+----------------------------------------------------------------------
+ValueError: replacement output must be generated after the latest recalculation request
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File ""/tmp/tmp8sg9br9w/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 478, in test_j_additional_unrelated_evidence_rejected
+    with self.assertRaisesRegex(ValueError, ""exact authorized""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ""exact authorized"" does not match ""replacement output must be generated after the latest recalculation request""
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.635s
+
+FAILED (failures=6)"
+M02_generation_exact_compare,runtime/rc3/independent/reconciliation.py,"if not replacement or not _manifest_matches(details, kind, body, key[0]):","if not _manifest_matches(conn, brain.company, details, kind, body, row[""reference""]):",if False:,1,DETECTED,1,behavioral,tests.test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers""], ""failed_tests"": [""tests.test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_competing_manifests_and_identical_content_under_two_writers"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity""], ""failures"": 9}","-----------
+Traceback (most recent call last):
+  File ""/tmp/tmpbjotaik_/package/runtime/tests/test_02i_r_exact_inputs.py"", line 87, in test_nested_location_order_and_multiplicity
+    self.assertEqual(self.count(""recalculation_generated""), count)
+AssertionError: 5 != 4
+
+======================================================================
+FAIL: test_nested_location_order_and_multiplicity (tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) (name='reordered')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpbjotaik_/package/runtime/tests/test_02i_r_exact_inputs.py"", line 87, in test_nested_location_order_and_multiplicity
+    self.assertEqual(self.count(""recalculation_generated""), count)
+AssertionError: 6 != 5
+
+======================================================================
+FAIL: test_nested_location_order_and_multiplicity (tests.test_02i_r_exact_inputs.ExactInputs.test_nested_location_order_and_multiplicity) (name='other input')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpbjotaik_/package/runtime/tests/test_02i_r_exact_inputs.py"", line 87, in test_nested_location_order_and_multiplicity
+    self.assertEqual(self.count(""recalculation_generated""), count)
+AssertionError: 7 != 6
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.668s
+
+FAILED (failures=9)"
+M03_manifest_sha_in_proof,runtime/rc3/independent/reconciliation.py,"json.loads(row[""details""]).get(""input_manifest_sha256"") ==
+                                  request[""input_manifest_sha256""]), None)","if manifest_sha256 is not None and details.get(""input_manifest_sha256"") != manifest_sha256:",if False:,1,DETECTED,1,behavioral,tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_generation_receipt_rejects_manifest_mismatch_and_duplicates,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_generation_receipt_rejects_manifest_mismatch_and_duplicates"", ""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m03_proof_binds_stored_manifest_hash""], ""failed_tests"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_generation_receipt_rejects_manifest_mismatch_and_duplicates"", ""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m03_proof_binds_stored_manifest_hash""], ""failures"": 2}","======================
+FAIL: test_generation_receipt_rejects_manifest_mismatch_and_duplicates (tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_generation_receipt_rejects_manifest_mismatch_and_duplicates)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpga7dlu53/package/runtime/tests/test_02i_recalculation_lineage_r3.py"", line 71, in test_generation_receipt_rejects_manifest_mismatch_and_duplicates
+    with self.assertRaisesRegex(ValueError, ""manifest mismatch""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_m03_proof_binds_stored_manifest_hash (tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m03_proof_binds_stored_manifest_hash)
+M03: a generation receipt with a mismatched manifest digest is rejected.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpga7dlu53/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 259, in test_m03_proof_binds_stored_manifest_hash
+    with self.assertRaisesRegex(ValueError, ""manifest mismatch""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.776s
+
+FAILED (failures=2)"
+M04_manifest_self_hash,runtime/rc3/independent/reconciliation.py,"fingerprint(manifest) == details.get(""input_manifest_sha256"")","and fingerprint(manifest) == details.get(""input_manifest_sha256"")",and True,1,DETECTED,1,behavioral,tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m04_manifest_digest_field_must_match_its_manifest,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m04_manifest_digest_field_must_match_its_manifest""], ""failed_tests"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m04_manifest_digest_field_must_match_its_manifest""], ""failures"": 1}","ast_scope_preserves_measure_and_temporal_basis) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_snapshot_scope_rejects_malformed_or_incomplete_envelopes (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_rejects_malformed_or_incomplete_envelopes) ... ok
+
+======================================================================
+FAIL: test_m04_manifest_digest_field_must_match_its_manifest (tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m04_manifest_digest_field_must_match_its_manifest)
+M04 direct contract: a request whose manifest digest field is wrong cannot match.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmps8slb24v/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 342, in test_m04_manifest_digest_field_must_match_its_manifest
+    self.assertFalse(_manifest_matches(
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.870s
+
+FAILED (failures=1)"
+M05_manifest_identity_binding,runtime/rc3/independent/reconciliation.py,"manifest[""correction_id""] == correction_id and manifest[""object_id""] == details[""object_id""]","and manifest.get(""correction_id"") == correction_id
+            and manifest.get(""object_id"") == details.get(""object_id"")",and True,1,DETECTED,1,behavioral,tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m05_manifest_object_binding_must_match_request,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m05_manifest_object_binding_must_match_request""], ""failed_tests"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m05_manifest_object_binding_must_match_request""], ""failures"": 1}","ecast_scope_preserves_measure_and_temporal_basis) ... ok
+test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_snapshot_scope_rejects_malformed_or_incomplete_envelopes (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_rejects_malformed_or_incomplete_envelopes) ... ok
+
+======================================================================
+FAIL: test_m05_manifest_object_binding_must_match_request (tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m05_manifest_object_binding_must_match_request)
+M05 direct contract: a request naming a different object than its manifest cannot match.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmp2wxnfbs0/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 361, in test_m05_manifest_object_binding_must_match_request
+    self.assertFalse(_manifest_matches(
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.733s
+
+FAILED (failures=1)"
+M06_legacy_guard,runtime/rc3/independent/reconciliation.py,"if ""input_manifest"" not in request:","                if not isinstance(manifest, dict) or manifest.get(""lineage_version"") != 1:
+                    raise ValueError(""legacy recalculation request is unbound; reissue and calculate after the latest recalculation request"")","                if False:  # mutation: legacy guard disabled
+                    raise ValueError(""legacy recalculation request is unbound; reissue and calculate after the latest recalculation request"")",1,DETECTED,1,behavioral,tests.test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation,"{""artifact"": """", ""errors"": 1, ""expected_test_hits"": [""tests.test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation""], ""failed_tests"": [""tests.test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation""], ""failures"": 0}","alculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_snapshot_scope_rejects_malformed_or_incomplete_envelopes (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_rejects_malformed_or_incomplete_envelopes) ... ok
+
+======================================================================
+ERROR: test_legacy_request_requires_reissue_and_recalculation (tests.test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpnhwkvpuq/package/runtime/tests/test_02i_r_exact_inputs.py"", line 119, in test_legacy_request_requires_reissue_and_recalculation
+    self.review(correction, original, ""record_recalculation"", ""record"", output)
+  File ""/tmp/tmpnhwkvpuq/package/runtime/tests/test_02i_r_exact_inputs.py"", line 31, in review
+    return self.service.review_impact(""rev"", correction, key, original, action, ""AUTH"", output)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File ""/tmp/tmpnhwkvpuq/package/runtime/rc3/independent/reconciliation.py"", line 1280, in review_impact
+    if request[""replacement_evidence_id""] != replacement:
+       ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'replacement_evidence_id'
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.687s
+
+FAILED (errors=1)"
+M07_proof_request_sequence,runtime/rc3/independent/reconciliation.py,"json.loads(row[""details""]).get(""request_sequence"") == latest[""sequence""] and","and details[""request_sequence""] == request_sequence",and True,1,DETECTED,1,behavioral,tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m07_generation_receipt_is_bound_to_the_named_request_sequence,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m07_generation_receipt_is_bound_to_the_named_request_sequence""], ""failed_tests"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m07_generation_receipt_is_bound_to_the_named_request_sequence""], ""failures"": 1}","fferent_snapshot_dimensions_and_replays_correct_scope (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_snapshot_scope_rejects_malformed_or_incomplete_envelopes (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_rejects_malformed_or_incomplete_envelopes) ... ok
+
+======================================================================
+FAIL: test_m07_generation_receipt_is_bound_to_the_named_request_sequence (tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m07_generation_receipt_is_bound_to_the_named_request_sequence)
+M07 direct contract: a receipt bound to a later request does not satisfy an earlier one.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpg5gj_t3p/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 385, in test_m07_generation_receipt_is_bound_to_the_named_request_sequence
+    self.assertIsNone(_recalculation_generation_event(
+AssertionError: <sqlite3.Row object at 0x7f2c14e02d40> is not None
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.827s
+
+FAILED (failures=1)"
+M08_single_receipt,runtime/rc3/independent/reconciliation.py,"raise ValueError(""latest recalculation request already recorded"")","raise ValueError(""latest recalculation request already recorded"")",pass  # mutation: duplicate receipt allowed,1,DETECTED,1,behavioral,tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once""], ""failed_tests"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation"", ""tests.test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once""], ""failures"": 3}","""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation (tests.test_02i_recalculation_ordering.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpzrv180ba/package/runtime/tests/test_02i_recalculation_ordering.py"", line 85, in test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation
+    with self.assertRaisesRegex(ValueError, ""already recorded""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_simultaneous_registrations_accept_once (tests.test_02i_r_exact_inputs.ExactInputs.test_simultaneous_registrations_accept_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpzrv180ba/package/runtime/tests/test_02i_r_exact_inputs.py"", line 147, in test_simultaneous_registrations_accept_once
+    self.assertEqual(sum(isinstance(row, dict) for row in results), 1)
+AssertionError: 2 != 1
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.768s
+
+FAILED (failures=3)"
+M09_commit_inside_try,runtime/rc3/db.py,"                connection.execute(""COMMIT"")
+            except BaseException:","            try:
+                yield connection
+                if getattr(self._local, ""transaction_broken"", False):
+                    raise RuntimeError(""transaction was aborted after nested cleanup failure"")
+                if depth == 0:
+                    connection.execute(""COMMIT"")
+                else:
+                    connection.execute(f""RELEASE SAVEPOINT {savepoint}"")
+            except BaseException as error:
+                # Once cleanup has discarded the connection, the enclosing transaction
+                # is poisoned. Do not retry cleanup on the closed handle or reconnect.
+                if not getattr(self._local, ""transaction_broken"", False):
+                    self._rollback_or_discard(
+                        connection, error, None if depth == 0 else savepoint
+                    )
+                raise
+            finally:
+","            try:
+                yield connection
+                if getattr(self._local, ""transaction_broken"", False):
+                    raise RuntimeError(""transaction was aborted after nested cleanup failure"")
+                if depth != 0:
+                    connection.execute(f""RELEASE SAVEPOINT {savepoint}"")
+            except BaseException as error:
+                # Once cleanup has discarded the connection, the enclosing transaction
+                # is poisoned. Do not retry cleanup on the closed handle or reconnect.
+                if not getattr(self._local, ""transaction_broken"", False):
+                    self._rollback_or_discard(
+                        connection, error, None if depth == 0 else savepoint
+                    )
+                raise
+            else:
+                if depth == 0:
+                    connection.execute(""COMMIT"")
+            finally:
+",1,DETECTED,1,behavioral,tests.test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection,"{""artifact"": """", ""errors"": 1, ""expected_test_hits"": [""tests.test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection"", ""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock""], ""failed_tests"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection""], ""failures"": 1}"," ... ok
+
+======================================================================
+ERROR: test_failed_commit_and_rollback_discard_connection_and_release_lock (tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_failed_commit_and_rollback_discard_connection_and_release_lock)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpdibfe1vl/package/runtime/tests/test_02i_recalculation_lineage_r3.py"", line 323, in test_failed_commit_and_rollback_discard_connection_and_release_lock
+    self.assertIn(""Rollback failed"", caught.exception.__notes__[0])
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'DatabaseError' object has no attribute '__notes__'. Did you mean: '__ne__'?
+
+======================================================================
+FAIL: test_commit_failure_rolls_back_manifest_and_releases_connection (tests.test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpdibfe1vl/package/runtime/tests/test_02i_r_exact_inputs.py"", line 189, in test_commit_failure_rolls_back_manifest_and_releases_connection
+    self.assertFalse(conn.in_transaction)
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.787s
+
+FAILED (failures=1, errors=1)"
+M10_performance_sort,runtime/rc3/independent/reconciliation.py,"inputs[""evidence_ids""] = sorted(inputs[""evidence_ids""])","inputs[""evidence_ids""] = sorted(inputs[""evidence_ids""])",pass  # mutation: unsorted evidence,1,DETECTED,1,behavioral,tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m10_expected_inputs_normalizes_evidence_order,"{""artifact"": """", ""errors"": 1, ""expected_test_hits"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m10_expected_inputs_normalizes_evidence_order""], ""failed_tests"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_market_intelligence_producer_uses_exact_input_attestation"", ""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest"", ""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m10_expected_inputs_normalizes_evidence_order""], ""failures"": 2}","======================================================
+FAIL: test_m10_expected_inputs_normalizes_evidence_order (tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m10_expected_inputs_normalizes_evidence_order)
+M10: expected inputs normalize the persisted evidence collection order.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpngd5gn8f/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 401, in test_m10_expected_inputs_normalizes_evidence_order
+    self.assertEqual(expected[""inputs""][""evidence_ids""], [first, second])
+AssertionError: Lists differ: ['11111111111111111111111111111111111111111[88 chars]000'] != ['00000000000000000000000000000000000000000[88 chars]111']
+
+First differing element 0:
+'1111111111111111111111111111111111111111111111111111111111111111'
+'0000000000000000000000000000000000000000000000000000000000000000'
+
+- ['1111111111111111111111111111111111111111111111111111111111111111',
+-  '0000000000000000000000000000000000000000000000000000000000000000']
+? ^                                                                  ^
+
++ ['0000000000000000000000000000000000000000000000000000000000000000',
+? ^                                                                  ^
+
++  '1111111111111111111111111111111111111111111111111111111111111111']
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.734s
+
+FAILED (failures=3, errors=1)"
+M11_manifest_duplicate_refs,runtime/rc3/independent/reconciliation.py,"raise ValueError(""duplicate calculation evidence reference"")","raise ValueError(""duplicate calculation evidence reference"")",pass  # mutation: duplicates allowed,1,DETECTED,1,behavioral,tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m11_duplicate_calculation_evidence_reference_is_rejected,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m11_duplicate_calculation_evidence_reference_is_rejected""], ""failed_tests"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m11_duplicate_calculation_evidence_reference_is_rejected""], ""failures"": 1}","2h_recalculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_snapshot_scope_rejects_malformed_or_incomplete_envelopes (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_rejects_malformed_or_incomplete_envelopes) ... ok
+
+======================================================================
+FAIL: test_m11_duplicate_calculation_evidence_reference_is_rejected (tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m11_duplicate_calculation_evidence_reference_is_rejected)
+M11: the same evidence identity may not appear twice in one typed collection.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpq6kdljxb/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 268, in test_m11_duplicate_calculation_evidence_reference_is_rejected
+    with self.assertRaisesRegex(ValueError, ""duplicate calculation evidence reference""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.743s
+
+FAILED (failures=1)"
+M12_original_content_identity,runtime/rc3/independent/reconciliation.py,"raise ValueError(""original calculation content does not match its identity"")","raise ValueError(""original calculation content does not match its identity"")",pass  # mutation: identity not checked,1,DETECTED,1,behavioral,tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m12_tampered_stored_calculation_body_is_rejected,"{""artifact"": """", ""errors"": 0, ""expected_test_hits"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m12_tampered_stored_calculation_body_is_rejected""], ""failed_tests"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m12_tampered_stored_calculation_body_is_rejected""], ""failures"": 1}","alculation_scope.RecalculationScopeTests.test_record_recalculation_rejects_different_snapshot_dimensions_and_replays_correct_scope) ... ok
+test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_ignores_replaced_evidence_ids_but_preserves_dimensions) ... ok
+test_snapshot_scope_rejects_malformed_or_incomplete_envelopes (tests.test_02h_recalculation_scope.RecalculationScopeTests.test_snapshot_scope_rejects_malformed_or_incomplete_envelopes) ... ok
+
+======================================================================
+FAIL: test_m12_tampered_stored_calculation_body_is_rejected (tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m12_tampered_stored_calculation_body_is_rejected)
+M12: a stored calculation whose body no longer matches its id fails closed.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmp7hj52hk_/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 294, in test_m12_tampered_stored_calculation_body_is_rejected
+    with self.assertRaisesRegex(ValueError, ""original calculation content does not match its identity""):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.829s
+
+FAILED (failures=1)"
+M13_attest_latest_request_only,runtime/rc3/independent/reconciliation.py,"        if key in seen:
+            continue
+","        if object_id not in latest:
+            latest[object_id] = row[""sequence""]
+            requests.append((row, details))","        latest[object_id] = row[""sequence""]
+        requests.append((row, details))",1,DETECTED,1,behavioral,tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m13_attestation_is_bound_to_latest_request_per_object,"{""artifact"": """", ""errors"": 9, ""expected_test_hits"": [""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m13_attestation_is_bound_to_latest_request_per_object""], ""failed_tests"": [""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_later_correction_invalidates_new_receipt_for_prior_replacement"", ""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest"", ""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation"", ""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_receipt_replay_remains_idempotent_after_newer_request"", ""tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_two_forecast_corrections_preserve_all_calendar_inputs"", ""tests.test_02i_recalculation_ordering.RecalculationOrderingTests.test_newer_concurrent_request_invalidates_earlier_calculation"", ""tests.test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation"", ""tests.test_02i_unified_lineage_projection.ReconstructedScenarioTests.test_reconstructed_a_b_c_d_sequential_and_stale_request"", ""tests.test_02i_unified_lineage_projection.UnifiedLineageProjectionTests.test_projection_reports_active_and_superseded_versions_across_receipts"", ""tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m13_attestation_is_bound_to_latest_request_per_object""], ""failures"": 1}","ons_across_receipts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpwmrd5nws/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 91, in test_projection_reports_active_and_superseded_versions_across_receipts
+    self.service.review_impact(""rev"", key2, ""rec-2"", snapshot, ""record_recalculation"", ""AUTH"",
+  File ""/tmp/tmpwmrd5nws/package/runtime/rc3/independent/reconciliation.py"", line 1306, in review_impact
+    raise ValueError(""replacement output must be generated after the latest recalculation request"")
+ValueError: replacement output must be generated after the latest recalculation request
+
+======================================================================
+FAIL: test_m13_attestation_is_bound_to_latest_request_per_object (tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m13_attestation_is_bound_to_latest_request_per_object)
+M13: the generation attestation binds to the *latest* request for the object.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File ""/tmp/tmpwmrd5nws/package/runtime/tests/test_02i_unified_lineage_projection.py"", line 327, in test_m13_attestation_is_bound_to_latest_request_per_object
+    self.assertEqual(receipt[""request_sequence""], latest)
+AssertionError: 12 != 14
+
+----------------------------------------------------------------------
+Ran 76 tests in 2.765s
+
+FAILED (failures=1, errors=9)"

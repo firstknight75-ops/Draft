@@ -1,0 +1,2 @@
+The RC3 v3 SHA-256 does not match.
+overlay_exit=2 (2 = hash mismatch)

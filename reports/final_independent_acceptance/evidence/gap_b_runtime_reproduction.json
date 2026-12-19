@@ -1,0 +1,32 @@
+{
+  "review_section": "Gap B — runtime compatibility (independent reproduction)",
+  "interpreter_acquisition": {
+    "source": "npm @souther1/cpython-runtime-linux-x64@3.12.16 (registry.npmjs.org), inner tarball extracted",
+    "inner_tarball": "cpython-3.12.16+20261201-x86_64-unknown-linux-gnu-install_only.tar.gz",
+    "size_bytes": 68214832,
+    "sha256_independently_computed": "ed82eead6b80ced86c75b6c7ecaa204e2dc4cb5b780eea0475f68414595afe55",
+    "github_api_release_digest_independently_fetched": "sha256:ed82eead6b80ced86c75b6c7ecaa204e2dc4cb5b780eea0475f68414595afe55",
+    "matches_upstream": true,
+    "note": "Digest fetched independently from api.github.com (astral-sh/python-build-standalone release tag 20261201); matches builder's runtime312_archive_identity.json claim."
+  },
+  "environment": {
+    "python": "3.12.16 (main, Dec  1 2026, 15:53:36) [Clang 23.1.3 ]",
+    "sqlite": "3.54.1 (native to this CPython build; no shim; sys.path has no sqlshim)",
+    "platform": "Linux x86_64, glibc 2.36 (Debian 12)",
+    "venv": "/tmp/venv312rev (reviewer-created, outside the repository)",
+    "install": "pip install --require-hashes against SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/audit-test-requirements.lock.txt — SUCCESS for all 9 entries (pip verifies each downloaded artifact hash against the lock)",
+    "installed_exact": ["attrs==26.1.0", "cffi==2.1.1", "cryptography==50.0.0", "jsonschema==4.26.0", "jsonschema-specifications==2025.9.1", "pycparser==3.0", "referencing==0.37.0", "rpds-py==2026.9.1", "typing_extensions==4.16.0"],
+    "system_python_untouched": "/usr/bin/python3 remains 3.11.2"
+  },
+  "reproduced_results": {
+    "full_regression": {"tests": 440, "shards": [220, 220], "exit_codes": [0, 0], "duration_seconds": 989.252, "failures_errors": 0, "logs": "evidence/runtime312-repro/full/"},
+    "focused_closure_tests": "included in the 440-test run (test_malformed_same_company_review_event_fails_closed_without_calculations, test_malformed_foreign_company_review_event_is_ignored — both ok)",
+    "standalone_verifiers_7": "verify_runtime, verify_cli_learning, verify_forecast_cli, verify_workflow_cli, verify_management_effectiveness_cli, verify_signed_source_cli, verify_representative_integration — all exit 0 (logs evidence/runtime312-repro/verifiers/)",
+    "cli_contract": "PASS (120 operations), exit 0",
+    "release_security": "22 tests OK, 171.5 s, exit 0",
+    "schema_validation": "validated 7 JSON Schemas with jsonschema 4.26.0 on Python 3.12.16",
+    "mutation_validation": "13/13 DETECTED, detection_kind=behavioral, exit 0; per-mutation status/kind/failures/errors/expected_detected_by byte-for-field identical to the frozen evidence CSV (reports/acceptance_completion/evidence/runtime-312/mutation/mutation_results.csv)",
+    "sha256sums": "183/183 OK (see identity_and_integrity.json)"
+  },
+  "methodology_disclosure": "The first invocation of verify_runtime.py and test_release_security.py failed with ModuleNotFoundError because the reviewer omitted PYTHONPATH (rc3 / verification packages); both were re-run with PYTHONPATH=<pkg>:<pkg>/runtime:<pkg>/runtime/tests and passed. The product ships no wrapper that sets PYTHONPATH for these scripts; the documented environment for the verifiers is the package runtime path. No product file was modified."
+}

@@ -1,0 +1,10 @@
+{
+  "tests": 440,
+  "shards": 2,
+  "exit_codes": {
+    "0": 0,
+    "1": 0
+  },
+  "duration_seconds": 989.252,
+  "log_dir": "/home/user/Draft/reports/final_independent_acceptance/evidence/runtime312-repro/full"
+}

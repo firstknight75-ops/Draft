@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/verify_v4_upgrade.py", line 90, in <module>
+    print(json.dumps(verify(args.v4_zip, args.from_schema), indent=2))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/Draft/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/verify_v4_upgrade.py", line 69, in verify
+    assert after["schema"] == 10
+           ^^^^^^^^^^^^^^^^^^^^^
+AssertionError
