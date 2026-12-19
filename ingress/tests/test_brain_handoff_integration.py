@@ -8,8 +8,11 @@ contract, governance request, independent approval, governed execution through
 
 Nothing is mocked: principals, tokens, policies, grants, approvals and the ingest
 itself all run inside the real Brain runtime. Run with an interpreter that has the
-Brain's pinned dependencies (jsonschema, cryptography) and SQLite >= 3.41 for
-``trusted_schema=OFF`` (the pysqlite3 environment shim satisfies this).
+Brain's pinned dependencies (jsonschema, cryptography). The Brain source floor
+is SQLite >= 3.31.0 plus the JSON feature probe; SQLite >= 3.41 is an operational
+recommendation based on the observed 3.40.1 schema-DDL failure, not a
+source-enforced minimum (the pysqlite3 environment shim can satisfy the
+operational recommendation).
 """
 from __future__ import annotations
 

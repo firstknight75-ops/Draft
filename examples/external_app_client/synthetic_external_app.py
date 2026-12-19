@@ -1,7 +1,7 @@
 """Minimal synthetic external application: the SUPER SEZAR integration example.
 
 This is the "small synthetic external application client" used to demonstrate
-``sezar.integration/v1``. It imports **only** ``ingress.integration`` — never the
+``sezar.integration/v1``. It imports **only** ``sezar.integration`` — never the
 Brain, never ``rc3`` — exactly as a real external application would.
 
 Run as a script (NONPROD, after ``integration.config.json`` is prepared)::
@@ -20,7 +20,7 @@ import sys
 if __package__ in (None, ""):  # allow direct script execution from the repo
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from ingress.integration import IntegrationConfig, SezarIntegrationClient  # noqa: E402
+from sezar.integration import IntegrationConfig, SezarIntegrationClient  # noqa: E402
 
 AS_OF = "2026-01-31T23:59:00Z"
 PERIOD = {"start": "2026-01-01", "end": "2026-01-31", "as_of": "2026-01-31"}
@@ -58,10 +58,10 @@ class SyntheticExternalApplication:
         """Record the independent management approval (separate credential custody)."""
         return self.client.approve(request_id, reason=reason)
 
-    def reconcile(self, raw: bytes, batch_id: str) -> dict:
+    def reconcile(self, raw: bytes, batch_id: str, *, request_id: str | None = None) -> dict:
         """Resolve an uncertain outcome against the governance audit."""
         return self.client.reconcile(raw=raw, batch_id=batch_id, as_of_timestamp=AS_OF,
-                                     business_period=PERIOD)
+                                     business_period=PERIOD, request_id=request_id)
 
     def run_full_cycle(self, batch_id: str, *, raw: bytes | None = None,
                        approval_reason: str = "management approved the controlled handoff") -> dict:

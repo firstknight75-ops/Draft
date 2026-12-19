@@ -14,7 +14,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import json
+import math
+import os
 from pathlib import Path
+import stat
 import sys
 
 from .errors import ConfigurationError
@@ -30,6 +33,123 @@ def _require_str(value, name: str, *, max_length: int = 4096) -> str:
     return value
 
 
+def _section(value, path: str, *, allowed: set[str], required: tuple[str, ...] = ()) -> dict:
+    """Validate one configuration object before any filesystem access."""
+    if not isinstance(value, dict):
+        raise ConfigurationError("CONFIG_INVALID", f"{path} must be an object")
+    unknown = [key for key in value if key not in allowed]
+    if unknown:
+        names = ", ".join(sorted(str(key) for key in unknown))
+        raise ConfigurationError("CONFIG_INVALID", f"unknown configuration keys in {path}: {names}")
+    missing = [key for key in required if key not in value]
+    if missing:
+        raise ConfigurationError(
+            "CONFIG_INVALID", f"missing required keys in {path}: {', '.join(missing)}")
+    return value
+
+
+def _string_array(value, path: str, *, allow_empty: bool = False) -> tuple[str, ...]:
+    """Require a JSON-style array of non-empty strings, never a string/iterable coercion."""
+    if not isinstance(value, (list, tuple)):
+        raise ConfigurationError("CONFIG_INVALID", f"{path} must be an array of strings")
+    if not value and not allow_empty:
+        raise ConfigurationError("CONFIG_INVALID", f"{path} must not be empty")
+    return tuple(
+        _require_str(item, f"{path}[{index}]", max_length=256)
+        for index, item in enumerate(value)
+    )
+
+
+def _validate_binding_shape(data, path: str) -> None:
+    section = _section(
+        data, path, allowed={"principal", "token_file"},
+        required=("principal", "token_file"))
+    _require_str(section["principal"], f"{path}.principal", max_length=128)
+    _require_str(section["token_file"], f"{path}.token_file")
+
+
+def _validate_config_shape(data: dict) -> None:
+    """Recursively enforce the v1 configuration shape and reject unknown keys.
+
+    This pass deliberately runs before path existence, profile, principal and
+    token checks.  A malformed nested section therefore always produces the
+    established typed ``CONFIG_INVALID`` error rather than a filesystem error or
+    an accidental ``TypeError``.
+    """
+    brain = _section(
+        data.get("brain"), "brain",
+        allowed={"home", "runtime_path", "python_executable", "timeout_seconds"},
+        required=("home", "runtime_path"))
+    _require_str(brain["home"], "brain.home")
+    _require_str(brain["runtime_path"], "brain.runtime_path")
+    if "python_executable" in brain:
+        _require_str(brain["python_executable"], "brain.python_executable")
+    if "timeout_seconds" in brain:
+        timeout = brain["timeout_seconds"]
+        try:
+            valid_timeout = (not isinstance(timeout, bool)
+                             and isinstance(timeout, (int, float))
+                             and math.isfinite(timeout) and timeout > 0)
+        except (OverflowError, ValueError):
+            valid_timeout = False
+        if not valid_timeout:
+            raise ConfigurationError(
+                "CONFIG_INVALID", "brain.timeout_seconds must be a positive finite number")
+
+    source = _section(
+        data.get("source"), "source", allowed={
+            "source_id", "source_types", "schema_versions", "required_fields"},
+        required=("source_id",))
+    _require_str(source["source_id"], "source.source_id", max_length=128)
+    for key in ("source_types", "schema_versions", "required_fields"):
+        if key in source:
+            _string_array(source[key], f"source.{key}")
+
+    binding = _section(
+        data.get("binding"), "binding",
+        allowed={"company_id", "profile_name", "owner_policy", "requested_by"},
+        required=("company_id", "profile_name", "owner_policy", "requested_by"))
+    _require_str(binding["company_id"], "binding.company_id", max_length=128)
+    _require_str(binding["profile_name"], "binding.profile_name", max_length=128)
+    _require_str(binding["requested_by"], "binding.requested_by", max_length=128)
+    policy = _section(
+        binding["owner_policy"], "binding.owner_policy",
+        allowed={"policy_id", "mode", "authorized_by", "approval_reference", "expires_at",
+                 "evidence_types", "issuer_ids"},
+        required=("policy_id", "mode", "authorized_by", "approval_reference", "expires_at",
+                  "evidence_types"))
+    for key, maximum in (("policy_id", 128), ("mode", 64), ("authorized_by", 128),
+                         ("approval_reference", 256), ("expires_at", 64)):
+        _require_str(policy[key], f"binding.owner_policy.{key}", max_length=maximum)
+    _string_array(policy["evidence_types"], "binding.owner_policy.evidence_types")
+    if "issuer_ids" in policy:
+        _string_array(policy["issuer_ids"], "binding.owner_policy.issuer_ids", allow_empty=True)
+
+    credentials = _section(
+        data.get("credentials"), "credentials",
+        allowed={"requester", "approver", "reconciler"},
+        required=("requester", "approver", "reconciler"))
+    for name in ("requester", "approver", "reconciler"):
+        _validate_binding_shape(credentials[name], f"credentials.{name}")
+
+    _require_str(data.get("registry_path"), "registry_path")
+
+    if "setup" in data:
+        setup_data = data["setup"]
+        setup = _section(
+            setup_data, "setup",
+            allowed={"author", "approver", "reason", "grantees", "policy_id",
+                     "policy_version", "permission"},
+            required=("author", "approver", "reason", "grantees"))
+        _validate_binding_shape(setup["author"], "setup.author")
+        _validate_binding_shape(setup["approver"], "setup.approver")
+        _require_str(setup["reason"], "setup.reason", max_length=256)
+        _string_array(setup["grantees"], "setup.grantees")
+        for key, maximum in (("policy_id", 128), ("policy_version", 64), ("permission", 128)):
+            if key in setup:
+                _require_str(setup[key], f"setup.{key}", max_length=maximum)
+
+
 def _resolve(base: Path, value: str) -> str:
     path = Path(value).expanduser()
     if not path.is_absolute():
@@ -37,10 +157,43 @@ def _resolve(base: Path, value: str) -> str:
     return str(path)
 
 
+def _token_platform() -> str:
+    """Indirection for platform-specific custody tests and supported hosts."""
+    return os.name
+
+
 def _read_token(path: str, name: str) -> str:
+    """Read a token only after enforcing its custody and documented mode.
+
+    POSIX token files must be regular, non-symlink files with exactly mode
+    ``0600``.  The function never chmods a file: an unsafe mode is a hard
+    configuration error and the caller must correct custody explicitly.  Non-POSIX
+    hosts do not have the required POSIX mode bits; this SDK fails closed rather
+    than claiming that an ACL is equivalent to the documented ``0600`` contract.
+    """
+    token_path = Path(path)
     try:
-        token = Path(path).read_text(encoding="utf-8").strip()
+        info = token_path.lstat()
+    except FileNotFoundError as exc:
+        raise ConfigurationError("CREDENTIAL_UNREADABLE",
+                                 f"{name} token file cannot be read") from exc
     except OSError as exc:
+        raise ConfigurationError("CREDENTIAL_UNREADABLE",
+                                 f"{name} token file cannot be inspected") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise ConfigurationError("TOKEN_FILE_UNSAFE",
+                                 f"{name} token file must be a regular non-symlink file")
+    if _token_platform() != "posix":
+        raise ConfigurationError(
+            "TOKEN_FILE_PERMISSIONS_UNSUPPORTED",
+            f"{name} token file requires a verified POSIX 0600 mode; this platform's ACLs are not assumed")
+    if stat.S_IMODE(info.st_mode) != 0o600:
+        raise ConfigurationError(
+            "TOKEN_FILE_PERMISSIONS_UNSAFE",
+            f"{name} token file must have mode 0600; permissions were not changed")
+    try:
+        token = token_path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError) as exc:
         raise ConfigurationError("CREDENTIAL_UNREADABLE",
                                  f"{name} token file cannot be read") from exc
     if len(token) < 32:
@@ -133,11 +286,11 @@ class SetupConfig:
     permission: str = "evidence.ingest"
 
 
-def _binding(data: dict, name: str, base: Path) -> PrincipalBinding:
-    if not isinstance(data, dict):
-        raise ConfigurationError("CONFIG_INVALID", f"credentials.{name} must be an object")
-    principal = _require_str(data.get("principal"), f"credentials.{name}.principal", max_length=128)
-    token_file = _resolve(base, _require_str(data.get("token_file"), f"credentials.{name}.token_file"))
+def _binding(data: dict, name: str, base: Path, *, section: str = "credentials") -> PrincipalBinding:
+    path = f"{section}.{name}"
+    _validate_binding_shape(data, path)
+    principal = _require_str(data.get("principal"), f"{path}.principal", max_length=128)
+    token_file = _resolve(base, _require_str(data.get("token_file"), f"{path}.token_file"))
     return PrincipalBinding(principal=principal, token_file=token_file)
 
 
@@ -200,6 +353,68 @@ class IntegrationConfig:
     registry_path: str
     setup: SetupConfig | None = None
     contract: str = CONFIG_CONTRACT
+    # Optional for backward-compatible v1 configuration loading.  Omission
+    # derives a stable identity from the existing deployment/source/principal
+    # binding; independent applications should still supply an explicit ID.
+    application_id: str | None = None
+
+    def _application_identity_material(self) -> dict:
+        owner = self.binding.owner_policy
+        return {
+            "contract": "sezar.application-binding/v1",
+            "brain_home": str(Path(self.brain.home).resolve()),
+            "company_id": self.binding.company_id,
+            "source": {
+                "source_id": self.source.source_id,
+                "source_types": list(self.source.source_types),
+                "schema_versions": list(self.source.schema_versions),
+                "required_fields": list(self.source.required_fields),
+            },
+            "profile_name": self.binding.profile_name,
+            "requested_by": self.binding.requested_by,
+            "owner_policy": {
+                "policy_id": owner.policy_id,
+                "mode": owner.mode,
+                "authorized_by": owner.authorized_by,
+                "approval_reference": owner.approval_reference,
+                "expires_at": owner.expires_at,
+                "evidence_types": list(owner.evidence_types),
+                "issuer_ids": list(owner.issuer_ids),
+            },
+            "principals": {
+                "requester": self.credentials.requester.principal,
+                "approver": self.credentials.approver.principal,
+                "reconciler": self.credentials.reconciler.principal,
+            },
+        }
+
+    @staticmethod
+    def _binding_digest(material: dict) -> str:
+        return hashlib.sha256(json.dumps(
+            material, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+    @property
+    def resolved_application_id(self) -> str:
+        """Return the explicit ID or a stable legacy-configuration identity."""
+        if self.application_id is not None:
+            return self.application_id
+        return "derived-" + self._binding_digest(self._application_identity_material())
+
+    @property
+    def application_binding(self) -> str:
+        """Immutable authorization binding for this application configuration.
+
+        The explicit ID (or deterministic legacy-derived ID) is stable across
+        restarts.  The binding additionally pins the Brain deployment and
+        authorization/credential principals, so a changed source, company,
+        policy, or approver cannot silently inherit an existing application's
+        durable records.  Token values and token hashes are deliberately
+        excluded: deliberate credential reconstruction remains governed by the
+        pinned-hash checks, not by automatic rotation.
+        """
+        material = self._application_identity_material()
+        material["application_id"] = self.resolved_application_id
+        return self._binding_digest(material)
 
     # -------------------------------------------------------------- construction
 
@@ -225,10 +440,17 @@ class IntegrationConfig:
             raise ConfigurationError("CONFIG_CONTRACT",
                                      f"configuration contract must be {CONFIG_CONTRACT}")
         unknown = set(data) - {"contract", "brain", "source", "binding", "credentials",
-                               "registry_path", "setup"}
+                               "registry_path", "setup", "application_id"}
         if unknown:
-            raise ConfigurationError("CONFIG_INVALID",
-                                     "unknown configuration keys: " + ", ".join(sorted(unknown)))
+            raise ConfigurationError(
+                "CONFIG_INVALID",
+                "unknown configuration keys: " + ", ".join(sorted(str(key) for key in unknown)))
+        _validate_config_shape(data)
+        application_id = None
+        if "application_id" in data:
+            application_id = _require_str(data.get("application_id"), "application_id", max_length=128)
+            if any(ord(char) < 32 for char in application_id):
+                raise ConfigurationError("CONFIG_INVALID", "application_id contains control characters")
 
         brain = data.get("brain")
         if not isinstance(brain, dict):
@@ -321,12 +543,12 @@ class IntegrationConfig:
         registry_path = _resolve(base, _require_str(data.get("registry_path"), "registry_path"))
 
         setup = None
-        setup_data = data.get("setup")
-        if setup_data is not None:
+        if "setup" in data:
+            setup_data = data["setup"]
             if not isinstance(setup_data, dict):
                 raise ConfigurationError("CONFIG_INVALID", "setup must be an object")
-            setup_author = _binding(setup_data.get("author"), "setup.author", base)
-            setup_approver = _binding(setup_data.get("approver"), "setup.approver", base)
+            setup_author = _binding(setup_data.get("author"), "author", base, section="setup")
+            setup_approver = _binding(setup_data.get("approver"), "approver", base, section="setup")
             if setup_author.principal == setup_approver.principal:
                 raise ConfigurationError("CUSTODY_SETUP_FOUR_EYES",
                                          "setup author and approver must be different principals")
@@ -375,4 +597,4 @@ class IntegrationConfig:
                                         owner_policy=owner_policy, requested_by=requested_by),
                   credentials=CredentialsConfig(requester=requester, approver=approver,
                                                 reconciler=reconciler),
-                  registry_path=registry_path, setup=setup)
+                  registry_path=registry_path, application_id=application_id, setup=setup)

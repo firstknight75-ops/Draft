@@ -11,15 +11,23 @@ import re
 from typing import Mapping, Protocol
 
 from ..contracts import utc_timestamp
-
+from ..durable import DurableConflictError, DurableStateError
 from ..integrity import HashChainAuditLog, canonical_json, sha256_bytes
 from ..mapping.engine import MappingError, map_and_validate
 from ..idempotency import make_idempotency_key
 from .registry import MemoryHandoffRegistry
 
-_PACKAGE_ROOT = Path(__file__).resolve().parents[2]
-_BRAIN_CLI_SCHEMA = (_PACKAGE_ROOT / "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD" /
-                     "contracts" / "brain.cli.v1.schema.json")
+# The SDK wheel carries the public CLI contract as package data.  The repository
+# fallback keeps source checkouts usable if the package-data file is absent.
+_PACKAGED_BRAIN_CLI_SCHEMA = Path(__file__).with_name("brain.cli.v1.schema.json")
+_REPOSITORY_BRAIN_CLI_SCHEMA = (
+    Path(__file__).resolve().parents[2]
+    / "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD"
+    / "contracts" / "brain.cli.v1.schema.json"
+)
+_BRAIN_CLI_SCHEMA = (_PACKAGED_BRAIN_CLI_SCHEMA
+                     if _PACKAGED_BRAIN_CLI_SCHEMA.is_file()
+                     else _REPOSITORY_BRAIN_CLI_SCHEMA)
 _HANDOFF_SCHEMA = Path(__file__).with_name("handoff-request.v1.schema.json")
 
 
@@ -67,7 +75,12 @@ class SignatureVerifier(Protocol):
 class HandoffPreparer:
     def __init__(self, *, authorization_policies: Mapping[tuple[str, str], OwnerAuthorizationPolicy],
                  signature_verifier: SignatureVerifier | None = None, registry=None,
-                 audit=None, clock=None, cli_schema_path: str | Path | None = None):
+                 audit=None, clock=None, cli_schema_path: str | Path | None = None,
+                 application_id: str | None = None, application_binding: str | None = None):
+        if bool(application_id) != bool(application_binding):
+            raise ValueError("application_id and application_binding must be supplied together")
+        self.application_id = application_id
+        self.application_binding = application_binding
         self.authorization_policies = dict(authorization_policies)
         self.signature_verifier = signature_verifier
         self.registry = registry or MemoryHandoffRegistry()
@@ -308,6 +321,9 @@ class HandoffPreparer:
             "mapping_sha256": mapped["mapping_sha256"],
             "target_evidence_type": mapped["target_evidence_type"],
         }
+        if self.application_id is not None:
+            handoff_seed["application_id"] = self.application_id
+            handoff_seed["application_binding"] = self.application_binding
         handoff_id = sha256_bytes(canonical_json({"contract": "sezar.handoff/v1", **handoff_seed}))
         request = {"contract": "brain.cli/v1", "operation": "governance_request",
                    "input": {"operation": operation, "input": cli_input, "correlation_id": handoff_id}}
@@ -351,14 +367,30 @@ class HandoffPreparer:
         }
         self._validate_artifact(artifact, envelope)
         registry_key = make_idempotency_key(mapped["source_id"], mapped["batch_id"])
-        fingerprint = sha256_bytes(canonical_json({"request_sha256": request_digest,
-                                                   "company_id": company_id,
-                                                   "mapping_version": mapped["mapping_version"],
-                                                   "mapping_sha256": mapped["mapping_sha256"],
-                                                   "business_period": mapped["business_period"]}))
+        fingerprint_material = {"request_sha256": request_digest,
+                                "company_id": company_id,
+                                "mapping_version": mapped["mapping_version"],
+                                "mapping_sha256": mapped["mapping_sha256"],
+                                "business_period": mapped["business_period"]}
+        if self.application_id is not None:
+            fingerprint_material["application_id"] = self.application_id
+            fingerprint_material["application_binding"] = self.application_binding
+        fingerprint = sha256_bytes(canonical_json(fingerprint_material))
         try:
             _disposition, artifact = self.registry.reserve(registry_key, fingerprint, artifact)
+        except DurableConflictError:
+            self._reject("HANDOFF", "HANDOFF_IDEMPOTENCY_CONFLICT", "batch identity is already prepared with different content, mapping or scope", envelope, policy_id)
+        except DurableStateError:
+            # Do not disguise missing/corrupt/incompatible state as a payload
+            # conflict; the public facade translates this typed error directly.
+            raise
         except ValueError:
             self._reject("HANDOFF", "HANDOFF_IDEMPOTENCY_CONFLICT", "batch identity is already prepared with different content, mapping or scope", envelope, policy_id)
-        self._audit("HANDOFF_PREPARED", envelope=envelope, handoff_id=handoff_id, policy_id=policy_id)
+        self._validate_artifact(artifact, envelope)
+        if (artifact.get("handoff_id") != handoff_id
+                or artifact.get("submission_idempotency_key") != submission_key
+                or artifact.get("request_sha256") != request_digest):
+            self._reject("HANDOFF", "DURABLE_STATE_INVALID",
+                         "durable handoff receipt does not match the prepared operation", envelope, policy_id)
+        self._audit("HANDOFF_PREPARED", envelope=envelope, handoff_id=artifact["handoff_id"], policy_id=policy_id)
         return artifact

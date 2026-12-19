@@ -1,0 +1,3080 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SUPER SEZAR BRAIN CLI v1",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "operation"
+      ],
+      "properties": {
+        "contract": {
+          "const": "brain.cli/v1"
+        },
+        "operation": {
+          "enum": [
+            "evidence_conflicts",
+            "evidence_conflict_read",
+            "evidence_conflict_transition",
+            "evidence_precedence_policy",
+            "evidence_eligibility",
+            "evidence_impacts",
+            "evidence_impact_review",
+            "forecast_read",
+            "health",
+            "ingest",
+            "recommend",
+            "explain",
+            "replay",
+            "propose",
+            "learning_proposal_read",
+            "learning",
+            "monitor",
+            "compare",
+            "scenarios",
+            "backup",
+            "trust",
+            "ingest_csv",
+            "case_create",
+            "case_change",
+            "case_summary",
+            "market_trend",
+            "forecast_create",
+            "forecast_score",
+            "catalog_create",
+            "catalog_change",
+            "catalog_retrieve",
+            "skill_promote",
+            "ingest_signed_csv",
+            "workflow_event",
+            "performance_analyze",
+            "strategic_evaluate",
+            "policy_approve",
+            "conflict_evaluate",
+            "portfolio_evaluate",
+            "portfolio_explain",
+            "conflict_explain",
+            "intelligence_snapshot",
+            "quality_review",
+            "quality_measure",
+            "quality_report",
+            "quality_review_decision",
+            "quality_measure_decision",
+            "quality_report_decision",
+            "workflow_enqueue",
+            "workflow_step",
+            "event_submit",
+            "event_process",
+            "event_worker_claim",
+            "event_worker_process",
+            "event_worker_recover",
+            "worker_claim",
+            "worker_process",
+            "worker_recover",
+            "context_revision",
+            "dependency_inspect",
+            "event_status",
+            "event_retry",
+            "event_cancel",
+            "event_replay",
+            "event_history",
+            "pending_intelligence",
+            "forecast_model_propose",
+            "forecast_model_change",
+            "forecast_operational",
+            "strategic_explain",
+            "management_enqueue",
+            "management_step",
+            "management_read",
+            "execution_outbox_drain",
+            "execution_outbox_status",
+            "execution_outbox_retry",
+            "audit_checkpoint",
+            "operations_status",
+            "detection_configure",
+            "detection_step",
+            "detection_review",
+            "detection_list",
+            "schedule_evaluate",
+            "schedule_explain",
+            "management_effectiveness",
+            "management_effectiveness_read",
+            "management_effectiveness_replay",
+            "management_period_compare",
+            "management_accountability",
+            "governance_policy_create",
+            "governance_policy_submit",
+            "governance_policy_approve",
+            "governance_policy_read",
+            "governance_grant",
+            "governance_grant_approve",
+            "governance_authorize",
+            "governance_request",
+            "governance_approve",
+            "governance_reject",
+            "governance_execute",
+            "governance_revoke",
+            "governance_audit_read",
+            "confidence_assess"
+          ,
+            "context_approve",
+            "context_completeness_assess",
+            "context_create",
+            "context_mapping_create",
+            "context_mapping_read",
+            "context_publish",
+            "context_read",
+            "execution_result_report",
+            "execution_result_verify",
+            "interest_declare",
+            "interest_read",
+            "market_competitors",
+            "market_index",
+            "market_intelligence_read",
+            "market_position",
+            "market_signals",
+            "portfolio_outcomes"
+]
+        },
+        "input": {
+          "type": "object",
+          "description": "Operation input object. Omitted only for the backward-compatible health command; all other public operations require an input object.",
+          "$ref": "#/$defs/genericInput"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "event_submit"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "envelope"
+                    ],
+                    "properties": {
+                      "envelope": {
+                        "$ref": "#/$defs/eventEnvelope"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "event_id",
+                      "workflow_id",
+                      "action",
+                      "expected_revision"
+                    ],
+                    "properties": {
+                      "event_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "workflow_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "action": {
+                        "enum": [
+                          "draft",
+                          "evaluate",
+                          "recommend",
+                          "approve",
+                          "reject",
+                          "record_execution",
+                          "evaluate_outcome",
+                          "supersede"
+                        ]
+                      },
+                      "expected_revision": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "payload": {
+                        "type": "object"
+                      },
+                      "predecessor_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "management_effectiveness"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "period_start",
+                  "period_end",
+                  "as_of",
+                  "request_id"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "period_start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "request_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "department": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "owner": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "context_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "policy_version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "management_effectiveness_read"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "management_effectiveness_replay"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "management_period_compare"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "first_version",
+                  "second_version"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "first_version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "second_version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "management_accountability"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "dimension": {
+                    "enum": [
+                      "department",
+                      "owner"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_position"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "product",
+                  "evidence_ids",
+                  "as_of",
+                  "currency",
+                  "region",
+                  "channel",
+                  "unit",
+                  "pack_size"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "max_age_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "pack_size": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_competitors"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "product",
+                  "evidence_ids",
+                  "period_start",
+                  "period_end",
+                  "currency",
+                  "region",
+                  "channel",
+                  "unit",
+                  "pack_size"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "max_age_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "period_start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "pack_size": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_index"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "product",
+                  "evidence_ids",
+                  "period_start",
+                  "period_end",
+                  "base_day",
+                  "currency",
+                  "region",
+                  "channel",
+                  "unit",
+                  "pack_size"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "max_age_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "period_start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "base_day": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "pack_size": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_signals"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "product",
+                  "evidence_ids",
+                  "period_start",
+                  "period_end",
+                  "currency",
+                  "region",
+                  "channel",
+                  "unit",
+                  "pack_size"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "product": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  },
+                  "max_age_days": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  },
+                  "period_start": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "change_threshold_percent": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  },
+                  "broad_share_percent": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "region": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "channel": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "pack_size": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ],
+                    "pattern": "^[0-9]+(?:\\\\.[0-9]+)?$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "market_intelligence_read"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_policy_create"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "policy_id",
+                  "version",
+                  "operation",
+                  "body",
+                  "reason"
+                ],
+                "properties": {
+                  "policy_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "operation": {
+                    "enum": [
+                      "ingest",
+                      "ingest_csv",
+                      "ingest_signed_csv",
+                      "case_create",
+                      "case_change",
+                      "catalog_change",
+                      "skill_promote",
+                      "learning",
+                      "policy_approve",
+                      "forecast_model_propose",
+                      "forecast_model_change",
+                      "management_enqueue",
+                      "workflow_event",
+                      "event_process",
+                      "event_retry",
+                      "event_cancel",
+                      "event_worker_process",
+                      "event_worker_recover",
+                      "worker_process",
+                      "worker_recover",
+                      "detection_configure",
+                      "detection_step",
+                      "detection_review",
+                      "evidence_precedence_policy",
+                      "evidence_conflict_transition",
+                      "workflow_step",
+                      "execution_result_report",
+                      "execution_result_verify",
+                      "interest_declare"
+                    ]
+                  },
+                  "body": {
+                    "type": "object",
+                    "required": [
+                      "required_roles",
+                      "required_permissions",
+                      "approval_count",
+                      "approver_roles",
+                      "require_mfa",
+                      "require_license",
+                      "max_age_seconds",
+                      "eligibility"
+                    ],
+                    "properties": {
+                      "required_roles": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "operator",
+                            "reviewer",
+                            "auditor",
+                            "ai_operator"
+                          ]
+                        }
+                      },
+                      "required_permissions": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      },
+                      "approval_count": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 5
+                      },
+                      "approver_roles": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "operator",
+                            "reviewer",
+                            "auditor",
+                            "ai_operator"
+                          ]
+                        }
+                      },
+                      "require_mfa": {
+                        "type": "boolean"
+                      },
+                      "require_license": {
+                        "type": "boolean"
+                      },
+                      "max_age_seconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 86400
+                      },
+                      "eligibility": {
+                        "type": "object",
+                        "properties": {
+                          "resource_prefix": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "resource_ids": {
+                            "type": "array",
+                            "uniqueItems": true,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            }
+                          },
+                          "input_equals": {
+                            "type": "object"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "effective_from": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_policy_submit"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "policy_id",
+                  "version"
+                ],
+                "properties": {
+                  "policy_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_policy_approve"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "policy_id",
+                  "version",
+                  "reason"
+                ],
+                "properties": {
+                  "policy_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "decision": {
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_policy_read"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "policy_id"
+                ],
+                "properties": {
+                  "policy_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_grant"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "grantee",
+                  "permission",
+                  "reason"
+                ],
+                "properties": {
+                  "grantee": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "permission": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "resource_scope": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_grant_approve"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "grant_id",
+                  "reason"
+                ],
+                "properties": {
+                  "grant_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_authorize"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "operation"
+                ],
+                "properties": {
+                  "operation": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "type": "object"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_request"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "operation"
+                ],
+                "properties": {
+                  "operation": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "type": "object"
+                  },
+                  "correlation_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_approve"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "request_id",
+                  "reason"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_reject"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "request_id",
+                  "reason"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_execute"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "request_id"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_revoke"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "target_type",
+                  "reason"
+                ],
+                "properties": {
+                  "target_type": {
+                    "enum": [
+                      "request",
+                      "policy",
+                      "grant"
+                    ]
+                  },
+                  "target_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "policy_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "target_type",
+                      "target_id",
+                      "reason"
+                    ],
+                    "properties": {
+                      "target_type": {
+                        "const": "request"
+                      },
+                      "target_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "target_type",
+                      "target_id",
+                      "reason"
+                    ],
+                    "properties": {
+                      "target_type": {
+                        "const": "grant"
+                      },
+                      "target_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "target_type",
+                      "policy_id",
+                      "version",
+                      "reason"
+                    ],
+                    "properties": {
+                      "target_type": {
+                        "const": "policy"
+                      },
+                      "policy_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "version": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "governance_audit_read"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "after_sequence": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "confidence_assess"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "evidence_ids"
+                ],
+                "properties": {
+                  "evidence_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "portfolio_evaluate",
+                  "conflict_evaluate"
+                ]
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "period_start": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "period_end": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "effective_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "value_unit": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "value_basis": {
+                    "const": "NET_INCREMENTAL_VALUE"
+                  }
+                },
+                "dependentRequired": {
+                  "period_start": [
+                    "period_end",
+                    "effective_at"
+                  ],
+                  "period_end": [
+                    "period_start",
+                    "effective_at"
+                  ],
+                  "effective_at": [
+                    "period_start",
+                    "period_end"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "execution_outbox_drain"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "lease_seconds": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 3600
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "execution_outbox_status"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "execution_outbox_retry"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "request_id"
+                ],
+                "properties": {
+                  "request_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ,
+
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "context_create"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "dimension",
+                  "body",
+                  "reason"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "dimension": {
+                    "type": "string",
+                    "enum": [
+                      "company",
+                      "organization",
+                      "role",
+                      "product",
+                      "customer",
+                      "supplier",
+                      "branch",
+                      "warehouse",
+                      "budget",
+                      "plan",
+                      "objective",
+                      "kpi",
+                      "policy"
+                    ]
+                  },
+                  "body": {
+                    "type": "object",
+                    "minProperties": 1
+                  },
+                  "entity_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "entity_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "valid_from": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "valid_to": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "expected_revision": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false,
+                "dependentRequired": {
+                  "entity_type": [
+                    "entity_id"
+                  ],
+                  "entity_id": [
+                    "entity_type"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "context_approve"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "snapshot_id",
+                  "reason"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "snapshot_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "context_publish"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "snapshot_id",
+                  "expected_active_revision",
+                  "reason"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "snapshot_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "expected_active_revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "context_read"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "dimension"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "dimension": {
+                    "type": "string",
+                    "enum": [
+                      "company",
+                      "organization",
+                      "role",
+                      "product",
+                      "customer",
+                      "supplier",
+                      "branch",
+                      "warehouse",
+                      "budget",
+                      "plan",
+                      "objective",
+                      "kpi",
+                      "policy"
+                    ]
+                  },
+                  "entity_type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "entity_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "revision": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "as_of": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "additionalProperties": false,
+                "dependentRequired": {
+                  "entity_type": [
+                    "entity_id"
+                  ],
+                  "entity_id": [
+                    "entity_type"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "context_completeness_assess"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "requirements"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "requirements": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "dimension"
+                      ],
+                      "properties": {
+                        "dimension": {
+                          "type": "string",
+                          "enum": [
+                            "company",
+                            "organization",
+                            "role",
+                            "product",
+                            "customer",
+                            "supplier",
+                            "branch",
+                            "warehouse",
+                            "budget",
+                            "plan",
+                            "objective",
+                            "kpi",
+                            "policy"
+                          ]
+                        },
+                        "entity_type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "entity_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "required_fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "minItems": 0,
+                          "maxItems": 256
+                        },
+                        "critical": {
+                          "type": "boolean"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "dependentRequired": {
+                        "entity_type": [
+                          "entity_id"
+                        ],
+                        "entity_id": [
+                          "entity_type"
+                        ]
+                      }
+                    },
+                    "minItems": 1,
+                    "maxItems": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "context_mapping_create"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "source_system",
+                  "profile_name",
+                  "mapping",
+                  "reason"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "source_system": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "profile_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "mapping": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "propertyNames": {
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "context_mapping_read"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "company",
+                  "source_system",
+                  "profile_name"
+                ],
+                "properties": {
+                  "company": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "source_system": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "profile_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "revision": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "execution_result_report"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "issue_id",
+                  "report",
+                  "signature"
+                ],
+                "properties": {
+                  "issue_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "report": {
+                    "type": "object",
+                    "required": [
+                      "contract",
+                      "issuer",
+                      "request_id",
+                      "decision_hash",
+                      "assignment_id",
+                      "status",
+                      "responsibility_results",
+                      "evidence_ids",
+                      "occurred_at",
+                      "external_reference",
+                      "observation_reference",
+                      "reason"
+                    ],
+                    "properties": {
+                      "contract": {
+                        "const": "ExecutionResultReport/v1"
+                      },
+                      "issuer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "request_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "decision_hash": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "assignment_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "status": {
+                        "enum": [
+                          "COMPLETED",
+                          "PARTIALLY_COMPLETED",
+                          "FAILED",
+                          "DELAYED",
+                          "NOT_EXECUTED"
+                        ]
+                      },
+                      "responsibility_results": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "responsibility",
+                            "status",
+                            "evidence_ids"
+                          ],
+                          "properties": {
+                            "responsibility": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "status": {
+                              "enum": [
+                                "COMPLETED",
+                                "PARTIALLY_COMPLETED",
+                                "FAILED",
+                                "DELAYED",
+                                "NOT_EXECUTED"
+                              ]
+                            },
+                            "evidence_ids": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              },
+                              "minItems": 0,
+                              "maxItems": 1000
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 1000
+                      },
+                      "evidence_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "minItems": 0,
+                        "maxItems": 1000
+                      },
+                      "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "external_reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "observation_reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "execution_result_verify"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "issue_id",
+                  "result_id",
+                  "verification",
+                  "signature"
+                ],
+                "properties": {
+                  "issue_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "result_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "verification": {
+                    "type": "object",
+                    "required": [
+                      "contract",
+                      "issuer",
+                      "result_id",
+                      "request_id",
+                      "report_fingerprint",
+                      "status",
+                      "verified_at",
+                      "evidence_ids",
+                      "observation_reference"
+                    ],
+                    "properties": {
+                      "contract": {
+                        "const": "ExecutionResultVerification/v1"
+                      },
+                      "issuer": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "result_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "request_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "report_fingerprint": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "status": {
+                        "enum": [
+                          "CONFIRMED",
+                          "REJECTED"
+                        ]
+                      },
+                      "verified_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "evidence_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "minItems": 1,
+                        "maxItems": 1000
+                      },
+                      "observation_reference": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "signature": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "interest_declare"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "decision_id",
+                  "decision_checksum",
+                  "declaration",
+                  "description"
+                ],
+                "properties": {
+                  "decision_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "decision_checksum": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "declaration": {
+                    "enum": [
+                      "NO_CONFLICT",
+                      "INTEREST_DISCLOSED"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "interest_type": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "evidence_ids": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "minItems": 0,
+                    "maxItems": 100
+                  }
+                },
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "declaration": {
+                          "const": "NO_CONFLICT"
+                        }
+                      },
+                      "required": [
+                        "declaration"
+                      ]
+                    },
+                    "then": {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "interest_type"
+                            ],
+                            "properties": {
+                              "interest_type": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "required": [
+                              "evidence_ids"
+                            ],
+                            "properties": {
+                              "evidence_ids": {
+                                "type": "array",
+                                "minItems": 1
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "declaration": {
+                          "const": "INTEREST_DISCLOSED"
+                        }
+                      },
+                      "required": [
+                        "declaration"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "interest_type",
+                        "evidence_ids"
+                      ],
+                      "properties": {
+                        "interest_type": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "evidence_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "uniqueItems": true
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "interest_read"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "decision_id"
+                ],
+                "properties": {
+                  "decision_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "portfolio_outcomes"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "evidence_conflicts",
+                  "evidence_conflict_read",
+                  "evidence_conflict_transition",
+                  "evidence_precedence_policy",
+                  "evidence_eligibility",
+                  "evidence_impacts",
+                  "evidence_impact_review",
+                  "forecast_read",
+                  "ingest",
+                  "recommend",
+                  "explain",
+                  "replay",
+                  "propose",
+                  "learning_proposal_read",
+                  "learning",
+                  "monitor",
+                  "compare",
+                  "scenarios",
+                  "backup",
+                  "trust",
+                  "ingest_csv",
+                  "case_create",
+                  "case_change",
+                  "case_summary",
+                  "market_trend",
+                  "forecast_create",
+                  "forecast_score",
+                  "catalog_create",
+                  "catalog_change",
+                  "catalog_retrieve",
+                  "skill_promote",
+                  "ingest_signed_csv",
+                  "workflow_event",
+                  "performance_analyze",
+                  "strategic_evaluate",
+                  "policy_approve",
+                  "conflict_evaluate",
+                  "portfolio_evaluate",
+                  "portfolio_explain",
+                  "conflict_explain",
+                  "intelligence_snapshot",
+                  "quality_review",
+                  "quality_measure",
+                  "quality_report",
+                  "quality_review_decision",
+                  "quality_measure_decision",
+                  "quality_report_decision",
+                  "workflow_enqueue",
+                  "workflow_step",
+                  "event_submit",
+                  "event_process",
+                  "event_worker_claim",
+                  "event_worker_process",
+                  "event_worker_recover",
+                  "worker_claim",
+                  "worker_process",
+                  "worker_recover",
+                  "context_revision",
+                  "dependency_inspect",
+                  "event_status",
+                  "event_retry",
+                  "event_cancel",
+                  "event_replay",
+                  "event_history",
+                  "pending_intelligence",
+                  "forecast_model_propose",
+                  "forecast_model_change",
+                  "forecast_operational",
+                  "strategic_explain",
+                  "management_enqueue",
+                  "management_step",
+                  "management_read",
+                  "execution_outbox_drain",
+                  "execution_outbox_status",
+                  "execution_outbox_retry",
+                  "audit_checkpoint",
+                  "operations_status",
+                  "detection_configure",
+                  "detection_step",
+                  "detection_review",
+                  "detection_list",
+                  "schedule_evaluate",
+                  "schedule_explain",
+                  "management_effectiveness",
+                  "management_effectiveness_read",
+                  "management_effectiveness_replay",
+                  "management_period_compare",
+                  "management_accountability",
+                  "governance_policy_create",
+                  "governance_policy_submit",
+                  "governance_policy_approve",
+                  "governance_policy_read",
+                  "governance_grant",
+                  "governance_grant_approve",
+                  "governance_authorize",
+                  "governance_request",
+                  "governance_approve",
+                  "governance_reject",
+                  "governance_execute",
+                  "governance_revoke",
+                  "governance_audit_read",
+                  "confidence_assess",
+                  "context_approve",
+                  "context_completeness_assess",
+                  "context_create",
+                  "context_mapping_create",
+                  "context_mapping_read",
+                  "context_publish",
+                  "context_read",
+                  "execution_result_report",
+                  "execution_result_verify",
+                  "interest_declare",
+                  "interest_read",
+                  "market_competitors",
+                  "market_index",
+                  "market_intelligence_read",
+                  "market_position",
+                  "market_signals",
+                  "portfolio_outcomes"
+                ]
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "input"
+            ]
+          }
+        }
+    ]
+    },
+    "response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "contract",
+            "ok",
+            "result"
+          ],
+          "properties": {
+            "contract": {
+              "const": "brain.cli/v1"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "contract",
+            "ok",
+            "error"
+          ],
+          "properties": {
+            "contract": {
+              "const": "brain.cli/v1"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "eventEnvelope": {
+      "type": "object",
+      "required": [
+        "event_id",
+        "event_type",
+        "schema_version",
+        "company_id",
+        "actor_id",
+        "idempotency_key",
+        "payload"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "event_type": {
+          "enum": [
+            "ForecastRequested",
+            "CaseSubmitted",
+            "PolicyConflictDetected",
+            "DataRequired",
+            "DataArrived",
+            "ContextVersionChanged",
+            "DependencyChanged",
+            "OutcomeRecorded",
+            "DecisionApproved",
+            "DecisionRejected",
+            "DecisionExecuted",
+            "DecisionOutcomeMeasured",
+            "EvidenceConflictDetected"
+          ]
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "company_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actor_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "correlation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "causation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entity_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entity_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entity_revision": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "occurred_at": {
+          "type": "string"
+        },
+        "received_at": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "genericInput": {
+      "type": "object",
+      "description": "Compatibility input contract for legacy operations whose domain handler owns detailed field validation. Operation-specific strict schemas in this contract remain authoritative.",
+      "additionalProperties": true
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    }
+  ]
+}
