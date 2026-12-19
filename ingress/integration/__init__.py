@@ -7,7 +7,7 @@ Brain-side effect is produced by the official Brain CLI.
 
 Typical use::
 
-    from ingress.integration import IntegrationConfig, SezarIntegrationClient
+    from sezar.integration import IntegrationConfig, SezarIntegrationClient
 
     config = IntegrationConfig.from_file("integration.config.json")
     client = SezarIntegrationClient(config)

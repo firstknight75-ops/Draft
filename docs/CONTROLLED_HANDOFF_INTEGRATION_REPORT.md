@@ -52,7 +52,7 @@ Integration tests use only real principals/tokens/policies/approvals and the rea
 
 - **Full Brain suite (README-canonical invocation): `PYTHONPATH=..:. python -m unittest discover -s tests` (cwd `runtime/`) → `Ran 448 tests in 1897.677s — OK (skipped=1)`** — 447 passed, 1 skipped, 0 failures, 0 errors (log: `/tmp/brain_full_suite.log`).
 - Non-canonical invocations (`discover -t .`) fail 9 modules with `ModuleNotFoundError` for flat sibling imports — an invocation-convention issue that predates this work, not a code regression; the README invocation above is authoritative.
-- Requirements for reproducing: venv with `jsonschema==4.26.0`, `cryptography==50.0.0`, `pysqlite3-binary`, and the `.pth` sqlite shim (documented in §1/§2); otherwise Brain initialization fails on SQLite < 3.41.
+- Historical reproduction used a venv with `jsonschema==4.26.0`, `cryptography==50.0.0`, `pysqlite3-binary`, and the `.pth` sqlite shim (documented in §1/§2). The historical system SQLite 3.40.1 schema-DDL failure motivated an **operational recommendation** of SQLite ≥ 3.41; it is not a source-enforced minimum. The Brain source floor is SQLite ≥ 3.31.0 plus the JSON feature probe. Current exact startup-shim instructions and fresh evidence are in `ingress/integration/README.md` §1.
 
 ## 6. Restrictions observed
 
