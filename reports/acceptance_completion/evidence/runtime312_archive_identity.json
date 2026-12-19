@@ -1,0 +1,13 @@
+{
+  "artifact": "cpython-3.12.16+20261201-x86_64-unknown-linux-gnu-install_only.tar.gz",
+  "origin": "astral-sh/python-build-standalone release tag 20261201",
+  "size_bytes": 68214832,
+  "sha256": "ed82eead6b80ced86c75b6c7ecaa204e2dc4cb5b780eea0475f68414595afe55",
+  "github_api_digest": "sha256:ed82eead6b80ced86c75b6c7ecaa204e2dc4cb5b780eea0475f68414595afe55",
+  "matches_upstream": true,
+  "acquisition_note": "GitHub release-asset host was not reachable from the sandbox; the same upstream archive was obtained from the npm package @souther1/cpython-runtime-linux-x64@3.12.16 (npm registry reachable) and its SHA-256 verified equal to the upstream release digest before use.",
+  "interpreter": "Python 3.12.16 (main, Dec  1 2026, 15:53:36) [Clang 23.1.3]",
+  "sqlite_module_version": "3.54.1",
+  "venv": "/tmp/venv312 (outside the repository; not committed)",
+  "system_python": "/usr/bin/python3 -> 3.11.2 (untouched; no packages installed into system python)"
+}

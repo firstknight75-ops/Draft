@@ -1,0 +1,112 @@
+{
+  "gap": "A - authentic historical A-L scenarios",
+  "search_scope": "all remote refs fetched into the local clone (44 origin heads incl. main, engineering/prompt-02i-r2-correction-lineage, engineering/prompt-02i-r3-design-and-test-closure, acceptance/*, arena/*), github releases API, issues API, all-ref tree listing and added-file history",
+  "findings": {
+    "authentic_fixture_absent": true,
+    "authentic_zip": {
+      "expected_path": "upload/prompt-02i-ir-reports.zip",
+      "expected_sha256": "5f4c75a1caa1fd07280c9abd3da75fe347c79ccbca6a8877a5114ca5dbaee76b",
+      "present_in_repo": false
+    },
+    "authentic_bundle": {
+      "expected_path": "upload/02i-ir-review.bundle",
+      "expected_sha256": "7e269bf5d621be84b2cacfaf638ccaa68085e9dd49af99e6ae212cea84eded91",
+      "present_in_repo": false
+    },
+    "authentic_harness": {
+      "review_harness.py": {
+        "sha256": "9059236ca10d4acb2808f1dee2c7cabfe2c60f4806aac4bbb71dd03f28c81797",
+        "present_in_repo": false
+      },
+      "extra_probes.py": {
+        "sha256": "f124989cd5f77518ad9ade4cb185f55c33063f4ae770fe60e8d15b995075d6d7",
+        "present_in_repo": false
+      },
+      "mutation_check.py": {
+        "sha256": "cfae2ce601da1398cfcced257a962418baafa4277bd610dc167a924b3f82f252",
+        "present_in_repo": false
+      }
+    },
+    "branch_records_found": {
+      "engineering/prompt-02i-r3-design-and-test-closure@e7171c0": [
+        "reports/prompt-02i-r3/A_L_SCENARIO_VALIDATION.csv",
+        "reports/prompt-02i-r3/logs/focused.log",
+        "reports/prompt-02i-r3/logs/original-review-probes.json",
+        "reports/prompt-02i-r3/logs/original-extra-probes.json"
+      ],
+      "engineering/prompt-02i-r2-correction-lineage@f3f22cf": [
+        "reports/prompt-02i-r2/MULTI_CORRECTION_ADVERSARIAL_MATRIX.csv",
+        "reports/prompt-02i-r2/logs/reviewer-probes-final.json",
+        "reports/prompt-02i-r2/logs/reviewer-probes-original.json"
+      ],
+      "classification": "branch-local captured report records authored by the same repository owner; they are NOT the original independently hashed R2-IR A-L executable or fixture"
+    },
+    "r3_report_statement": "reports/prompt-02i-r3/R3_REMEDIATION_REPORT.md (branch tip e7171c0): 'The original A-L requirements are available in the user-supplied 02I-R2 instructions. No independently hashed R2-IR A-L executable was recovered.' Also 'NOT_TESTED - AUTHENTIC HISTORICAL FIXTURE UNAVAILABLE' in REGRESSION_AND_COMPATIBILITY_REPORT.md",
+    "branch_csv_statuses": {
+      "A_L_SCENARIO_VALIDATION.csv (R3 e7171c0)": {
+        "PASS": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "G",
+          "H",
+          "J",
+          "K",
+          "L"
+        ],
+        "PARTIAL": [
+          "F"
+        ],
+        "NOT TESTED": [
+          "E",
+          "I"
+        ]
+      },
+      "MULTI_CORRECTION_ADVERSARIAL_MATRIX.csv (R2 f3f22cf)": {
+        "PASS": [
+          "A",
+          "C",
+          "D",
+          "J",
+          "K",
+          "L"
+        ],
+        "NOT_TESTED": [
+          "B",
+          "E",
+          "F",
+          "G",
+          "H",
+          "I"
+        ]
+      }
+    }
+  },
+  "exact_evidence_required_to_close": [
+    "Original R2-IR review bundle: upload/prompt-02i-ir-reports.zip sha256 5f4c75a1caa1fd07280c9abd3da75fe347c79ccbca6a8877a5114ca5dbaee76b (or upload/02i-ir-review.bundle sha256 7e269bf5d621be84b2cacfaf638ccaa68085e9dd49af99e6ae212cea84eded91)",
+    "reports/prompt-02i-ir/harness/review_harness.py sha256 9059236ca10d4acb2808f1dee2c7cabfe2c60f4806aac4bbb71dd03f28c81797",
+    "reports/prompt-02i-ir/harness/extra_probes.py sha256 f124989cd5f77518ad9ade4cb185f55c33063f4ae770fe60e8d15b995075d6d7",
+    "reports/prompt-02i-ir/harness/mutation_check.py sha256 cfae2ce601da1398cfcced257a962418baafa4277bd610dc167a924b3f82f252",
+    "The original R2-IR A-L executable/fixture with its own identity hash and the 02I-R2 instruction text defining A-L (cited by R3 report but not committed)"
+  ],
+  "result": "NOT TESTED (gap open; no fabrication, no substitution)",
+  "reconstructed_coverage_in_frozen_tree": {
+    "UnifiedLineageProjectionTests": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "I",
+      "J",
+      "L scenarios (reconstructed, labelled)"
+    ],
+    "no_coverage": [
+      "F",
+      "G",
+      "H",
+      "K"
+    ]
+  }
+}

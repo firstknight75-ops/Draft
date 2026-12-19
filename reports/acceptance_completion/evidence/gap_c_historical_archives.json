@@ -1,0 +1,47 @@
+{
+  "gap": "C - historical V4 and overlay verification",
+  "v4_archive": {
+    "expected_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+    "found_at": "origin/acceptance/v4-evidence-verification (ebd5752) : SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING_V4.zip",
+    "observed_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+    "identity_matches": true
+  },
+  "v4_script": {
+    "command": "python verification/verify_v4_upgrade.py /tmp/v4.zip --from-schema 4",
+    "script_unchanged_since_f01": true,
+    "result_current_tree": "FAIL (AssertionError at assert after['schema'] == 10)",
+    "result_f01_tree_baseline": "FAIL (same assertion, identical failure)",
+    "root_cause": "script asserts schema 10 (pre-D08/schema-11 era); runtime now migrates 4 -> 21; second stale assertion expects repeat recommend checksum equal to v4 checksum, but schema>=11 added trace.confidence_assessment changing the checksum deterministically",
+    "manual_flow_results": {
+      "archive_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+      "expected_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+      "schema_before": 4,
+      "schema_after": 21,
+      "historical_replay_equal": true,
+      "repeat_checksum_equal_to_v4_checksum": false,
+      "repeat_checksum_current_runtime": "ed5473b3022f156f70d12898c0fa35dceb47b26f7c633db222d559a6ed6fd577",
+      "v4_checksum": "e7fdb7b5f123d2f0829e9b96ae623eb6f1aa33a0b40a4349f3e5f7aef14e5511",
+      "current_repeat_is_deterministic": true,
+      "trace_difference_root_cause": "schema>=11 D08 confidence assessment added: trace.confidence_assessment present in current runtime, absent in v4",
+      "prior_backup_schema": 4,
+      "backup_replay_equal": true
+    },
+    "packaged_historical_log": {
+      "path": "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/evidence/verify_v4_upgrade.log",
+      "recorded": {
+        "schema_before": 4,
+        "schema_after": 7,
+        "historical_replay_equal": true,
+        "new_decision_same_fingerprint": true,
+        "prior_backup_running_in_separate_directory": true
+      },
+      "note": "historical record from a schema-7 era; not re-executed for this task"
+    }
+  },
+  "overlay_archive": {
+    "expected_path_arg": "SUPER_SEZAR_RC3_PHASE1_2026-12-12_NONPROD_v3.zip",
+    "expected_sha256": "2ff5c711c986af010e79de51d63ac707f5150301deba39ba957d51f9cb20bdf9",
+    "present_in_any_ref": false,
+    "result": "NOT TESTED (input archive absent)"
+  }
+}

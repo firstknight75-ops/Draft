@@ -1,0 +1,10 @@
+{
+  "tests": 440,
+  "shards": 2,
+  "exit_codes": {
+    "0": 0,
+    "1": 0
+  },
+  "duration_seconds": 1050.378,
+  "log_dir": "reports/acceptance_completion/evidence/runtime-312/full"
+}

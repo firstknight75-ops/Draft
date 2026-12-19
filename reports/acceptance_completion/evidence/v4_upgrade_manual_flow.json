@@ -1,0 +1,14 @@
+{
+  "archive_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+  "expected_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+  "schema_before": 4,
+  "schema_after": 21,
+  "historical_replay_equal": true,
+  "repeat_checksum_equal_to_v4_checksum": false,
+  "repeat_checksum_current_runtime": "ed5473b3022f156f70d12898c0fa35dceb47b26f7c633db222d559a6ed6fd577",
+  "v4_checksum": "e7fdb7b5f123d2f0829e9b96ae623eb6f1aa33a0b40a4349f3e5f7aef14e5511",
+  "current_repeat_is_deterministic": true,
+  "trace_difference_root_cause": "schema>=11 D08 confidence assessment added: trace.confidence_assessment present in current runtime, absent in v4",
+  "prior_backup_schema": 4,
+  "backup_replay_equal": true
+}

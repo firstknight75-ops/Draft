@@ -1,0 +1,68 @@
+{
+  "lock_file": "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/verification/audit-test-requirements.lock.txt",
+  "entries": [
+    {
+      "name": "cryptography",
+      "version": "50.0.0",
+      "lock_sha256": "82148ec5bddac30b51a5b3c1945075f896fa022cb93f8e4a01e9f6ee95292c5f",
+      "pypi_matching_filename": "cryptography-50.0.0-cp311-abi3-manylinux_2_34_x86_64.whl",
+      "matched": true
+    },
+    {
+      "name": "cffi",
+      "version": "2.1.1",
+      "lock_sha256": "c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf",
+      "pypi_matching_filename": "cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "matched": true
+    },
+    {
+      "name": "pycparser",
+      "version": "3.0",
+      "lock_sha256": "b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992",
+      "pypi_matching_filename": "pycparser-3.0-py3-none-any.whl",
+      "matched": true
+    },
+    {
+      "name": "jsonschema",
+      "version": "4.26.0",
+      "lock_sha256": "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce",
+      "pypi_matching_filename": "jsonschema-4.26.0-py3-none-any.whl",
+      "matched": true
+    },
+    {
+      "name": "attrs",
+      "version": "26.1.0",
+      "lock_sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309",
+      "pypi_matching_filename": "attrs-26.1.0-py3-none-any.whl",
+      "matched": true
+    },
+    {
+      "name": "jsonschema-specifications",
+      "version": "2025.9.1",
+      "lock_sha256": "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe",
+      "pypi_matching_filename": "jsonschema_specifications-2025.9.1-py3-none-any.whl",
+      "matched": true
+    },
+    {
+      "name": "referencing",
+      "version": "0.37.0",
+      "lock_sha256": "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231",
+      "pypi_matching_filename": "referencing-0.37.0-py3-none-any.whl",
+      "matched": true
+    },
+    {
+      "name": "rpds-py",
+      "version": "2026.9.1",
+      "lock_sha256": "addeda51556dac7c1a2f14cda62db8b621cd12afba3091d03a96c72932387eab",
+      "pypi_matching_filename": "rpds_py-2026.9.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "matched": true
+    },
+    {
+      "name": "typing_extensions",
+      "version": "4.16.0",
+      "lock_sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "pypi_matching_filename": "typing_extensions-4.16.0-py3-none-any.whl",
+      "matched": true
+    }
+  ]
+}

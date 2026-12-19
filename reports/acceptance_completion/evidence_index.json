@@ -1,0 +1,111 @@
+{
+  "produced_by": "post-freeze acceptance completion task",
+  "branch": "engineering/super-sezar-brain-v0.9-acceptance-completion",
+  "base_commit": "d38814a75df539d39387d853f42ba7777b9d33d3",
+  "files": {
+    "reports/acceptance_completion/ACCEPTANCE_COMPLETION_REPORT.md": {
+      "sha256": "c9cb7f5a11b14e6f6b6acf71122f41b15d5169e671e93d2ee40c11b36e093db7",
+      "size": 20542
+    },
+    "reports/acceptance_completion/evidence/gap_a_authentic_al_search.json": {
+      "sha256": "1f1b09be7798915aefbebb8fca93887d5603fbd02334047fe18bfe3250e8cb1e",
+      "size": 4366
+    },
+    "reports/acceptance_completion/evidence/gap_c_historical_archives.json": {
+      "sha256": "74019c723e34621908f6638b7469e476bded6e4ef9e373ddc92381a1b5d15b40",
+      "size": 2549
+    },
+    "reports/acceptance_completion/evidence/lock_hash_resolution.json": {
+      "sha256": "86f90390fd364dd20736a476166a0e6207c528a1cdfc268b03c2abc5712532da",
+      "size": 2500
+    },
+    "reports/acceptance_completion/evidence/python312_environment.json": {
+      "sha256": "8d2c4d6e306ef86cf5d4f1220297ce1f1c52a5ef39acd6656ddde73b781e9223",
+      "size": 626
+    },
+    "reports/acceptance_completion/evidence/runtime312_archive_identity.json": {
+      "sha256": "a6d5f89bd10cbff02682666b86fb2f90fe669751b3d9706d5d6bcd28755f2991",
+      "size": 968
+    },
+    "reports/acceptance_completion/evidence/v4_upgrade_manual_flow.json": {
+      "sha256": "0d5620969448b97c46c0f19def56773ff1be21ddca3046abc57a04bd75ff9976",
+      "size": 749
+    },
+    "reports/acceptance_completion/evidence/v4_upgrade_script_run.log": {
+      "sha256": "82782d90a55adb52e0fcaed00b263e53d255cbc158acaaa258c8ec70ffcd8a47",
+      "size": 522
+    },
+    "reports/acceptance_completion/evidence/runtime-312/full/shard-0.log": {
+      "sha256": "751bd7512a474e963ee14d846b1fec24c77015be45ad94d4e456adfc4a3354b3",
+      "size": 40004
+    },
+    "reports/acceptance_completion/evidence/runtime-312/full/shard-1.log": {
+      "sha256": "d0a0589eeb0b7134337089ee6a3391f1ed941f147ba5d8f4ab7e88de5a9aa433",
+      "size": 40222
+    },
+    "reports/acceptance_completion/evidence/runtime-312/full/summary.json": {
+      "sha256": "30c7a0a9f428d48f45bfaef0f29981eb1ee683638361d065b0367c7087a1c0b7",
+      "size": 183
+    },
+    "reports/acceptance_completion/evidence/runtime-312/mutation/mutation_results.csv": {
+      "sha256": "af09bc29842b2c9ab806e2b6cedc18fc4ee4da64d67d4ea2e2774fe1d82592a8",
+      "size": 35143
+    },
+    "reports/acceptance_completion/evidence/runtime-312/mutation/mutation_run.log": {
+      "sha256": "780f25088bf73b528142438368e58c8ecad8cc97bfbcd29a37358bd4d1019a4b",
+      "size": 3935
+    },
+    "reports/acceptance_completion/evidence/runtime-312/mutation/mutation_summary.json": {
+      "sha256": "4023551961ab36cd46b22134acdbd74b261f69c3cf292f2d38ac230a3658d677",
+      "size": 3241
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/check_cli_contract.log": {
+      "sha256": "5a584b0a927e67b9a5e28b6e9f1b451a6b64741bf1032b908284f448331e2b78",
+      "size": 52
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/schema_validation.log": {
+      "sha256": "ae683863af58a4fdb6740a90ecd279024a58c2d93555a19b2e3920b43a6fa034",
+      "size": 66
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/test_release_security.log": {
+      "sha256": "f5c8de63630620cbc4ca1ed9235d64da3620f97574ea8d5ff4d82f4628f30807",
+      "size": 2364
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/verify_cli_learning.log": {
+      "sha256": "ec501891d7689c76e37e78e6192da42bfc82d0a5304d0d5a76f2629bffa36717",
+      "size": 1215
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/verify_forecast_cli.log": {
+      "sha256": "9aff9ee60660240fc36b6e04a1877d1ba9a976973a83888bd6b9dfa18f313116",
+      "size": 1545
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/verify_management_effectiveness_cli.log": {
+      "sha256": "0b80cc4b2e0375977219c323095f3a4e923e7a90950d79fce768001b217eeda6",
+      "size": 124
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/verify_representative_integration.log": {
+      "sha256": "b0dbfd89ed3d2963f9c21879d787b2d2c56b6635e983aff4fef35dc77abe5766",
+      "size": 638
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/verify_runtime.log": {
+      "sha256": "c83a3e92fc7319acefff06ef63cd3350994aab0bc1181dba6185abf746d6b5fe",
+      "size": 250
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/verify_signed_source_cli.log": {
+      "sha256": "61fe4206b2ad5a26bc9043d6d70ecdd61116ff64e3a5b0141fbc167858f151df",
+      "size": 643
+    },
+    "reports/acceptance_completion/evidence/runtime-312/verifiers/verify_workflow_cli.log": {
+      "sha256": "9507d8f69bd45e96c49c8cd380ae7a736692767ab181abf5264a19c53a731efd",
+      "size": 357
+    },
+    "reports/acceptance_completion/evidence/runtime-312/focused/focused-closure-tests.log": {
+      "sha256": "11fc9c3a838c48c3dc791c13d55e3ee5332d02656ddbab43bf0d591826e1c259",
+      "size": 107
+    },
+    "reports/acceptance_completion/evidence/runtime-312/focused/focused-modules.log": {
+      "sha256": "d8b98c5de4c0b7ffec924419465d362c0709ffd5112d174c5a9830d6b035ebc2",
+      "size": 246
+    }
+  }
+}
