@@ -4,6 +4,8 @@
 **Environment:** NONPROD · **Session branch:** `arena/89ba8875-draft`
 **Verdict:** Integration capability delivered and demonstrated in NONPROD — **no production-readiness claim**.
 
+**Historical-report note:** the results below are the earlier report's evidence, not a fresh remediation run. The current remediation branch supersedes the thread-based F3 evidence with independent-OS-process tests; see the current PR for fresh commands and counts.
+
 ---
 
 ## 0. Scope, method and deviations
@@ -66,7 +68,7 @@ Delivered: **`docs/EXTERNAL_INTEGRATION_CONTRACT_v1.md`** — contract
    `read_governance_audit()`, integrity-chained events (§11).
 
 **Public vs internal** is explicit (§1): applications import only
-`ingress.integration`; `ingress/service|mapping|handoff|…`, `rc3.*`, Brain
+`sezar.integration` (with `ingress.integration` retained as a compatibility alias); `ingress/service|mapping|handoff|…`, `rc3.*`, Brain
 storage and all internal record shapes are internal and may change without a
 contract bump. **Versioning/compatibility rules** are defined in contract §2
 (semver MAJOR/MINOR/PATCH semantics, additive-only MINOR, unknown config keys
@@ -88,7 +90,7 @@ Evaluated in contract §12:
   non-Python need; any future gateway must call this package, never re-implement
   governance.
 
-**Recommendation shipped:** the Python SDK (`ingress.integration`) is the sole
+**Recommendation shipped:** the Python SDK (`sezar.integration`) is the sole
 public integration method for v1 — the smallest safe and maintainable release.
 
 ## 3. Acceptance findings F1–F4 (work item 3)
@@ -142,10 +144,12 @@ closed by strengthening.
   cannot lose the committed record.
 - `find_by_request_id()` added to both registries (used by `approve_request` to
   fold approvals into the durable record).
-- **Evidence:** `test_10` — 4 threads across 2 independent registry handles
-  (simulating separate processes) write 60 distinct records with zero losses,
-  a fresh handle (restart) reads all 60, and the file mode is exactly `0600`.
-  The accepted restart test (`test_brain_handoff_integration`) remains green.
+- **Historical evidence (not cross-process proof):** the earlier `test_10`
+  used 4 threads across 2 registry handles. The current remediation replaces
+  that check with `test_10` using independent OS processes and independent
+  journal handles, plus `test_10b`, which proves a writer blocks while another
+  process holds the sidecar exclusive lock. The current tests also reject lost,
+  duplicate, truncated or corrupted records and verify `0600` permissions.
 
 ### F4 — SQLite runtime prerequisite and deployment documentation — **RESOLVED (documented)**
 
@@ -172,12 +176,13 @@ the package or the example):
 |---|---|
 | Public API documentation | `ingress/integration/README.md` §3 + contract §1/§3–§11 |
 | Configuration & credential requirements | README §2 (full `sezar.integration-config/v1` reference, custody rules) + `examples/external_app_client/integration.config.example.json` |
-| Minimal working integration example | `examples/external_app_client/synthetic_external_app.py` (imports only `ingress.integration`; runnable as a script) |
+| Minimal working integration example | `examples/external_app_client/synthetic_external_app.py` (imports only `sezar.integration`; runnable as a script) |
 | Versioning & compatibility rules | contract §2 + README §5 |
 | Error handling & retry/reconciliation guidance | contract §10 + README §4 (per-error-class decision guide, including the never-auto-retry rule for `OutcomeUnknownError`) |
 | NONPROD setup & test instructions | README §1 (setup sequence) and §6 (exact test commands) |
 
-Public surface: `IntegrationConfig` (fail-closed loader) and
+Public surface (`sezar.integration`; legacy `ingress.integration` alias retained):
+`IntegrationConfig` (fail-closed loader) and
 `SezarIntegrationClient` with `submit`, `approve`, `reconcile`,
 `submission_status`, `read_governance_audit`, `initialize`,
 `provision_governance`, plus the eight-class error taxonomy with stable codes.
@@ -200,11 +205,11 @@ the real CLI (`initialize` + four-eyes `provision_governance`). Nothing mocked.
 | 7 | Reconciliation handles uncertain outcomes safely | `test_07` — lost reply *after* real execution → `OutcomeUnknownError` (key attached), blind retry refused, `reconcile()` → `ACCEPTED`, still exactly 1 `EXECUTED`, later submit deduplicated | **PASS** |
 | 8 | Audit evidence identifies the execution | `test_08` — `EXECUTED` event receipt equals the outcome's `execution_receipt`; `APPROVAL_RECORDED` by `reviewer1`; `REQUESTED` by `operator1` | **PASS** |
 | + | F1 pagination + guard | `test_09` | **PASS** |
-| + | F3 cross-process journal | `test_10` | **PASS** |
+| + | F3 journal concurrency | historical thread check superseded; current `test_10` + `test_10b` use independent OS processes | **SEE CURRENT PR** |
 | + | No-Brain-internals import rule | `test_11` | **PASS** |
 | + | Durable record readback | `test_12` | **PASS** |
 
-**Test results (fresh, this task):**
+**Historical test results (not rerun for the current remediation):**
 
 | Scope | Command (repo root) | Result |
 |---|---|---|
@@ -232,8 +237,9 @@ the commands shown.
   unmodified; Brain suite log `/tmp/brain_full_suite.log` unmodified; all
   earlier audit/import artifacts untouched.
 - No governance, authorization or approval control weakened; F1–F4 closed by
-  strengthening (fail-closed pagination, split credential custody, cross-process
-  journal locking, enforced deployment prerequisites).
+  strengthening (fail-closed pagination, split credential custody, journal
+  locking with current independent-process verification, enforced deployment
+  prerequisites).
 - Blocked items: none. No architectural decision or prerequisite prevented
   implementation; no workaround was invented.
 
