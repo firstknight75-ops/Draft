@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://super-sezar.invalid/contracts/handoff-request.v1.schema.json",
+  "title": "SUPER SEZAR Prepared Brain Handoff v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "handoff_id", "batch_id", "source_id", "requested_by", "company_id", "business_period", "as_of_timestamp", "raw_sha256", "canonical_envelope_version", "mapping_version", "mapping_sha256", "mapping_profile", "target_evidence_type", "authorization_context", "submission_idempotency_key", "prepared_at", "handoff_status", "cli_request", "request_sha256", "lineage", "unit_context"],
+  "properties": {
+    "contract": {"const": "sezar.handoff/v1"},
+    "handoff_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "batch_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "source_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "requested_by": {"type": "string", "minLength": 1, "maxLength": 128},
+    "company_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "business_period": {
+      "type": "object", "additionalProperties": false, "required": ["start", "end", "as_of"],
+      "properties": {"start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"}, "as_of": {"type": "string", "format": "date"}}
+    },
+    "as_of_timestamp": {"type": "string", "format": "date-time"},
+    "raw_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "canonical_envelope_version": {"const": "sezar.ingress-envelope/v1"},
+    "mapping_version": {"type": "string", "minLength": 1},
+    "mapping_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "mapping_profile": {"type": "string", "minLength": 1},
+    "unit_context": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
+    "target_evidence_type": {"enum": ["business_actual", "performance", "inventory", "credit"]},
+    "authorization_context": {
+      "type": "object", "additionalProperties": false,
+      "required": ["policy_id", "approval_reference", "authorized_by", "source_mode", "source_authenticity", "brain_governance_status"],
+      "properties": {
+        "policy_id": {"type": "string", "minLength": 1},
+        "approval_reference": {"type": "string", "minLength": 1},
+        "authorized_by": {"type": "string", "minLength": 1},
+        "source_mode": {"enum": ["OWNER_APPROVED_UNSIGNED", "SIGNED_REQUIRED"]},
+        "source_authenticity": {"enum": ["UNAUTHENTICATED_UNSIGNED", "VERIFIED_BY_CONFIGURED_VERIFIER"]},
+        "signature_verifier_id": {"type": ["string", "null"]},
+        "brain_governance_status": {"const": "NOT_REQUESTED"}
+      }
+    },
+    "submission_idempotency_key": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "prepared_at": {"type": "string", "format": "date-time"},
+    "handoff_status": {"enum": ["RECEIVED", "VALIDATED", "MAPPED", "PREPARED", "AUTHORIZED", "SUBMITTED", "ACCEPTED", "REJECTED", "FAILED", "RECONCILIATION_REQUIRED"]},
+    "cli_request": {"type": "object"},
+    "request_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "lineage": {"type": "array", "minItems": 1, "items": {"type": "object"}}
+  }
+}

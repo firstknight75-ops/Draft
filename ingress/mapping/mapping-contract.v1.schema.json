@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://super-sezar.invalid/contracts/mapping-contract.v1.schema.json",
+  "title": "SUPER SEZAR Business Mapping Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mapping_contract", "mapping_version", "source_types", "unknown_field_policy", "default_policy", "rejection_policy", "profiles"],
+  "properties": {
+    "mapping_contract": {"const": "sezar.business-mapping/v1"},
+    "mapping_version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "source_types": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["csv", "excel"]}},
+    "unknown_field_policy": {"const": "REJECT_WHOLE_BATCH"},
+    "default_policy": {"const": "REJECT_MISSING; NO_VALUE_DEFAULTS"},
+    "rejection_policy": {"const": "REJECT_WHOLE_BATCH"},
+    "profiles": {
+      "type": "object", "minProperties": 1,
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["target_evidence_type", "business_period_required", "uniqueness_key", "source_types", "fields", "financial_claim"],
+        "properties": {
+          "target_evidence_type": {"enum": ["business_actual", "performance", "inventory", "credit"]},
+          "business_period_required": {"const": true},
+          "uniqueness_key": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+          "source_types": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["csv", "excel"]}},
+          "financial_claim": {"type": "string", "minLength": 1},
+          "quantity_unit_target": {"type": ["string", "null"]},
+          "unsupported_source_fields": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+          "fields": {
+            "type": "array", "minItems": 1,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["source_field", "target_field", "transformation", "required", "validation_rule", "default_policy", "rejection_policy"],
+              "properties": {
+                "source_field": {"type": "string", "minLength": 1},
+                "target_field": {"type": "string", "minLength": 1},
+                "transformation": {"const": "identity"},
+                "required": {"const": true},
+                "validation_rule": {"type": "string", "minLength": 1},
+                "default_policy": {"const": "REJECT_MISSING"},
+                "rejection_policy": {"const": "REJECT_WHOLE_BATCH"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,505 @@
+{
+  "mapping_contract": "sezar.business-mapping/v1",
+  "mapping_version": "1.0.0",
+  "source_types": [
+    "csv",
+    "excel"
+  ],
+  "unknown_field_policy": "REJECT_WHOLE_BATCH",
+  "default_policy": "REJECT_MISSING; NO_VALUE_DEFAULTS",
+  "rejection_policy": "REJECT_WHOLE_BATCH",
+  "profiles": {
+    "sales_metric": {
+      "target_evidence_type": "business_actual",
+      "business_period_required": true,
+      "uniqueness_key": [
+        "company",
+        "product",
+        "day",
+        "metric",
+        "unit"
+      ],
+      "financial_claim": "NONE; metric and unit retain source-defined meaning",
+      "fields": [
+        {
+          "source_field": "company",
+          "target_field": "company",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "authorized_company_exact",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "product",
+          "target_field": "product",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "day",
+          "target_field": "day",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "iso_date_within_period",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "metric",
+          "target_field": "metric",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_source_defined_metric",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "unit",
+          "target_field": "unit",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_source_defined_unit",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "units",
+          "target_field": "units",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        }
+      ],
+      "source_types": [
+        "csv",
+        "excel"
+      ]
+    },
+    "sales_performance": {
+      "target_evidence_type": "performance",
+      "business_period_required": true,
+      "uniqueness_key": [
+        "company",
+        "product",
+        "day",
+        "site",
+        "channel",
+        "currency"
+      ],
+      "quantity_unit_target": null,
+      "financial_claim": "SUPPLIED_PERFORMANCE_INPUTS_ONLY; NO_PROFIT_CLAIM",
+      "fields": [
+        {
+          "source_field": "company",
+          "target_field": "company",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "authorized_company_exact",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "product",
+          "target_field": "product",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "day",
+          "target_field": "day",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "iso_date_within_period",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "site",
+          "target_field": "site",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "channel",
+          "target_field": "channel",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "currency",
+          "target_field": "currency",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "iso_4217_uppercase_same_per_batch",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "units",
+          "target_field": "units",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; uom_not_represented_by_brain",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "planned_units",
+          "target_field": "planned_units",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; uom_not_represented_by_brain",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "revenue",
+          "target_field": "revenue",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "planned_revenue",
+          "target_field": "planned_revenue",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "cost",
+          "target_field": "cost",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "planned_cost",
+          "target_field": "planned_cost",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        }
+      ],
+      "source_types": [
+        "csv",
+        "excel"
+      ]
+    },
+    "inventory": {
+      "target_evidence_type": "inventory",
+      "business_period_required": true,
+      "uniqueness_key": [
+        "company",
+        "product",
+        "day"
+      ],
+      "quantity_unit_target": null,
+      "financial_claim": "NONE",
+      "fields": [
+        {
+          "source_field": "company",
+          "target_field": "company",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "authorized_company_exact",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "product",
+          "target_field": "product",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "day",
+          "target_field": "day",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "iso_date_within_period",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "on_hand",
+          "target_field": "on_hand",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; uom_not_represented_by_brain",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "average_daily_demand",
+          "target_field": "average_daily_demand",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; uom_not_represented_by_brain",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "demand_sd_daily",
+          "target_field": "demand_sd_daily",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; uom_not_represented_by_brain",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "lead_time_days",
+          "target_field": "lead_time_days",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; day unit explicit by field name",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        }
+      ],
+      "unsupported_source_fields": [
+        "unit",
+        "uom",
+        "currency"
+      ],
+      "source_types": [
+        "csv",
+        "excel"
+      ]
+    },
+    "receivables": {
+      "target_evidence_type": "credit",
+      "business_period_required": true,
+      "uniqueness_key": [
+        "company",
+        "customer",
+        "day",
+        "currency"
+      ],
+      "financial_claim": "BALANCE_AND_OVERDUE_INPUTS_ONLY",
+      "fields": [
+        {
+          "source_field": "company",
+          "target_field": "company",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "authorized_company_exact",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "customer",
+          "target_field": "customer",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_source_supplied_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "day",
+          "target_field": "day",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "iso_date_within_period",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "currency",
+          "target_field": "currency",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "iso_4217_uppercase_same_per_batch",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "balance",
+          "target_field": "balance",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "overdue",
+          "target_field": "overdue",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal_and_not_above_balance",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "credit_limit",
+          "target_field": "credit_limit",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        }
+      ],
+      "source_types": [
+        "csv",
+        "excel"
+      ]
+    },
+    "cost_performance_inputs": {
+      "target_evidence_type": "performance",
+      "business_period_required": true,
+      "uniqueness_key": [
+        "company",
+        "product",
+        "day",
+        "site",
+        "channel",
+        "currency"
+      ],
+      "financial_claim": "INPUTS_ONLY; NO_GROSS_OR_NET_PROFITABILITY_CLAIM",
+      "fields": [
+        {
+          "source_field": "company",
+          "target_field": "company",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "authorized_company_exact",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "product",
+          "target_field": "product",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "day",
+          "target_field": "day",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "iso_date_within_period",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "site",
+          "target_field": "site",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "channel",
+          "target_field": "channel",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_empty_identifier",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "currency",
+          "target_field": "currency",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "iso_4217_uppercase_same_per_batch",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "units",
+          "target_field": "units",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; uom_not_represented_by_brain",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "planned_units",
+          "target_field": "planned_units",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; uom_not_represented_by_brain",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "revenue",
+          "target_field": "revenue",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "planned_revenue",
+          "target_field": "planned_revenue",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "cost",
+          "target_field": "cost",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; source_cost_required",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        },
+        {
+          "source_field": "planned_cost",
+          "target_field": "planned_cost",
+          "transformation": "identity",
+          "required": true,
+          "validation_rule": "non_negative_exact_decimal; source_planned_cost_required",
+          "default_policy": "REJECT_MISSING",
+          "rejection_policy": "REJECT_WHOLE_BATCH"
+        }
+      ],
+      "source_types": [
+        "csv",
+        "excel"
+      ]
+    }
+  }
+}
