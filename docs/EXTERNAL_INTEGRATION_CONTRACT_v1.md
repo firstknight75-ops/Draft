@@ -1,6 +1,6 @@
 # SUPER SEZAR — Public External Integration Contract `sezar.integration/v1`
 
-**Status:** NONPROD · **Contract version:** 1.0.0 · **Package:** `ingress.integration` (`__version__ = 1.0.0`)
+**Status:** NONPROD · **Contract version:** 1.0.0 · **Package:** `sezar.integration` (`__version__ = 1.0.0`; `ingress.integration` is a compatibility alias)
 **Base commit:** `0fbfcab4f877e9c0aa26ff0ae9b8431d8b23c194` · **Environment:** NONPROD
 
 This document defines the stable, versioned contract between independent external
@@ -30,17 +30,18 @@ requests cross into Brain governance.
 
 | Element | Name |
 |---|---|
-| Package | `ingress.integration` (imports: `IntegrationConfig`, `SezarIntegrationClient`, error classes) |
+| Package | `sezar.integration` (imports: `IntegrationConfig`, `SezarIntegrationClient`, error classes); `ingress.integration` remains a compatibility alias |
 | Config contract | `sezar.integration-config/v1` (JSON file) |
 | Submission outcome | `sezar.integration.submission/v1` (dict returned by `submit`/`approve`/`reconcile`/`submission_status`) |
 | Client methods | `submit`, `approve`, `reconcile`, `submission_status`, `read_governance_audit`, `initialize`, `provision_governance` |
 | Error taxonomy | `IntegrationError` and subclasses, each with a stable `code` |
-| Package version | `ingress.integration.__version__` (semver) |
+| Package version | `sezar.integration.__version__` (semver) |
 
 **Internal (implementation detail — may change without a contract version bump):**
 
 - Everything under `ingress/service.py`, `ingress/mapping/`, `ingress/adapters/`,
-  `ingress/contracts*`, `ingress/idempotency.py`, `ingress/integrity.py`
+  `ingress/contracts*`, `ingress/idempotency.py`, `ingress/integrity.py`, and the
+  implementation modules under `ingress/integration/` (use the public facade)
 - Everything under `ingress/handoff/` (`prepare`, `submit`, `provision`,
   `lifecycle`, `registry`)
 - The Brain package (`rc3.*`), its schema, its database, its CLI JSON envelope
@@ -63,7 +64,8 @@ may call `ingress.handoff.ensure_ingest_governance` (or the package's
 - **MINOR** bump = additive only: new optional config keys, new outcome fields,
   new error codes, new methods.
 - **PATCH** fix = behavior fixes with no interface change.
-- Unknown JSON keys in `sezar.integration-config/v1` are rejected
+- Unknown JSON keys in `sezar.integration-config/v1`, including every nested
+  configuration section and principal binding, are rejected recursively
   (`CONFIG_INVALID`) so typos fail closed instead of being silently ignored.
 - Outcome dicts and error `code` strings listed in this contract are stable
   within a MAJOR version. Consumers must branch on `code`, not on message text.
@@ -239,7 +241,7 @@ stable branching surface.
 | **Command-line integration** | Viable but strictly weaker: no typed contract, callers would shell out and parse JSON themselves, credential handling gets harder, and it adds no capability the SDK lacks (the SDK *is* the CLI wrapper). Kept as an internal mechanism, not a public interface. |
 | **HTTP API/gateway** | **Not justified for the initial release.** No cross-language consumer exists yet, no scale requirement exists, and an HTTP server would introduce a new network attack surface, session/auth design and deployment artifact — all of which must be re-governed. Re-evaluate only when a non-Python application with a demonstrated need appears; any future gateway must call this same package (never re-implement governance). |
 
-**Recommendation:** ship the **Python SDK (`ingress.integration`)** as the sole
+**Recommendation:** ship the **Python SDK (`sezar.integration`)** as the sole
 public integration method for v1. It is the smallest safe and maintainable
 release: one package, zero daemons, zero open ports, all Brain effects through
 the official CLI.

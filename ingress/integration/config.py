@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -28,6 +29,123 @@ def _require_str(value, name: str, *, max_length: int = 4096) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > max_length:
         raise ConfigurationError("CONFIG_INVALID", f"{name} must be a non-empty string")
     return value
+
+
+def _section(value, path: str, *, allowed: set[str], required: tuple[str, ...] = ()) -> dict:
+    """Validate one configuration object before any filesystem access."""
+    if not isinstance(value, dict):
+        raise ConfigurationError("CONFIG_INVALID", f"{path} must be an object")
+    unknown = [key for key in value if key not in allowed]
+    if unknown:
+        names = ", ".join(sorted(str(key) for key in unknown))
+        raise ConfigurationError("CONFIG_INVALID", f"unknown configuration keys in {path}: {names}")
+    missing = [key for key in required if key not in value]
+    if missing:
+        raise ConfigurationError(
+            "CONFIG_INVALID", f"missing required keys in {path}: {', '.join(missing)}")
+    return value
+
+
+def _string_array(value, path: str, *, allow_empty: bool = False) -> tuple[str, ...]:
+    """Require a JSON-style array of non-empty strings, never a string/iterable coercion."""
+    if not isinstance(value, (list, tuple)):
+        raise ConfigurationError("CONFIG_INVALID", f"{path} must be an array of strings")
+    if not value and not allow_empty:
+        raise ConfigurationError("CONFIG_INVALID", f"{path} must not be empty")
+    return tuple(
+        _require_str(item, f"{path}[{index}]", max_length=256)
+        for index, item in enumerate(value)
+    )
+
+
+def _validate_binding_shape(data, path: str) -> None:
+    section = _section(
+        data, path, allowed={"principal", "token_file"},
+        required=("principal", "token_file"))
+    _require_str(section["principal"], f"{path}.principal", max_length=128)
+    _require_str(section["token_file"], f"{path}.token_file")
+
+
+def _validate_config_shape(data: dict) -> None:
+    """Recursively enforce the v1 configuration shape and reject unknown keys.
+
+    This pass deliberately runs before path existence, profile, principal and
+    token checks.  A malformed nested section therefore always produces the
+    established typed ``CONFIG_INVALID`` error rather than a filesystem error or
+    an accidental ``TypeError``.
+    """
+    brain = _section(
+        data.get("brain"), "brain",
+        allowed={"home", "runtime_path", "python_executable", "timeout_seconds"},
+        required=("home", "runtime_path"))
+    _require_str(brain["home"], "brain.home")
+    _require_str(brain["runtime_path"], "brain.runtime_path")
+    if "python_executable" in brain:
+        _require_str(brain["python_executable"], "brain.python_executable")
+    if "timeout_seconds" in brain:
+        timeout = brain["timeout_seconds"]
+        try:
+            valid_timeout = (not isinstance(timeout, bool)
+                             and isinstance(timeout, (int, float))
+                             and math.isfinite(timeout) and timeout > 0)
+        except (OverflowError, ValueError):
+            valid_timeout = False
+        if not valid_timeout:
+            raise ConfigurationError(
+                "CONFIG_INVALID", "brain.timeout_seconds must be a positive finite number")
+
+    source = _section(
+        data.get("source"), "source", allowed={
+            "source_id", "source_types", "schema_versions", "required_fields"},
+        required=("source_id",))
+    _require_str(source["source_id"], "source.source_id", max_length=128)
+    for key in ("source_types", "schema_versions", "required_fields"):
+        if key in source:
+            _string_array(source[key], f"source.{key}")
+
+    binding = _section(
+        data.get("binding"), "binding",
+        allowed={"company_id", "profile_name", "owner_policy", "requested_by"},
+        required=("company_id", "profile_name", "owner_policy", "requested_by"))
+    _require_str(binding["company_id"], "binding.company_id", max_length=128)
+    _require_str(binding["profile_name"], "binding.profile_name", max_length=128)
+    _require_str(binding["requested_by"], "binding.requested_by", max_length=128)
+    policy = _section(
+        binding["owner_policy"], "binding.owner_policy",
+        allowed={"policy_id", "mode", "authorized_by", "approval_reference", "expires_at",
+                 "evidence_types", "issuer_ids"},
+        required=("policy_id", "mode", "authorized_by", "approval_reference", "expires_at",
+                  "evidence_types"))
+    for key, maximum in (("policy_id", 128), ("mode", 64), ("authorized_by", 128),
+                         ("approval_reference", 256), ("expires_at", 64)):
+        _require_str(policy[key], f"binding.owner_policy.{key}", max_length=maximum)
+    _string_array(policy["evidence_types"], "binding.owner_policy.evidence_types")
+    if "issuer_ids" in policy:
+        _string_array(policy["issuer_ids"], "binding.owner_policy.issuer_ids", allow_empty=True)
+
+    credentials = _section(
+        data.get("credentials"), "credentials",
+        allowed={"requester", "approver", "reconciler"},
+        required=("requester", "approver", "reconciler"))
+    for name in ("requester", "approver", "reconciler"):
+        _validate_binding_shape(credentials[name], f"credentials.{name}")
+
+    _require_str(data.get("registry_path"), "registry_path")
+
+    setup_data = data.get("setup")
+    if setup_data is not None:
+        setup = _section(
+            setup_data, "setup",
+            allowed={"author", "approver", "reason", "grantees", "policy_id",
+                     "policy_version", "permission"},
+            required=("author", "approver", "reason", "grantees"))
+        _validate_binding_shape(setup["author"], "setup.author")
+        _validate_binding_shape(setup["approver"], "setup.approver")
+        _require_str(setup["reason"], "setup.reason", max_length=256)
+        _string_array(setup["grantees"], "setup.grantees")
+        for key, maximum in (("policy_id", 128), ("policy_version", 64), ("permission", 128)):
+            if key in setup:
+                _require_str(setup[key], f"setup.{key}", max_length=maximum)
 
 
 def _resolve(base: Path, value: str) -> str:
@@ -133,11 +251,11 @@ class SetupConfig:
     permission: str = "evidence.ingest"
 
 
-def _binding(data: dict, name: str, base: Path) -> PrincipalBinding:
-    if not isinstance(data, dict):
-        raise ConfigurationError("CONFIG_INVALID", f"credentials.{name} must be an object")
-    principal = _require_str(data.get("principal"), f"credentials.{name}.principal", max_length=128)
-    token_file = _resolve(base, _require_str(data.get("token_file"), f"credentials.{name}.token_file"))
+def _binding(data: dict, name: str, base: Path, *, section: str = "credentials") -> PrincipalBinding:
+    path = f"{section}.{name}"
+    _validate_binding_shape(data, path)
+    principal = _require_str(data.get("principal"), f"{path}.principal", max_length=128)
+    token_file = _resolve(base, _require_str(data.get("token_file"), f"{path}.token_file"))
     return PrincipalBinding(principal=principal, token_file=token_file)
 
 
@@ -227,8 +345,10 @@ class IntegrationConfig:
         unknown = set(data) - {"contract", "brain", "source", "binding", "credentials",
                                "registry_path", "setup"}
         if unknown:
-            raise ConfigurationError("CONFIG_INVALID",
-                                     "unknown configuration keys: " + ", ".join(sorted(unknown)))
+            raise ConfigurationError(
+                "CONFIG_INVALID",
+                "unknown configuration keys: " + ", ".join(sorted(str(key) for key in unknown)))
+        _validate_config_shape(data)
 
         brain = data.get("brain")
         if not isinstance(brain, dict):
@@ -325,8 +445,8 @@ class IntegrationConfig:
         if setup_data is not None:
             if not isinstance(setup_data, dict):
                 raise ConfigurationError("CONFIG_INVALID", "setup must be an object")
-            setup_author = _binding(setup_data.get("author"), "setup.author", base)
-            setup_approver = _binding(setup_data.get("approver"), "setup.approver", base)
+            setup_author = _binding(setup_data.get("author"), "author", base, section="setup")
+            setup_approver = _binding(setup_data.get("approver"), "approver", base, section="setup")
             if setup_author.principal == setup_approver.principal:
                 raise ConfigurationError("CUSTODY_SETUP_FOUR_EYES",
                                          "setup author and approver must be different principals")
