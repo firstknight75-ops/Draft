@@ -1,0 +1,10 @@
+{
+  "tests": 448,
+  "shards": 2,
+  "exit_codes": {
+    "0": 0,
+    "1": 0
+  },
+  "duration_seconds": 1149.169,
+  "log_dir": "/home/user/Draft/reports/final_closure/evidence/full"
+}

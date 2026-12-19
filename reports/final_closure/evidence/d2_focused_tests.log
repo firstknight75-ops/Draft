@@ -1,0 +1,17 @@
+$ python -m unittest -v tests.test_02i_reconstructed_fg_hk_scenarios
+test_f_authorization_fail_closed_and_exact_input_negatives (tests.test_02i_reconstructed_fg_hk_scenarios.ReconstructedFGHKCoverageTests.test_f_authorization_fail_closed_and_exact_input_negatives)
+F (reconstructed negatives): authorization and exact-input gates fail closed. ... ok
+test_f_multiple_predecessors_in_single_request (tests.test_02i_reconstructed_fg_hk_scenarios.ReconstructedFGHKCoverageTests.test_f_multiple_predecessors_in_single_request)
+F (reconstructed): one correction/request carries two predecessors. ... ok
+test_g_successive_corrections_chain_to_terminal_replacement (tests.test_02i_reconstructed_fg_hk_scenarios.ReconstructedFGHKCoverageTests.test_g_successive_corrections_chain_to_terminal_replacement)
+G (reconstructed): predecessor -> replacement -> replacement again. ... ok
+test_h_double_supersession_chain_dispositions_and_ordering (tests.test_02i_reconstructed_fg_hk_scenarios.ReconstructedFGHKCoverageTests.test_h_double_supersession_chain_dispositions_and_ordering)
+H (reconstructed): one evidence superseded twice, order enforced. ... ok
+test_k_interleaved_requests_latest_wins_with_company_isolation (tests.test_02i_reconstructed_fg_hk_scenarios.ReconstructedFGHKCoverageTests.test_k_interleaved_requests_latest_wins_with_company_isolation)
+K (reconstructed): interleaved requests for one calculation. ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.224s
+
+OK
+exit=0

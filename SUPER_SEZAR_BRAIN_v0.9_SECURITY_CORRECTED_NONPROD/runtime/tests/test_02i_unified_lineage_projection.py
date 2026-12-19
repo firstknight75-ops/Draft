@@ -7,8 +7,9 @@ in reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md and
 reports/unified/ACCEPTANCE_FINDINGS_CLOSURE.md.
 
 Authentic R2-IR A-L scenario evidence is unavailable.  Reconstructed coverage
-exists only for A, B, C, D, E, I, J and L (see ReconstructedScenarioTests);
-F, G, H and K have no reconstructed coverage here.  Historical R2/R3 branch
+in this module covers A, B, C, D, E, I, J and L (see ReconstructedScenarioTests);
+F, G, H and K are covered by the separately labelled reconstructed module
+`tests.test_02i_reconstructed_fg_hk_scenarios`.  Historical R2/R3 branch
 records are branch records, not authentic execution of the original fixture.
 """
 from concurrent.futures import ThreadPoolExecutor

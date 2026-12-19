@@ -1,0 +1,80 @@
+M01_receipt_exact_compare DETECTED behavioral 1 5F/0E
+M02_generation_exact_compare DETECTED behavioral 1 9F/0E
+M03_manifest_sha_in_proof DETECTED behavioral 1 2F/0E
+M04_manifest_self_hash DETECTED behavioral 1 1F/0E
+M05_manifest_identity_binding DETECTED behavioral 1 1F/0E
+M06_legacy_guard DETECTED behavioral 1 0F/1E
+M07_proof_request_sequence DETECTED behavioral 1 1F/0E
+M08_single_receipt DETECTED behavioral 1 3F/0E
+M09_commit_inside_try DETECTED behavioral 1 1F/1E
+M10_performance_sort DETECTED behavioral 1 2F/1E
+M11_manifest_duplicate_refs DETECTED behavioral 1 1F/0E
+M12_original_content_identity DETECTED behavioral 1 1F/0E
+M13_attest_latest_request_only DETECTED behavioral 1 1F/9E
+{
+  "M01_receipt_exact_compare": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_multiple_corrections_require_a_fresh_complete_manifest"
+  },
+  "M02_generation_exact_compare": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_r_exact_inputs.ExactInputs.test_additional_evidence_rejected_without_attestation_or_receipt"
+  },
+  "M03_manifest_sha_in_proof": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_generation_receipt_rejects_manifest_mismatch_and_duplicates"
+  },
+  "M04_manifest_self_hash": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m04_manifest_digest_field_must_match_its_manifest"
+  },
+  "M05_manifest_identity_binding": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m05_manifest_object_binding_must_match_request"
+  },
+  "M06_legacy_guard": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_r_exact_inputs.ExactInputs.test_legacy_request_requires_reissue_and_recalculation"
+  },
+  "M07_proof_request_sequence": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m07_generation_receipt_is_bound_to_the_named_request_sequence"
+  },
+  "M08_single_receipt": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_recalculation_lineage_r3.RecalculationOrderingTests.test_precomputed_output_cannot_be_retroactively_recorded_as_recalculation"
+  },
+  "M09_commit_inside_try": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_r_exact_inputs.ExactInputs.test_commit_failure_rolls_back_manifest_and_releases_connection"
+  },
+  "M10_performance_sort": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m10_expected_inputs_normalizes_evidence_order"
+  },
+  "M11_manifest_duplicate_refs": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m11_duplicate_calculation_evidence_reference_is_rejected"
+  },
+  "M12_original_content_identity": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m12_tampered_stored_calculation_body_is_rejected"
+  },
+  "M13_attest_latest_request_only": {
+    "status": "DETECTED",
+    "detection_kind": "behavioral",
+    "expected_detected_by": "tests.test_02i_unified_lineage_projection.MutationSurvivorTests.test_m13_attestation_is_bound_to_latest_request_per_object"
+  }
+}

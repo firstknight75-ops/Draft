@@ -1,0 +1,101 @@
+{
+  "produced_by": "final closure task",
+  "files": {
+    "reports/final_closure/evidence/d2_focused_tests.log": {
+      "sha256": "aff61dbea164b1b15ba5b2098b86b39821f4974114de37b24570fea3c8f56d9e",
+      "size": 1516
+    },
+    "reports/final_closure/evidence/d3_focused_tests.log": {
+      "sha256": "7dd41b9d4793af24ca6ff6769634f7e95661f9ffcc2ed1fa51bc3d6c55cc8e84",
+      "size": 936
+    },
+    "reports/final_closure/evidence/environment.json": {
+      "sha256": "2647691aa806a7f3463a98cb5729697db6eee9e627d20849bed6ad5fd1281e85",
+      "size": 473
+    },
+    "reports/final_closure/evidence/full/shard-0.log": {
+      "sha256": "ea6df8bfc5c145b2e2e80318f9e44837c31034844ae705917d3ca9c8019fa868",
+      "size": 41143
+    },
+    "reports/final_closure/evidence/full/shard-1.log": {
+      "sha256": "8121b126183cd3d80bc7f557b39b853662960a6e141b4e3a9d32f929d9add60c",
+      "size": 41166
+    },
+    "reports/final_closure/evidence/full/summary.json": {
+      "sha256": "2b966403e58bcb727e34c03d02e8f096d7da36e0d08777ffcfe816bdbcb76d00",
+      "size": 180
+    },
+    "reports/final_closure/evidence/mutation/mutation_results.csv": {
+      "sha256": "e14a626e2a9707f6037ea6a89cdbdb46a0daa5c7d5ae803adfdfa18d9620cf80",
+      "size": 35425
+    },
+    "reports/final_closure/evidence/mutation/mutation_summary.json": {
+      "sha256": "4023551961ab36cd46b22134acdbd74b261f69c3cf292f2d38ac230a3658d677",
+      "size": 3241
+    },
+    "reports/final_closure/evidence/mutation_run.log": {
+      "sha256": "4f0ce45b458937a9dc93b4d24d546854e95abb89005bc8d473a0a59e0d1db321",
+      "size": 3935
+    },
+    "reports/final_closure/evidence/sha256sums_check.log": {
+      "sha256": "dfb572aed6113db8ec9bb97503ac32c27e893cdb7af3723092b30c79cf6dc6bd",
+      "size": 8125
+    },
+    "reports/final_closure/evidence/starting_references.json": {
+      "sha256": "9107385e7abdd55feca4a1993fdc945db16e50cad022e314da036b6e625c5edf",
+      "size": 2141
+    },
+    "reports/final_closure/evidence/v4_corrected_script_run.log": {
+      "sha256": "a58b63687f1406f3b843dd2c807937f03a7378ceddb67d5c622451c419bae477",
+      "size": 448
+    },
+    "reports/final_closure/evidence/v4_inputs_sha256.txt": {
+      "sha256": "5e8d7d0de9b66aa275a2ad1fcc58fc2ad1f30afaf7fba1c96812508411858d9b",
+      "size": 178
+    },
+    "reports/final_closure/evidence/verifiers/check_cli_contract.log": {
+      "sha256": "5a584b0a927e67b9a5e28b6e9f1b451a6b64741bf1032b908284f448331e2b78",
+      "size": 52
+    },
+    "reports/final_closure/evidence/verifiers/schema_validation.log": {
+      "sha256": "ae683863af58a4fdb6740a90ecd279024a58c2d93555a19b2e3920b43a6fa034",
+      "size": 66
+    },
+    "reports/final_closure/evidence/verifiers/test_release_security.log": {
+      "sha256": "4b4a6846c2b6f2810b9d0969a3c21bfcc6b120afe7c281a425b648434ee77ada",
+      "size": 2357
+    },
+    "reports/final_closure/evidence/verifiers/verify_cli_learning.log": {
+      "sha256": "03306310383e36631df8a7d14fc1d141486f5843095409a28039f6c87be25773",
+      "size": 1215
+    },
+    "reports/final_closure/evidence/verifiers/verify_forecast_cli.log": {
+      "sha256": "9aff9ee60660240fc36b6e04a1877d1ba9a976973a83888bd6b9dfa18f313116",
+      "size": 1545
+    },
+    "reports/final_closure/evidence/verifiers/verify_management_effectiveness_cli.log": {
+      "sha256": "0b80cc4b2e0375977219c323095f3a4e923e7a90950d79fce768001b217eeda6",
+      "size": 124
+    },
+    "reports/final_closure/evidence/verifiers/verify_representative_integration.log": {
+      "sha256": "b0dbfd89ed3d2963f9c21879d787b2d2c56b6635e983aff4fef35dc77abe5766",
+      "size": 638
+    },
+    "reports/final_closure/evidence/verifiers/verify_runtime.log": {
+      "sha256": "52ddf120f6b63374619760f0bf3f4577473ee5b28865989b4d009a72a6d4474f",
+      "size": 250
+    },
+    "reports/final_closure/evidence/verifiers/verify_signed_source_cli.log": {
+      "sha256": "2db028f433de1b876824427025e616554bf21c670cc578e2498aae55c8d3584c",
+      "size": 643
+    },
+    "reports/final_closure/evidence/verifiers/verify_workflow_cli.log": {
+      "sha256": "9507d8f69bd45e96c49c8cd380ae7a736692767ab181abf5264a19c53a731efd",
+      "size": 357
+    },
+    "reports/final_closure/evidence/zip_integrity.json": {
+      "sha256": "eb79384c23ef6f96c606f61ef16bed5bb7815a28e6f0fc0af33208a465d5ae22",
+      "size": 443
+    }
+  }
+}

@@ -1,0 +1,13 @@
+$ V4_VERIFY_ARCHIVE=/tmp/v4.zip python -m unittest -v tests.test_v4_verification_contract
+test_corrected_v4_verification_script_end_to_end (tests.test_v4_verification_contract.V4VerificationContractTests.test_corrected_v4_verification_script_end_to_end)
+The corrected script passes as prescribed against the pinned archive. ... ok
+test_expected_post_migration_schema_matches_fresh_runtime (tests.test_v4_verification_contract.V4VerificationContractTests.test_expected_post_migration_schema_matches_fresh_runtime)
+The script's schema constant equals a fresh runtime's schema. ... ok
+test_v4_archive_pin_matches_delivery_manifest_identity (tests.test_v4_verification_contract.V4VerificationContractTests.test_v4_archive_pin_matches_delivery_manifest_identity)
+The script's V4 pin equals the delivery manifest source identity. ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 2.525s
+
+OK
+exit=0

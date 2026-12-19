@@ -1,0 +1,12 @@
+$ python verification/verify_v4_upgrade.py /tmp/v4.zip --from-schema 4
+{
+  "original_sha256": "f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02",
+  "schema_before": 4,
+  "schema_after": 21,
+  "historical_replay_equal": true,
+  "current_repeat_deterministic": true,
+  "cross_version_checksum_equal": false,
+  "checksum_difference_is_exactly_confidence_assessment": true,
+  "prior_backup_running_in_separate_directory": true
+}
+exit=0

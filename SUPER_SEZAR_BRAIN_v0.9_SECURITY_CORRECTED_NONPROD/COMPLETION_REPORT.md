@@ -27,7 +27,7 @@ The current development line has an ordered schema history through schema 17. Re
 The unified candidate on branch `release/super-sezar-brain-v0.9-unified-nonprod`
 (baseline F01 `b5f546f5ecbcf168f6a213aad1f970ac5db45971`) preserves the history
 above and adds the reconciled increments listed in `README.md`. Schema history
-stands at schema 21. Runtime tests: 440 across 40 modules (F01 baseline: 417
+stands at schema 21. Runtime tests: 448 across 42 modules (F01 baseline: 417
 across 39 modules), passing in the recorded environment
 (`reports/unified/UNIFIED_BUILD_ACCEPTANCE_REPORT.md` and
 `reports/unified/ACCEPTANCE_FINDINGS_CLOSURE.md`). The earlier "not executed"

@@ -1,0 +1,2 @@
+f4df64c37399671a5ebbf962218aa7572d610d0ae5e6edd45d487dee78881a02  /tmp/v4.zip
+874bdff2a87ab3bb509ede8e3088298a91d64ba566436464a7bfc0f10d5afcc2  verification/verify_v4_upgrade.py

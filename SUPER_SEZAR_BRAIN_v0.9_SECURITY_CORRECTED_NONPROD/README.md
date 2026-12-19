@@ -41,8 +41,14 @@ independently verified, individually reconciled increments:
   covering the projection, contract conformance, mutation survivors
   M03–M13, reconstructed lineage scenarios, the two documented `impacts()`
   behavioural differences from F01 and concurrent request-key idempotency.
-- Runtime test inventory is **440 tests across 40 test modules** (F01 baseline:
-  417 tests across 39 modules).
+- Runtime test inventory is **448 tests across 42 test modules** (F01 baseline:
+  417 tests across 39 modules). This includes the final-closure additions:
+  reconstructed F/G/H/K scenario coverage
+  (`tests.test_02i_reconstructed_fg_hk_scenarios`, 5 tests — reconstructed,
+  not authentic R2-IR evidence) and the corrected V4 verification-contract
+  tests (`tests.test_v4_verification_contract`, 3 tests; its end-to-end test
+  runs when `V4_VERIFY_ARCHIVE` names the pinned V4 archive and otherwise
+  skips with that reason).
 
 Verification evidence for this exact build (commands, versions, counts, exit
 codes, logs) is under `reports/unified/` in the repository root, summarised by
@@ -183,7 +189,7 @@ Run the existing auditor initialization path to migrate to SQLite schema 9 after
 
 Create owner-only `evidence_issuers.json` under the deployment directory. It maps each issuer ID to company, kinds (authorized evidence types), public_key_file (local basename) and public_key_sha256 (exact public PEM byte hash). Public key files must be private to the deployment account. Keep private signing keys on the approved source side, never in the Brain package. To disable an issuer, remove its entry. A changed key pin prevents use of old receipts in new strict operations. Replay of a historical recorded decision continues to use its original frozen evidence.
 
-Operation `ingest_signed_csv` uses the evidence-export schema in contracts/. The signer covers the exact CSV byte digest, company, kind, issuer, field map, as_of and UTC intake window. CSV uses UTF-8 without line ending rewrites after signature. See `verification/sign_evidence_export.py --help` for offline source signing (an owner-only Ed25519 PEM for the local tool). `verification/verify_signed_source_cli.py` runs synthetic publisher, licensing, and Brain subprocesses. `verification/verify_v4_upgrade.py /path/to/SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING_V4.zip` proves migration, replay and recovery in disposable storage. For disaster recovery, restore a v4 backup to a separate directory with the v4 executable instead of attempting to downgrade a v8 database.
+Operation `ingest_signed_csv` uses the evidence-export schema in contracts/. The signer covers the exact CSV byte digest, company, kind, issuer, field map, as_of and UTC intake window. CSV uses UTF-8 without line ending rewrites after signature. See `verification/sign_evidence_export.py --help` for offline source signing (an owner-only Ed25519 PEM for the local tool). `verification/verify_signed_source_cli.py` runs synthetic publisher, licensing, and Brain subprocesses. `verification/verify_v4_upgrade.py /path/to/SUPER_SEZAR_BRAIN_NONPROD_ENGINEERING_V4.zip` verifies the corrected V4 upgrade contract in disposable storage: exact pinned-archive identity (SHA-256 `f4df64c3…`), migration from schema 4 to the current schema 21, byte-identical historical replay, deterministic current-runtime recommendations whose checksum differs from the v4 era by exactly the schema-11+ `confidence_assessment` trace field, and prior-backup recovery at the original schema. For disaster recovery, restore a v4 backup to a separate directory with the v4 executable instead of attempting to downgrade a v8 database.
 
 Current evidence is in evidence/. The config directory contains input templates with empty hashes. Provision real credentials outside the package.
 
