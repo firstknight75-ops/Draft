@@ -7,6 +7,7 @@ from typing import Mapping
 
 from .adapters import CSVAdapter, ExcelAdapter
 from .contracts import IngressError, canonical_envelope, utc_timestamp, validate_payload
+from .durable import DurableConflictError, DurableStateError
 from .idempotency import MemoryIdempotencyRegistry, make_idempotency_key
 from .integrity import HashChainAuditLog, canonical_json, sha256_bytes
 
@@ -120,9 +121,20 @@ class IngressService:
         }))
         try:
             _outcome, result = self.idempotency.reserve(key, request_fingerprint, envelope)
+        except DurableConflictError:
+            self._reject(code="DUPLICATE_BATCH", message="batch identity was already used with different request data",
+                         source_id=source_id, batch_id=batch_id, source_type=source_type, digest=digest, key=key)
+        except DurableStateError:
+            # Preserve the specific durable failure (missing, unreadable,
+            # incompatible, or isolation) for the public configuration boundary.
+            raise
         except ValueError:
             self._reject(code="DUPLICATE_BATCH", message="batch identity was already used with different request data",
                          source_id=source_id, batch_id=batch_id, source_type=source_type, digest=digest, key=key)
+        if (not isinstance(result, dict) or result.get("sha256") != digest
+                or result.get("idempotency_key") != key):
+            raise IngressError("DURABLE_STATE_INVALID",
+                               "durable ingress receipt does not match the accepted batch")
         self._audit(accepted=True, source_id=source_id, batch_id=batch_id, source_type=source_type,
                     digest=digest, key=key, reason=None)
         # Exact retry returns the original immutable receipt, including its original received_at.

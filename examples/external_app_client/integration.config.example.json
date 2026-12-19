@@ -1,5 +1,6 @@
 {
   "contract": "sezar.integration-config/v1",
+  "application_id": "external-app-erp-a",
   "brain": {
     "home": "/path/to/brain-home",
     "runtime_path": "/path/to/repo/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime",

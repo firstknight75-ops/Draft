@@ -17,7 +17,10 @@ Public methods:
 """
 from __future__ import annotations
 
+import json
+
 from ..contracts import IngressError
+from ..durable import DurableIsolationError, DurableStateError
 from ..handoff.prepare import HandoffError, HandoffPreparer, OwnerAuthorizationPolicy
 from ..handoff.provision import ensure_ingest_governance
 from ..handoff.submit import (BrainCliClient, BrainCliError, BrainCliTimeout, HandoffSubmitter,
@@ -42,7 +45,13 @@ def _translate(exc: BaseException) -> IntegrationError:
     """Map an accepted-layer failure onto the stable public error taxonomy."""
     if isinstance(exc, IntegrationError):
         return exc
+    if isinstance(exc, DurableIsolationError):
+        return AuthorizationError(exc.code, str(exc))
+    if isinstance(exc, DurableStateError):
+        return ConfigurationError(exc.code, str(exc))
     if isinstance(exc, IngressError):
+        if exc.code == "DURABLE_STATE_INVALID":
+            return ConfigurationError(exc.code, str(exc))
         cls = AuthorizationError if exc.code in _INGRESS_UNAUTHORIZED_CODES else ValidationError
         return cls(exc.code, str(exc))
     if isinstance(exc, (MappingError, HandoffError)):
@@ -51,6 +60,10 @@ def _translate(exc: BaseException) -> IntegrationError:
             return OutcomeUnknownError(code, str(exc))
         if code == "HANDOFF_REJECTED":
             return RejectedError(code, str(exc))
+        if code in {"APPLICATION_ISOLATION", "APPLICATION_BINDING_CHANGED"}:
+            return AuthorizationError(code, str(exc))
+        if code in {"DURABLE_STATE_INVALID", "REGISTRY_INCOMPATIBLE", "REGISTRY_UNREADABLE"}:
+            return ConfigurationError(code, str(exc))
         if getattr(exc, "stage", None) == _AUTHORIZATION_STAGE:
             return AuthorizationError(code, str(exc))
         return ValidationError(code, str(exc))
@@ -81,6 +94,7 @@ def _public_outcome(outcome: dict) -> dict:
         "request_id": outcome.get("request_id"),
         "handoff_id": outcome.get("handoff_id"),
         "submission_idempotency_key": outcome.get("submission_idempotency_key"),
+        "application_id": outcome.get("application_id"),
         "execution_receipt": outcome.get("execution_receipt"),
         "approval": outcome.get("approval"),
         "attempts": attempts,
@@ -110,12 +124,55 @@ class SezarIntegrationClient:
         source = config.source
         company_id = config.binding.company_id
 
+        owner = config.binding.owner_policy
+        if owner.mode == "SIGNED_REQUIRED":
+            # This is an explicit public-API scope decision, not a claim that
+            # the internal injected-verifier preparation control is signed SDK
+            # support.  Reject before credential use or durable state creation.
+            raise ConfigurationError(
+                "SIGNED_REQUIRED_UNSUPPORTED",
+                "the public signed-export path is not provisioned; SIGNED_REQUIRED is rejected during initialization")
+
+        # Read and pin every credential before creating or changing durable
+        # state.  Unsafe token modes therefore fail before any credential use or
+        # journal mutation, and are never silently chmodded.
+        creds = config.credentials
+        requester_token = creds.requester.read_token()
+        reconciler_token = creds.reconciler.read_token()
+        approver_token = creds.approver.read_token()
+
+        from ..durable import DurableJsonRegistry, DurableStateError
+        application_id = config.resolved_application_id
+        try:
+            self._registry = JsonFileSubmissionRegistry(
+                config.registry_path, application_id=application_id,
+                application_binding=config.application_binding,
+                allow_legacy_migration=config.application_id is None)
+            # All SDK state shares one atomically written journal.  Namespaces
+            # prevent ingress/handoff/submission keys from colliding while the
+            # application binding prevents cross-application access.
+            self._ingress_registry = DurableJsonRegistry(
+                config.registry_path, contract="sezar.submission-journal/v1",
+                application_id=application_id,
+                application_binding=config.application_binding, namespace="ingress")
+            self._handoff_registry = (preparer_registry or DurableJsonRegistry(
+                config.registry_path, contract="sezar.submission-journal/v1",
+                application_id=application_id,
+                application_binding=config.application_binding, namespace="handoff"))
+            self._registry.ensure_application_identity()
+            self._registry.validate()
+            self._ingress_registry.validate()
+            if hasattr(self._handoff_registry, "validate"):
+                self._handoff_registry.validate()
+        except DurableStateError as exc:
+            raise ConfigurationError(exc.code, str(exc)) from exc
+
         source_policy = SourcePolicy(source.source_id, frozenset(source.source_types),
                                      frozenset(source.schema_versions),
                                      tuple(source.required_fields))
-        self._service = IngressService({source.source_id: source_policy})
+        self._service = IngressService({source.source_id: source_policy},
+                                       idempotency=self._ingress_registry)
 
-        owner = config.binding.owner_policy
         owner_policy = OwnerAuthorizationPolicy(
             policy_id=owner.policy_id, source_id=source.source_id, company_id=company_id,
             evidence_types=frozenset(owner.evidence_types), mode=owner.mode,
@@ -123,12 +180,10 @@ class SezarIntegrationClient:
             expires_at=owner.expires_at, issuer_ids=frozenset(owner.issuer_ids))
         self._preparer = HandoffPreparer(
             authorization_policies={(source.source_id, company_id): owner_policy},
-            registry=preparer_registry)
+            registry=self._handoff_registry,
+            application_id=application_id,
+            application_binding=config.application_binding)
 
-        creds = config.credentials
-        requester_token = creds.requester.read_token()
-        reconciler_token = creds.reconciler.read_token()
-        approver_token = creds.approver.read_token()
         requester_tokens = {creds.requester.principal: requester_token}
         if creds.reconciler.principal != creds.requester.principal:
             requester_tokens[creds.reconciler.principal] = reconciler_token
@@ -142,11 +197,12 @@ class SezarIntegrationClient:
             tokens={creds.approver.principal: approver_token},
             python_executable=config.brain.python_executable,
             timeout_seconds=config.brain.timeout_seconds)
-        self._registry = JsonFileSubmissionRegistry(config.registry_path)
         self._submitter = HandoffSubmitter(
             self._requester_client, requester=creds.requester.principal,
             approver=creds.approver.principal, approver_client=self._approver_client,
-            reconciler=creds.reconciler.principal, registry=self._registry)
+            reconciler=creds.reconciler.principal, registry=self._registry,
+            application_id=application_id,
+            application_binding=config.application_binding)
 
     # ----------------------------------------------------------- advanced surface
 
@@ -220,10 +276,10 @@ class SezarIntegrationClient:
         except BrainCliTimeout as exc:
             raise self._attach(OutcomeUnknownError("BRAIN_CLI_TIMEOUT", str(exc)), artifact) from exc
         except BrainCliError as exc:
-            # From submit(), a raised CLI failure is an approval-path refusal.
-            raise ApprovalError(exc.error_type or "APPROVAL_REFUSED",
-                                "the Brain refused the approval request") from exc
-        except HandoffError as exc:
+            if exc.outcome_unknown:
+                raise self._attach(OutcomeUnknownError("BRAIN_CLI_TIMEOUT", str(exc)), artifact) from exc
+            raise BrainUnavailableError("BRAIN_CLI_ERROR", str(exc)) from exc
+        except (HandoffError, DurableStateError) as exc:
             raise self._attach(_translate(exc), artifact) from exc
         public = _public_outcome(outcome)
         if public["status"] == "RECONCILIATION_REQUIRED":
@@ -248,47 +304,99 @@ class SezarIntegrationClient:
             error = OutcomeUnknownError("BRAIN_CLI_TIMEOUT", str(exc), request_id=request_id)
             raise error from exc
         except BrainCliError as exc:
+            if exc.outcome_unknown:
+                raise OutcomeUnknownError("BRAIN_CLI_TIMEOUT", str(exc), request_id=request_id) from exc
             raise ApprovalError(exc.error_type or "APPROVAL_REFUSED",
                                 "the Brain refused the approval request") from exc
-        except HandoffError as exc:
+        except (HandoffError, DurableStateError) as exc:
             raise _translate(exc) from exc
         return _public_outcome(outcome)
 
     def reconcile(self, *, raw: bytes, batch_id: str, as_of_timestamp: str, business_period: dict,
                   source_type: str | None = None, schema_version: str | None = None,
-                  requested_by: str | None = None) -> dict:
+                  requested_by: str | None = None, request_id: str | None = None) -> dict:
         """Resolve an uncertain submission against the authoritative governance audit.
+
+        ``request_id`` is an optional explicit identity check.  It is useful for
+        callers recovering a known request and makes cross-application attempts
+        fail closed before any Brain operation.
 
         Call with the identical arguments used for the original :meth:`submit`:
         the artifact is deterministic, so the same idempotency key is rebuilt and
         matched to the durable record. Automatic retry stays prohibited until this
         observes a definite state.
         """
+        expected = None
+        if request_id is not None:
+            try:
+                expected = self._registry.find_by_request_id(request_id)
+            except DurableStateError as exc:
+                raise _translate(exc) from exc
+            if expected is None:
+                raise AuthorizationError(
+                    "APPLICATION_ISOLATION",
+                    "the requested reconciliation identity is not owned by this application")
         artifact = self._accept_and_prepare(
             raw=raw, batch_id=batch_id, as_of_timestamp=as_of_timestamp,
             business_period=business_period, source_type=source_type,
             schema_version=schema_version, requested_by=requested_by)
+        if expected is not None:
+            expected_key, expected_record = expected
+            if (artifact.get("submission_idempotency_key") != expected_key
+                    or artifact.get("handoff_id") != expected_record.get("handoff_id")):
+                raise AuthorizationError(
+                    "RECONCILIATION_IDENTITY_MISMATCH",
+                    "reconciliation arguments do not match the owned request identity")
         try:
             outcome = self._submitter.reconcile(artifact)
         except BrainCliTimeout as exc:
             raise self._attach(OutcomeUnknownError("BRAIN_CLI_TIMEOUT", str(exc)), artifact) from exc
         except BrainCliError as exc:
             raise BrainUnavailableError("BRAIN_CLI_ERROR", str(exc)) from exc
-        except HandoffError as exc:
+        except (HandoffError, DurableStateError) as exc:
             raise self._attach(_translate(exc), artifact) from exc
         return _public_outcome(outcome)
 
     def submission_status(self, submission_idempotency_key: str) -> dict | None:
-        """Return the durable public record for one submission key, if it exists."""
-        record = self._registry.get(submission_idempotency_key)
+        """Return only this application's durable record for one submission key."""
+        try:
+            record = self._registry.get(submission_idempotency_key)
+        except DurableStateError as exc:
+            raise _translate(exc) from exc
         return _public_outcome(record) if record is not None else None
 
-    def read_governance_audit(self, *, page_size: int = 1000, max_pages: int = 10000) -> list[dict]:
-        """Read the full governance authorization audit (chronological, paginated).
+    def _owned_correlation_ids(self) -> set[str]:
+        owned = self._registry.correlation_ids()
+        if hasattr(self._handoff_registry, "correlation_ids"):
+            owned.update(self._handoff_registry.correlation_ids())
+        return owned
 
-        Requires the reconciler principal to hold an auditor/reviewer role, as
-        mandated by the Brain. Use it to locate request events, approvals and
-        execution receipts (evidence references) for submitted handoffs.
+    @staticmethod
+    def _audit_correlation(event) -> str | None:
+        if not isinstance(event, dict) or event.get("entity_type") != "REQUEST":
+            return None
+        details = event.get("details")
+        if isinstance(details, str):
+            try:
+                details = json.loads(details)
+            except ValueError:
+                return None
+        return details.get("correlation_id") if isinstance(details, dict) else None
+
+    def _filter_audit_events(self, events: list[dict]) -> list[dict]:
+        owned = self._owned_correlation_ids()
+        # Request events are visible only when their durable correlation ID is
+        # owned by this application.  Policy/grant events have no such binding
+        # and are not exposed through this application-scoped view.
+        return [event for event in events if self._audit_correlation(event) in owned]
+
+    def read_governance_audit(self, *, page_size: int = 1000, max_pages: int = 10000) -> list[dict]:
+        """Read this application's governance request audit, paginated.
+
+        Requires the reconciler principal to hold an auditor/reviewer role.  A
+        shared Brain home does not make another application's requests visible:
+        only events whose correlation ID is in this application's durable journal
+        are returned.
         """
         if not isinstance(page_size, int) or not 1 <= page_size <= 1000:
             raise ConfigurationError("CONFIG_INVALID", "page_size must be between 1 and 1000")
@@ -303,7 +411,7 @@ class SezarIntegrationClient:
             batch = (body.get("result") or {}).get("events") or []
             events.extend(batch)
             if len(batch) < page_size:
-                return events
+                return self._filter_audit_events(events)
             last_sequence = batch[-1].get("sequence")
             if not isinstance(last_sequence, int) or last_sequence <= after_sequence:
                 raise BrainUnavailableError("BRAIN_AUDIT_PAGINATION",
@@ -329,7 +437,7 @@ class SezarIntegrationClient:
                 envelope, requested_by=requested_by or config.binding.requested_by,
                 profile_name=config.binding.profile_name,
                 company_id=config.binding.company_id, business_period=business_period)
-        except (IngressError, MappingError, HandoffError) as exc:
+        except (IngressError, MappingError, HandoffError, DurableStateError) as exc:
             raise _translate(exc) from exc
 
     @staticmethod

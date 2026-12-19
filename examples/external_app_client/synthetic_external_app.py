@@ -58,10 +58,10 @@ class SyntheticExternalApplication:
         """Record the independent management approval (separate credential custody)."""
         return self.client.approve(request_id, reason=reason)
 
-    def reconcile(self, raw: bytes, batch_id: str) -> dict:
+    def reconcile(self, raw: bytes, batch_id: str, *, request_id: str | None = None) -> dict:
         """Resolve an uncertain outcome against the governance audit."""
         return self.client.reconcile(raw=raw, batch_id=batch_id, as_of_timestamp=AS_OF,
-                                     business_period=PERIOD)
+                                     business_period=PERIOD, request_id=request_id)
 
     def run_full_cycle(self, batch_id: str, *, raw: bytes | None = None,
                        approval_reason: str = "management approved the controlled handoff") -> dict:

@@ -8,8 +8,9 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from sezar.integration import ConfigurationError, IntegrationConfig
+from sezar.integration import ConfigurationError, IntegrationConfig, SezarIntegrationClient
 
 
 _DELETE = object()
@@ -51,6 +52,7 @@ class IntegrationConfigValidationTests(unittest.TestCase):
 
         self.data = {
             "contract": "sezar.integration-config/v1",
+            "application_id": "external-app-erp-a",
             "brain": {
                 "home": str(self.brain),
                 "runtime_path": str(self.runtime),
@@ -246,6 +248,67 @@ class IntegrationConfigValidationTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "CONFIG_INVALID")
         self.assertIn("brain", caught.exception.message)
         self.assertIn("typo", caught.exception.message)
+
+    def test_application_identity_supports_explicit_and_derived_bindings(self):
+        omitted = self._changed(("application_id",), _DELETE)
+        legacy = self._load(omitted)
+        self.assertIsNone(legacy.application_id)
+        self.assertTrue(legacy.resolved_application_id.startswith("derived-"))
+        self.assertEqual(legacy.resolved_application_id,
+                         self._load(deepcopy(omitted)).resolved_application_id)
+        self._assert_invalid(self._changed(("application_id",), None))
+
+        config = self._load(self.data)
+        self.assertEqual(config.application_id, "external-app-erp-a")
+        self.assertEqual(config.resolved_application_id, "external-app-erp-a")
+        self.assertRegex(config.application_binding, r"^[0-9a-f]{64}$")
+        self.assertEqual(config.application_binding, self._load(deepcopy(self.data)).application_binding)
+        changed_source = self._changed(("source", "source_id"), "erp-b")
+        self.assertNotEqual(config.application_binding,
+                            self._load(changed_source).application_binding)
+        changed_approver = self._changed(("credentials", "approver", "principal"), "auditor2")
+        changed_approver = self._changed_from(
+            changed_approver, ("credentials", "approver", "token_file"),
+            str(self.root / "auditor2.token"))
+        self.assertNotEqual(config.application_binding,
+                            self._load(changed_approver).application_binding)
+
+    def test_token_mode_is_enforced_without_changing_permissions(self):
+        path = self.root / "operator1.token"
+        path.chmod(0o644)
+        with self.assertRaises(ConfigurationError) as caught:
+            self._load(self.data)
+        self.assertEqual(caught.exception.code, "TOKEN_FILE_PERMISSIONS_UNSAFE")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+
+    def test_token_symlink_is_rejected(self):
+        target = self.root / "operator1.token"
+        link = self.root / "operator-link.token"
+        link.symlink_to(target)
+        data = self._changed(("credentials", "requester", "token_file"), str(link))
+        with self.assertRaises(ConfigurationError) as caught:
+            self._load(data)
+        self.assertEqual(caught.exception.code, "TOKEN_FILE_UNSAFE")
+
+    def test_stale_credential_fails_closed_on_reconstruction(self):
+        config = self._load(self.data)
+        client = SezarIntegrationClient(config)
+        old_token = client.requester_client.tokens["operator1"]
+        path = self.root / "operator1.token"
+        path.write_text("stale-credential-value-000000000000000000\n", encoding="utf-8")
+        path.chmod(0o600)
+        self.assertEqual(client.requester_client.tokens["operator1"], old_token)
+        with self.assertRaises(ConfigurationError) as caught:
+            self._load(self.data)
+        self.assertEqual(caught.exception.code, "CREDENTIAL_MISMATCH")
+
+    def test_non_posix_token_platform_fails_closed(self):
+        for platform in ("nt", "java"):
+            with self.subTest(platform=platform), patch(
+                    "ingress.integration.config._token_platform", return_value=platform):
+                with self.assertRaises(ConfigurationError) as caught:
+                    self._load(self.data)
+                self.assertEqual(caught.exception.code, "TOKEN_FILE_PERMISSIONS_UNSUPPORTED")
 
 
 if __name__ == "__main__":

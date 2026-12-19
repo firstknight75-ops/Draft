@@ -16,6 +16,33 @@ No Brain internals, no database access, no bypass paths.
 - Public contract and compatibility rules: [`docs/EXTERNAL_INTEGRATION_CONTRACT_v1.md`](../../docs/EXTERNAL_INTEGRATION_CONTRACT_v1.md)
 - Minimal working example: [`examples/external_app_client/`](../../examples/external_app_client/)
 - Readiness report (findings F1–F4, verification matrix): [`docs/EXTERNAL_INTEGRATION_READINESS_REPORT.md`](../../docs/EXTERNAL_INTEGRATION_READINESS_REPORT.md)
+- N0 remediation report: [`PHASE_N0_REMEDIATION_REPORT.md`](../../PHASE_N0_REMEDIATION_REPORT.md)
+
+## N0 remediation addendum (NONPROD)
+
+The public SDK accepts an optional explicit, immutable `application_id`. Omission
+is backward-compatible with existing v1 configurations and derives a stable
+identity from the existing deployment/source/policy/principal binding; distinct
+explicit IDs are recommended for independent applications sharing a journal or
+deployment namespace. The resolved ID and configuration binding are stored with
+all durable ingress, handoff, submission, approval, inspection, and reconciliation
+records. A shared JSON journal is namespaced by application and is **not** a
+shared Brain or authorization domain.
+
+The SDK writes a durable pre-request invocation marker before the first
+`governance_request`. It never resends that request after a lost response,
+retry, restart, or interrupted invocation. Recovery reads the authoritative
+Brain audit by the prepared correlation ID, including when the local record has
+no request ID. Missing, corrupt, incompatible, or deleted initialized state
+fails closed. `SIGNED_REQUIRED` is explicitly rejected during public client
+initialization with `SIGNED_REQUIRED_UNSUPPORTED`; the internal injected-
+verifier preparation tests are not a claim of public signed-export support.
+
+Token files must be regular, non-symlink files with exactly POSIX mode `0600`.
+Unsafe modes are rejected without chmodding them. Non-POSIX token custody is
+rejected explicitly because this SDK does not assume a Windows ACL is
+equivalent to `0600`. Credential hashes are pinned at configuration load and
+rechecked on reconstruction; there is no automatic rotation or revocation.
 
 ## 1. NONPROD setup and prerequisites (acceptance finding F4)
 
@@ -169,6 +196,7 @@ client.provision_governance()  # ACTIVE ingest_csv policy + evidence.ingest gran
 ```jsonc
 {
   "contract": "sezar.integration-config/v1",
+  "application_id": "external-app-erp-a",
   "brain": {
     "home": "/path/to/brain-home",              // principals.json + deployment.json
     "runtime_path": ".../SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime",
@@ -206,21 +234,41 @@ client.provision_governance()  # ACTIVE ingest_csv policy + evidence.ingest gran
 
 Validation (fail-closed, before any Brain call): contract match, recursive
 unknown-key rejection and nested type/required-field checks for every
-configuration section, brain home/runtime existence, company ↔ `deployment.json`,
-principal ↔ `principals.json` + token SHA-256 match, profile existence, and
-**custody rules**. An omitted optional `setup` section remains valid; an
-explicitly present `"setup": null` is rejected with `CONFIG_INVALID` during
-shape validation, before filesystem or Brain validation —
+configuration section, optional non-empty `application_id` (explicit `null` is
+invalid), brain home/runtime existence, company ↔ `deployment.json`, principal
+↔ `principals.json` + token SHA-256 match, profile existence, and **custody
+rules**. The derived `application_binding` pins the resolved application ID,
+canonical Brain home, source, company, owner policy, and runtime principals;
+changing those values cannot
+silently inherit an initialized journal. An omitted optional `setup` section
+remains valid; an explicitly present `"setup": null` is rejected with
+`CONFIG_INVALID` during shape validation, before filesystem or Brain validation —
 
 - `CUSTODY_REQUESTER_IS_APPROVER` — requester and approver principals differ;
 - `CUSTODY_RECONCILER_IS_APPROVER` — approver token never lives in the
   requester/reconciler session;
 - `CUSTODY_SHARED_TOKEN` — no two runtime sessions may carry the same token
   value (catches duplicated token files even when hashes were misconfigured);
-- token files are re-verified on every client construction
-  (`CREDENTIAL_MISMATCH` after rotation-without-reload).
+- token files are inspected with `lstat` as regular non-symlink files and must have
+  exactly mode `0600` on POSIX. Unsafe modes and symlinks are rejected before
+  credential use; the SDK never changes their permissions. Non-POSIX token
+  custody fails with `TOKEN_FILE_PERMISSIONS_UNSUPPORTED` rather than assuming
+  an ACL is equivalent;
+- token SHA-256 values are pinned at configuration load and rechecked whenever a
+  binding is read. An existing client retains the tokens loaded at construction;
+  changing a file does **not** rotate it. Deliberate rotation requires a new
+  configuration/client reconstruction and fails with `CREDENTIAL_MISMATCH` if
+  the pinned hash is stale. No automatic rotation or revocation is implemented.
 
-Relative paths resolve against the configuration file's directory.
+The durable journal and its per-application identity sidecar are owner-only
+state. The sidecar name is stable for the application ID, not for a particular
+configuration binding. A sidecar without its journal, malformed JSON, duplicate
+keys, an incompatible contract, or a changed application binding fails closed.
+An omitted-ID client can migrate one recognized legacy submission journal and
+then reconstruct with the same derived identity. Mixed, unrecognized, or
+ambiguous legacy shared journals are rejected for explicit audited migration;
+they are never silently assigned to an application. Relative paths resolve
+against the configuration file's directory.
 
 ## 3. API reference
 
@@ -232,7 +280,7 @@ client = SezarIntegrationClient(IntegrationConfig.from_file(path))
 |---|---|
 | `submit(*, raw, batch_id, as_of_timestamp, business_period, source_type=None, schema_version=None, requested_by=None, approval_reason=None)` | accept → validate → map → prepare → governed submission. Returns `sezar.integration.submission/v1`. With `approval_reason` (and an approver configured) the independent approval is recorded in the same call, then execution proceeds. |
 | `approve(request_id, *, reason)` | Record the independent management approval (approver session only). Returns the updated submission outcome. Idempotent when already approved. |
-| `reconcile(*, raw, batch_id, as_of_timestamp, business_period, …)` | Resolve an uncertain submission against the governance audit. **Same arguments as `submit`** (the artifact is deterministic). Returns the outcome; `status` may still be `RECONCILIATION_REQUIRED` if the audit is unreachable. |
+| `reconcile(*, raw, batch_id, as_of_timestamp, business_period, …, request_id=None)` | Resolve an uncertain submission against the governance audit. **Same arguments as `submit`** (the artifact is deterministic). Optional `request_id` explicitly checks ownership before recovery; another application's ID is denied. Returns the outcome; `status` may still be `RECONCILIATION_REQUIRED` if the audit is unreachable. |
 | `submission_status(submission_idempotency_key)` | Durable local record (or `None`). |
 | `read_governance_audit(*, page_size=1000, max_pages=10000)` | Full authoritative audit events (reconciler principal must be auditor/reviewer). |
 | `initialize()` | One-time official CLI NONPROD initialization. |
@@ -243,8 +291,8 @@ Advanced properties (transport inspection/testing, still public):
 
 Outcome dict (`sezar.integration.submission/v1`):
 `status`, `governance_status`, `awaiting_approval`, `request_id`,
-`handoff_id`, `submission_idempotency_key`, `execution_receipt`, `approval`,
-`attempts`, `deduplicated`, `error`, `brain_response`, `updated_at`.
+`handoff_id`, `submission_idempotency_key`, `application_id`, `execution_receipt`,
+`approval`, `attempts`, `deduplicated`, `error`, `brain_response`, `updated_at`.
 
 ### Typical lifecycle
 
@@ -278,19 +326,31 @@ OutcomeUnknownError     → NEVER auto-retry. Call reconcile() with the identica
                             PREPARED/AUTHORIZED → governance progressed; continue with
                                                        submit(approval_reason=…) or approve()
                             FAILED/REJECTED     → terminal, inspect error/audit
-BrainUnavailableError   → transport/availability; safe to retry later — the durable
-                          journal resumes the same idempotency key without duplicates
+BrainUnavailableError   → transport/availability. If an invocation marker exists
+                          or the outcome is uncertain, do not blindly retry;
+                          call `reconcile()` and follow its definite state.
 ```
 
-Duplicate safety: every retry reuses the same `submission_idempotency_key`; an
-`ACCEPTED` submission returns `deduplicated: true` without contacting the Brain,
-and the governance audit proves exactly one `EXECUTED` event per request.
+Duplicate safety: every retry reuses the same application-scoped
+`submission_idempotency_key` and correlation ID. The durable pre-request marker
+is written before the first Brain call, so a lost response, identical retry,
+process restart, or repeated retry cannot create a second authoritative
+`governance_request`. Reconciliation recovers the request ID from the Brain
+audit's correlation ID even when the local request ID is absent. An `ACCEPTED`
+submission returns `deduplicated: true` without contacting the Brain, and the
+governance audit proves exactly one `EXECUTED` event per request. A definite
+refusal remains `FAILED`/`REJECTED`; it is never rewritten as an uncertain
+outcome by an empty later audit probe.
 
 ## 5. Versioning and compatibility
 
 See contract §2. Summary: `sezar.integration/v1` + semver package version;
 MINOR = additive, MAJOR = breaking; unknown config keys rejected; `code`
-strings stable within a MAJOR.
+strings stable within a MAJOR. N0 keeps omitted-`application_id` configurations
+loadable through deterministic legacy-derived identities and a constrained
+legacy-journal migration. Distinct explicit IDs remain the recommended boundary
+for independent applications; ambiguous legacy shared journals are not migrated
+automatically.
 
 ## 6. NONPROD test instructions
 
@@ -307,6 +367,19 @@ real NONPROD Brain: CLI reachability, company rejection, unauthorized rejection,
 self-approval refusal, approved execution, duplicate-free retries, safe
 reconciliation, audit evidence, F1 pagination, F3 independent-OS-process journal
 locking (`test_10` and `test_10b`), and the no-Brain-internals import rule.
+
+The N0 suite additionally runs
+`examples/external_app_client/two_application_fixture.py`: two independent Brain
+homes and explicit application identities, including negative shared-journal
+approval, inspection, and reconciliation coverage, restart recovery, changed
+payload rejection, concurrency, and invalid-state/credential checks.
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 /tmp/sezar-final-shim-venv/bin/python -B \
+  -m unittest ingress.tests.test_n0_remediation -v
+PYTHONDONTWRITEBYTECODE=1 /tmp/sezar-final-shim-venv/bin/python -B \
+  examples/external_app_client/two_application_fixture.py
+```
 
 Runnable example (after §1 setup):
 

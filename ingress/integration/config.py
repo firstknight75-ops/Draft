@@ -15,7 +15,9 @@ from dataclasses import dataclass, field
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
+import stat
 import sys
 
 from .errors import ConfigurationError
@@ -155,10 +157,43 @@ def _resolve(base: Path, value: str) -> str:
     return str(path)
 
 
+def _token_platform() -> str:
+    """Indirection for platform-specific custody tests and supported hosts."""
+    return os.name
+
+
 def _read_token(path: str, name: str) -> str:
+    """Read a token only after enforcing its custody and documented mode.
+
+    POSIX token files must be regular, non-symlink files with exactly mode
+    ``0600``.  The function never chmods a file: an unsafe mode is a hard
+    configuration error and the caller must correct custody explicitly.  Non-POSIX
+    hosts do not have the required POSIX mode bits; this SDK fails closed rather
+    than claiming that an ACL is equivalent to the documented ``0600`` contract.
+    """
+    token_path = Path(path)
     try:
-        token = Path(path).read_text(encoding="utf-8").strip()
+        info = token_path.lstat()
+    except FileNotFoundError as exc:
+        raise ConfigurationError("CREDENTIAL_UNREADABLE",
+                                 f"{name} token file cannot be read") from exc
     except OSError as exc:
+        raise ConfigurationError("CREDENTIAL_UNREADABLE",
+                                 f"{name} token file cannot be inspected") from exc
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise ConfigurationError("TOKEN_FILE_UNSAFE",
+                                 f"{name} token file must be a regular non-symlink file")
+    if _token_platform() != "posix":
+        raise ConfigurationError(
+            "TOKEN_FILE_PERMISSIONS_UNSUPPORTED",
+            f"{name} token file requires a verified POSIX 0600 mode; this platform's ACLs are not assumed")
+    if stat.S_IMODE(info.st_mode) != 0o600:
+        raise ConfigurationError(
+            "TOKEN_FILE_PERMISSIONS_UNSAFE",
+            f"{name} token file must have mode 0600; permissions were not changed")
+    try:
+        token = token_path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError) as exc:
         raise ConfigurationError("CREDENTIAL_UNREADABLE",
                                  f"{name} token file cannot be read") from exc
     if len(token) < 32:
@@ -318,6 +353,68 @@ class IntegrationConfig:
     registry_path: str
     setup: SetupConfig | None = None
     contract: str = CONFIG_CONTRACT
+    # Optional for backward-compatible v1 configuration loading.  Omission
+    # derives a stable identity from the existing deployment/source/principal
+    # binding; independent applications should still supply an explicit ID.
+    application_id: str | None = None
+
+    def _application_identity_material(self) -> dict:
+        owner = self.binding.owner_policy
+        return {
+            "contract": "sezar.application-binding/v1",
+            "brain_home": str(Path(self.brain.home).resolve()),
+            "company_id": self.binding.company_id,
+            "source": {
+                "source_id": self.source.source_id,
+                "source_types": list(self.source.source_types),
+                "schema_versions": list(self.source.schema_versions),
+                "required_fields": list(self.source.required_fields),
+            },
+            "profile_name": self.binding.profile_name,
+            "requested_by": self.binding.requested_by,
+            "owner_policy": {
+                "policy_id": owner.policy_id,
+                "mode": owner.mode,
+                "authorized_by": owner.authorized_by,
+                "approval_reference": owner.approval_reference,
+                "expires_at": owner.expires_at,
+                "evidence_types": list(owner.evidence_types),
+                "issuer_ids": list(owner.issuer_ids),
+            },
+            "principals": {
+                "requester": self.credentials.requester.principal,
+                "approver": self.credentials.approver.principal,
+                "reconciler": self.credentials.reconciler.principal,
+            },
+        }
+
+    @staticmethod
+    def _binding_digest(material: dict) -> str:
+        return hashlib.sha256(json.dumps(
+            material, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+    @property
+    def resolved_application_id(self) -> str:
+        """Return the explicit ID or a stable legacy-configuration identity."""
+        if self.application_id is not None:
+            return self.application_id
+        return "derived-" + self._binding_digest(self._application_identity_material())
+
+    @property
+    def application_binding(self) -> str:
+        """Immutable authorization binding for this application configuration.
+
+        The explicit ID (or deterministic legacy-derived ID) is stable across
+        restarts.  The binding additionally pins the Brain deployment and
+        authorization/credential principals, so a changed source, company,
+        policy, or approver cannot silently inherit an existing application's
+        durable records.  Token values and token hashes are deliberately
+        excluded: deliberate credential reconstruction remains governed by the
+        pinned-hash checks, not by automatic rotation.
+        """
+        material = self._application_identity_material()
+        material["application_id"] = self.resolved_application_id
+        return self._binding_digest(material)
 
     # -------------------------------------------------------------- construction
 
@@ -343,12 +440,17 @@ class IntegrationConfig:
             raise ConfigurationError("CONFIG_CONTRACT",
                                      f"configuration contract must be {CONFIG_CONTRACT}")
         unknown = set(data) - {"contract", "brain", "source", "binding", "credentials",
-                               "registry_path", "setup"}
+                               "registry_path", "setup", "application_id"}
         if unknown:
             raise ConfigurationError(
                 "CONFIG_INVALID",
                 "unknown configuration keys: " + ", ".join(sorted(str(key) for key in unknown)))
         _validate_config_shape(data)
+        application_id = None
+        if "application_id" in data:
+            application_id = _require_str(data.get("application_id"), "application_id", max_length=128)
+            if any(ord(char) < 32 for char in application_id):
+                raise ConfigurationError("CONFIG_INVALID", "application_id contains control characters")
 
         brain = data.get("brain")
         if not isinstance(brain, dict):
@@ -495,4 +597,4 @@ class IntegrationConfig:
                                         owner_policy=owner_policy, requested_by=requested_by),
                   credentials=CredentialsConfig(requester=requester, approver=approver,
                                                 reconciler=reconciler),
-                  registry_path=registry_path, setup=setup)
+                  registry_path=registry_path, application_id=application_id, setup=setup)

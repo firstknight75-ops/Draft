@@ -64,6 +64,7 @@ def _config_dict(root: Path, *, requester: str = "operator1", company: str = COM
                  registry_name: str = "submissions.json") -> dict:
     return {
         "contract": "sezar.integration-config/v1",
+        "application_id": "external-app-erp-a",
         "brain": {"home": str(root / "brain"), "runtime_path": str(RUNTIME),
                   "python_executable": sys.executable, "timeout_seconds": 120},
         "source": {"source_id": "erp-a", "source_types": ["csv"],
