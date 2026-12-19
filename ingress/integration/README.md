@@ -1,6 +1,11 @@
-# `ingress.integration` — SUPER SEZAR External Application Integration Package
+# `sezar.integration` — SUPER SEZAR External Application Integration Package
 
 **Version 1.0.0 · contract `sezar.integration/v1` · NONPROD**
+
+The canonical public import is `sezar.integration`; `ingress.integration` remains
+available as a compatibility alias for existing NONPROD callers. The wheel
+distribution is `sezar-integration==1.0.0` and includes the SDK implementation
+and JSON contracts, but not the Brain runtime.
 
 The only package an external application imports. It provides a stable, typed
 facade over the accepted Ingress → mapping → preparation → controlled-handoff
@@ -37,7 +42,7 @@ Setup sequence for a fresh NONPROD environment:
 4. One-time initialization and governance bootstrap (real CLI, four-eyes):
 
 ```python
-from ingress.integration import IntegrationConfig, SezarIntegrationClient
+from sezar.integration import IntegrationConfig, SezarIntegrationClient
 
 config = IntegrationConfig.from_file("integration.config.json")
 client = SezarIntegrationClient(config)
@@ -87,8 +92,9 @@ client.provision_governance()  # ACTIVE ingest_csv policy + evidence.ingest gran
 }
 ```
 
-Validation (fail-closed, before any Brain call): contract match, unknown-key
-rejection, brain home/runtime existence, company ↔ `deployment.json`,
+Validation (fail-closed, before any Brain call): contract match, recursive
+unknown-key rejection and nested type/required-field checks for every
+configuration section, brain home/runtime existence, company ↔ `deployment.json`,
 principal ↔ `principals.json` + token SHA-256 match, profile existence, and
 **custody rules** —
 
@@ -184,8 +190,8 @@ The readiness suite drives a synthetic external application
 (`examples/external_app_client/synthetic_external_app.py`) end to end against a
 real NONPROD Brain: CLI reachability, company rejection, unauthorized rejection,
 self-approval refusal, approved execution, duplicate-free retries, safe
-reconciliation, audit evidence, F1 pagination, F3 cross-process journal, and the
-no-Brain-internals import rule.
+reconciliation, audit evidence, F1 pagination, F3 independent-OS-process journal
+locking (`test_10` and `test_10b`), and the no-Brain-internals import rule.
 
 Runnable example (after §1 setup):
 

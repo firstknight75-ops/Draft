@@ -17,9 +17,17 @@ from ..mapping.engine import MappingError, map_and_validate
 from ..idempotency import make_idempotency_key
 from .registry import MemoryHandoffRegistry
 
-_PACKAGE_ROOT = Path(__file__).resolve().parents[2]
-_BRAIN_CLI_SCHEMA = (_PACKAGE_ROOT / "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD" /
-                     "contracts" / "brain.cli.v1.schema.json")
+# The SDK wheel carries the public CLI contract as package data.  The repository
+# fallback keeps source checkouts usable if the package-data file is absent.
+_PACKAGED_BRAIN_CLI_SCHEMA = Path(__file__).with_name("brain.cli.v1.schema.json")
+_REPOSITORY_BRAIN_CLI_SCHEMA = (
+    Path(__file__).resolve().parents[2]
+    / "SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD"
+    / "contracts" / "brain.cli.v1.schema.json"
+)
+_BRAIN_CLI_SCHEMA = (_PACKAGED_BRAIN_CLI_SCHEMA
+                     if _PACKAGED_BRAIN_CLI_SCHEMA.is_file()
+                     else _REPOSITORY_BRAIN_CLI_SCHEMA)
 _HANDOFF_SCHEMA = Path(__file__).with_name("handoff-request.v1.schema.json")
 
 

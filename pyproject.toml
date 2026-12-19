@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sezar-integration"
+version = "1.0.0"
+description = "SUPER SEZAR external application integration SDK (NONPROD)"
+readme = "ingress/integration/README.md"
+requires-python = ">=3.11"
+dependencies = []
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ingress", "ingress.*", "sezar", "sezar.*"]
+exclude = ["ingress.tests", "ingress.tests.*"]
+
+[tool.setuptools.package-data]
+ingress = [
+  "contracts/*.json",
+  "handoff/*.json",
+  "mapping/*.json",
+]
