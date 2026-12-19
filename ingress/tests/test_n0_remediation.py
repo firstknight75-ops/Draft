@@ -51,6 +51,69 @@ class TwoApplicationAcceptanceTests(unittest.TestCase):
                 and (request_id is None or event.get("entity_id") == request_id)
                 and (state is None or event.get("state") == state)]
 
+    @staticmethod
+    def _details(event):
+        details = event.get("details")
+        if isinstance(details, str):
+            details = json.loads(details)
+        return details if isinstance(details, dict) else {}
+
+    def _commit_approval_with_lost_response(self, app, raw, batch, reason):
+        """Commit a real Brain approval, then lose only its response."""
+        pending = app.submit(raw, batch)
+        original = app.client.approver_client.call
+        fired = {"value": False}
+
+        def lose_committed_response(actor, request, **options):
+            body = original(actor, request, **options)
+            if request.get("operation") == "governance_approve" and not fired["value"]:
+                fired["value"] = True
+                raise BrainCliTimeout("lost committed approval response", actor=actor,
+                                      operation="governance_approve")
+            return body
+
+        app.client.approver_client.call = lose_committed_response
+        try:
+            with self.assertRaises(OutcomeUnknownError):
+                app.approve(pending["request_id"], reason=reason)
+        finally:
+            del app.client.approver_client.call
+        self.assertTrue(fired["value"])
+        recorded = self._events(app, pending["request_id"], state="APPROVAL_RECORDED")
+        self.assertEqual(len(recorded), 1)
+        return pending, recorded[0], self._details(recorded[0])
+
+    def _assert_invalid_recovery(self, app, raw, batch, pending, events,
+                                 error_type, expected_code):
+        """Exercise public recovery with invalid audit evidence and block execution."""
+        operations = []
+        original = app.client.requester_client.call
+
+        def fake_audit_call(actor, request, **options):
+            operation = request.get("operation")
+            operations.append(operation)
+            if operation == "governance_audit_read":
+                return {"contract": "brain.cli/v1", "ok": True,
+                        "result": {"events": deepcopy(events),
+                                   "integrity": {"verified": True}}}
+            if operation == "governance_execute":
+                raise AssertionError("execution occurred with invalid approval evidence")
+            return original(actor, request, **options)
+
+        app.client.requester_client.call = fake_audit_call
+        try:
+            with self.assertRaises(error_type) as caught:
+                app.approve(pending["request_id"], reason="retry reason must not be used")
+            self.assertEqual(caught.exception.code, expected_code)
+            with self.assertRaises(OutcomeUnknownError):
+                app.submit(raw, batch)
+        finally:
+            del app.client.requester_client.call
+        self.assertNotIn("governance_execute", operations)
+        record = app.client.registry.get(pending["submission_idempotency_key"])
+        self.assertIsNone(record["approval"])
+        self.assertEqual(record["handoff_status"], "RECONCILIATION_REQUIRED")
+
     def test_01_independent_lifecycle_and_restart(self):
         a = self.fixture.apps["a"]
         b = self.fixture.apps["b"]
@@ -326,9 +389,18 @@ class TwoApplicationAcceptanceTests(unittest.TestCase):
 
         resolved = app.reconcile(raw, batch)
         self.assertEqual(resolved["status"], "AUTHORIZED")
-        self.assertEqual(resolved["approval"]["approver"],
-                         app.config.credentials.approver.principal)
-        self.assertEqual(resolved["approval"]["reason"], "committed approval response loss")
+        # Test D: reconciliation must recover every field from the original
+        # authoritative event, not from the retry or local clock.
+        authoritative = self._events(app, pending["request_id"], state="APPROVAL_RECORDED")
+        self.assertEqual(len(authoritative), 1)
+        event = authoritative[0]
+        details = self._details(event)
+        self.assertEqual(resolved["approval"], {
+            "approver": details["approver"],
+            "reason": details["reason"],
+            "recorded_at": event["created_at"],
+            "approval_count": details["approval_count"],
+        })
         accepted = app.submit(raw, batch)
         self.assertEqual(accepted["status"], "ACCEPTED")
         events = self._events(app, pending["request_id"])
@@ -374,6 +446,93 @@ class TwoApplicationAcceptanceTests(unittest.TestCase):
                               if event.get("state") == "APPROVAL_RECORDED"]), 1)
         self.assertEqual(len([event for event in events
                               if event.get("state") == "EXECUTED"]), 1)
+
+    def test_13_direct_retry_preserves_original_approval_evidence(self):
+        """Test A: a different retry reason cannot replace Brain evidence."""
+        app = self.fixture.apps["a"]
+        batch = "n0-r1-different-retry-reason"
+        raw = app.build_batch(batch)
+        original_reason = "original authoritative approval reason"
+        pending, event, details = self._commit_approval_with_lost_response(
+            app, raw, batch, original_reason)
+        retry_reason = "deliberately different retry reason"
+        recovered = app.approve(pending["request_id"], reason=retry_reason)
+        self.assertEqual(recovered["status"], "AUTHORIZED")
+        self.assertEqual(recovered["approval"], {
+            "approver": details["approver"],
+            "reason": details["reason"],
+            "recorded_at": event["created_at"],
+            "approval_count": details["approval_count"],
+        })
+        self.assertEqual(recovered["approval"]["reason"], original_reason)
+        self.assertNotEqual(recovered["approval"]["reason"], retry_reason)
+        self.assertEqual(recovered["approval"]["approver"],
+                         app.config.credentials.approver.principal)
+        accepted = app.submit(raw, batch)
+        self.assertEqual(accepted["status"], "ACCEPTED")
+        self.assertEqual(len(self._events(app, pending["request_id"],
+                                          state="APPROVAL_RECORDED")), 1)
+        self.assertEqual(len(self._events(app, pending["request_id"],
+                                          state="EXECUTED")), 1)
+
+    def test_14_recovery_rejects_different_authoritative_approver(self):
+        """Test B: another principal's event is never relabelled as ours."""
+        app = self.fixture.apps["a"]
+        batch = "n0-r1-different-authoritative-approver"
+        raw = app.build_batch(batch)
+        pending, _event, _details = self._commit_approval_with_lost_response(
+            app, raw, batch, "original approval by configured reviewer")
+        events = self._events(app, pending["request_id"])
+        other_principal = "other-authorized-reviewer"  # simulated authoritative actor
+        for event in events:
+            if event.get("state") == "APPROVAL_RECORDED":
+                event["actor"] = other_principal
+                changed = self._details(event)
+                changed["approver"] = other_principal
+                event["details"] = (json.dumps(changed)
+                                    if isinstance(event.get("details"), str) else changed)
+        self._assert_invalid_recovery(app, raw, batch, pending, events,
+                                      AuthorizationError, "APPLICATION_ISOLATION")
+
+    def test_15_recovery_rejects_approved_state_without_approval_event(self):
+        """Test C: APPROVED without its event cannot authorize execution."""
+        app = self.fixture.apps["a"]
+        batch = "n0-r1-missing-approval-event"
+        raw = app.build_batch(batch)
+        pending, _event, _details = self._commit_approval_with_lost_response(
+            app, raw, batch, "approval whose evidence will be withheld")
+        events = [deepcopy(event) for event in self._events(app, pending["request_id"])
+                  if event.get("state") != "APPROVAL_RECORDED"]
+        self.assertTrue(any(event.get("state") == "APPROVED" for event in events))
+        self._assert_invalid_recovery(app, raw, batch, pending, events,
+                                      OutcomeUnknownError, "RECONCILIATION_REQUIRED")
+
+    def test_16_recovery_rejects_malformed_and_ambiguous_events(self):
+        """Incomplete and duplicate approval events both fail closed."""
+        app = self.fixture.apps["a"]
+        batch = "n0-r1-malformed-and-ambiguous-events"
+        raw = app.build_batch(batch)
+        pending, _event, _details = self._commit_approval_with_lost_response(
+            app, raw, batch, "original approval before evidence corruption")
+        events = self._events(app, pending["request_id"])
+
+        malformed = deepcopy(events)
+        for event in malformed:
+            if event.get("state") == "APPROVAL_RECORDED":
+                changed = self._details(event)
+                changed.pop("approver")
+                event["details"] = (json.dumps(changed)
+                                    if isinstance(event.get("details"), str) else changed)
+        self._assert_invalid_recovery(app, raw, batch, pending, malformed,
+                                      OutcomeUnknownError, "RECONCILIATION_REQUIRED")
+
+        ambiguous = deepcopy(events)
+        for index, event in enumerate(ambiguous):
+            if event.get("state") == "APPROVAL_RECORDED":
+                ambiguous.insert(index + 1, deepcopy(event))
+                break
+        self._assert_invalid_recovery(app, raw, batch, pending, ambiguous,
+                                      OutcomeUnknownError, "RECONCILIATION_REQUIRED")
 
 
 class DurableIsolationTests(unittest.TestCase):

@@ -662,40 +662,119 @@ class HandoffSubmitter:
                 raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
                                    "authoritative request events belong to another application")
 
-    def _recover_approval_observation(self, record, probe) -> None:
-        """Recover approval custody from the authoritative request event stream.
+    def _approval_evidence_from_probe(self, record, probe) -> dict:
+        """Derive approval evidence exclusively from one authoritative event.
 
-        A lost approval response is resolved only after an authoritative audit
-        probe.  If the approval committed, its event supplies the evidence.  If
-        the request is still pending and no approval event exists, the explicit
+        Recovery must never use the retry's reason, the configured approver, or
+        a locally generated timestamp as a substitute for Brain evidence.  A
+        missing, malformed, conflicting, or ambiguous event is not approval
+        evidence and therefore fails closed.
+        """
+        self._validate_probe_ownership(record, probe)
+        events = probe.get("events")
+        if events is None:
+            events = []
+        if not isinstance(events, list):
+            raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                               "approval audit events are malformed")
+        recorded = [event for event in events
+                    if isinstance(event, dict) and event.get("state") == "APPROVAL_RECORDED"]
+        if len(recorded) != 1:
+            raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                               "approval recovery requires exactly one approval event")
+        event = recorded[0]
+        if (not isinstance(record.get("request_id"), str) or not record["request_id"]
+                or event.get("entity_type") != "REQUEST"
+                or event.get("entity_id") != record["request_id"]):
+            raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
+                               "approval event does not belong to the owned request")
+        details = self._event_details(event)
+        approver = details.get("approver")
+        actor = event.get("actor")
+        if (not isinstance(approver, str) or not approver.strip()
+                or not isinstance(actor, str) or not actor.strip()
+                or approver != actor):
+            raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                               "approval event identity is missing or inconsistent")
+        expected_approver = record.get("approver_principal") or self.approver
+        if expected_approver is not None and approver != expected_approver:
+            raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
+                               "approval actor does not match the owned application binding")
+        reason = details.get("reason")
+        recorded_at = event.get("created_at")
+        approval_count = details.get("approval_count")
+        if not isinstance(reason, str) or not reason.strip():
+            raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                               "approval event has no verifiable reason")
+        if not isinstance(recorded_at, str) or not recorded_at.strip():
+            raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                               "approval event has no verifiable timestamp")
+        if type(approval_count) is not int or approval_count < 1:
+            raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                               "approval event has no verifiable approval count")
+        expected_correlation = record.get("correlation_id")
+        if (expected_correlation is not None
+                and details.get("correlation_id") != expected_correlation):
+            raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
+                               "approval event correlation does not match the owned operation")
+        request_fingerprint = details.get("request_fingerprint")
+        if (request_fingerprint is not None and record.get("request_fingerprint") is not None
+                and request_fingerprint != record["request_fingerprint"]):
+            raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
+                               "approval event request fingerprint does not match the operation")
+        if probe.get("state") == "APPROVED":
+            approved = [item for item in events
+                        if isinstance(item, dict) and item.get("state") == "APPROVED"]
+            if len(approved) != 1:
+                raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                                   "approved state has ambiguous approval evidence")
+            approved_event = approved[0]
+            if (approved_event.get("entity_type") != "REQUEST"
+                    or approved_event.get("entity_id") != record["request_id"]
+                    or approved_event.get("actor") != approver):
+                raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                                   "approved state has inconsistent approval identity")
+            approved_details = self._event_details(approved_event)
+            approved_count = approved_details.get("approval_count")
+            if type(approved_count) is not int or approved_count != approval_count:
+                raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                                   "approval event count does not match the approved state")
+        return {
+            "approver": approver,
+            "reason": reason,
+            "recorded_at": recorded_at,
+            "approval_count": approval_count,
+        }
+
+    def _recover_approval_observation(self, record, probe) -> None:
+        """Recover approval custody only from validated authoritative events.
+
+        If the request is still pending and no approval event exists, explicit
         reconciliation clears the invocation hold so a caller may make a new,
         deliberate approval decision; ``submit`` itself still refuses retry.
         """
         if not record.get("approval_attempted") or record.get("approval_outcome_known", True):
             return
-        events = probe.get("events") or []
+        events = probe.get("events")
+        if events is None:
+            events = []
+        if not isinstance(events, list):
+            raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                               "approval audit events are malformed")
         recorded = [event for event in events
                     if isinstance(event, dict) and event.get("state") == "APPROVAL_RECORDED"]
         if recorded:
-            event = recorded[-1]
-            details = self._event_details(event)
-            approver = details.get("approver") or event.get("actor")
-            if approver != record.get("approver_principal"):
-                raise HandoffError("SUBMISSION", "APPLICATION_ISOLATION",
-                                   "approval actor does not match the owned application binding")
-            record["approval"] = {
-                "approver": approver,
-                "reason": details.get("reason"),
-                "recorded_at": event.get("created_at"),
-                "approval_count": details.get("approval_count"),
-            }
+            if probe.get("state") in {"PENDING_APPROVAL", "VALIDATED", "REQUESTED"}:
+                raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                                   "approval event conflicts with the pending request state")
+            record["approval"] = self._approval_evidence_from_probe(record, probe)
             record["approval_outcome_known"] = True
             return
-        if probe.get("state") == "APPROVED":
-            # APPROVED without its required approval event is inconsistent
-            # evidence, not permission to invent an approval or execute.
+        if probe.get("state") in {"APPROVED", "EXECUTED", "EXECUTION_FAILED"}:
+            # These states imply that approval evidence must exist.  Never
+            # invent it or authorize execution from the state alone.
             raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
-                               "approved state has no verifiable approval event")
+                               "approved or executed state has no verifiable approval event")
         if probe.get("state") in {"PENDING_APPROVAL", "VALIDATED", "REQUESTED"}:
             record["approval_attempted"] = False
             record["approval_outcome_known"] = True
@@ -884,19 +963,34 @@ class HandoffSubmitter:
                                "the Brain rejected this handoff; a corrected new batch is required")
         if record.get("approval_attempted") and not record.get("approval_outcome_known", True):
             # Do not send a second approval after a lost approval response.  Read
-            # the authoritative request state and resolve it instead.
+            # the authoritative request state and resolve it instead.  In
+            # particular, never use this retry's reason or a local timestamp as
+            # approval evidence.
             try:
                 probe = self._audit_state(request_id)
             except BrainCliError as exc:
                 raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
                                    "approval outcome is unknown; reconcile before retrying") from exc
+            try:
+                self._validate_probe_ownership(record, probe)
+                if probe.get("state") == "APPROVED":
+                    self._recover_approval_observation(record, probe)
+            except HandoffError:
+                record["handoff_status"] = "RECONCILIATION_REQUIRED"
+                record["outcome_known"] = False
+                self._save({"submission_idempotency_key": key}, record)
+                raise
             if probe.get("state") == "APPROVED":
-                record["approval_outcome_known"] = True
+                if (not isinstance(record.get("approval"), dict)
+                        or not record.get("approval_outcome_known")):
+                    record["handoff_status"] = "RECONCILIATION_REQUIRED"
+                    record["outcome_known"] = False
+                    self._save({"submission_idempotency_key": key}, record)
+                    raise HandoffError("SUBMISSION", "RECONCILIATION_REQUIRED",
+                                       "approval evidence was not validated")
                 record["governance_status"] = "APPROVED"
-                record["handoff_status"] = "AUTHORIZED"
-                record["approval"] = {
-                    "approver": self.approver, "reason": reason,
-                    "recorded_at": self._now(), "approval_count": record.get("approvals_required")}
+                record["outcome_known"] = True
+                self._transition(record, "AUTHORIZED")
                 self._save({"submission_idempotency_key": key}, record)
                 return self._outcome(record)
             record["handoff_status"] = "RECONCILIATION_REQUIRED"
