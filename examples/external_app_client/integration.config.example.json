@@ -1,0 +1,58 @@
+{
+  "contract": "sezar.integration-config/v1",
+  "brain": {
+    "home": "/path/to/brain-home",
+    "runtime_path": "/path/to/repo/SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime",
+    "python_executable": "python3",
+    "timeout_seconds": 120
+  },
+  "source": {
+    "source_id": "erp-a",
+    "source_types": ["csv"],
+    "schema_versions": ["1.0"],
+    "required_fields": ["company", "day"]
+  },
+  "binding": {
+    "company_id": "ACME",
+    "profile_name": "sales_metric",
+    "owner_policy": {
+      "policy_id": "owner-erp-a-acme",
+      "mode": "OWNER_APPROVED_UNSIGNED",
+      "authorized_by": "application-owner",
+      "approval_reference": "owner-approval-reference",
+      "expires_at": "2027-01-01T00:00:00Z",
+      "evidence_types": ["business_actual"]
+    },
+    "requested_by": "external-app-erp-a"
+  },
+  "credentials": {
+    "requester": {
+      "principal": "operator1",
+      "token_file": "credentials/operator1.token"
+    },
+    "approver": {
+      "principal": "reviewer1",
+      "token_file": "credentials/reviewer1.token"
+    },
+    "reconciler": {
+      "principal": "auditor1",
+      "token_file": "credentials/auditor1.token"
+    }
+  },
+  "setup": {
+    "author": {
+      "principal": "auditor1",
+      "token_file": "credentials/auditor1.token"
+    },
+    "approver": {
+      "principal": "auditor2",
+      "token_file": "credentials/auditor2.token"
+    },
+    "reason": "NONPROD external application integration bootstrap",
+    "grantees": ["operator1", "reviewer1"],
+    "policy_id": "ingest-csv-governance",
+    "policy_version": "v1",
+    "permission": "evidence.ingest"
+  },
+  "registry_path": "state/submissions.json"
+}
