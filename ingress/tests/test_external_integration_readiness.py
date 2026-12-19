@@ -1,7 +1,7 @@
 """NONPROD verification of the external application integration surface (sezar.integration/v1).
 
 Chain under test: synthetic external app (``examples/external_app_client``) ->
-public ``ingress.integration`` facade -> accepted ingress/mapping/preparation ->
+public ``sezar.integration`` facade -> accepted ingress/mapping/preparation ->
 official Brain CLI (``python -m rc3.independent``, real token authentication,
 governance request, independent approval, governed execution) -> durable
 idempotent outcome -> audit evidence.
@@ -16,17 +16,20 @@ itself run inside the real NONPROD Brain runtime.
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
+import multiprocessing
+import os
 from pathlib import Path
+import queue
 import stat
 import sys
 import tempfile
-import threading
 import unittest
 
-from ingress.integration import (AuthorizationError, ConfigurationError, IntegrationConfig,
-                                 OutcomeUnknownError, SezarIntegrationClient, ValidationError)
+from sezar.integration import (AuthorizationError, ConfigurationError, IntegrationConfig,
+                               OutcomeUnknownError, SezarIntegrationClient, ValidationError)
 from ingress.handoff import BrainCliError, BrainCliTimeout, HandoffSubmitter, \
     JsonFileSubmissionRegistry, MemorySubmissionRegistry
 
@@ -133,6 +136,38 @@ class _PagedAuditClient:
 def _request_event(sequence, request_id, state, actor="operator1"):
     return {"sequence": sequence, "entity_type": "REQUEST", "entity_id": request_id,
             "state": state, "actor": actor, "details": "{}"}
+
+
+def _reject_duplicate_json_keys(pairs):
+    """JSON object hook that makes duplicate record keys a test failure."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _process_journal_writer(path, tag, count, start, results, ready=None):
+    """Write with a registry handle constructed inside an independent process."""
+    try:
+        registry = JsonFileSubmissionRegistry(path)
+        if not start.wait(30):
+            raise RuntimeError("timed out waiting for the process start barrier")
+        if ready is not None:
+            ready.set()
+        for index in range(count):
+            key = f"{tag}-{index}"
+            registry.put(key, {
+                "contract": "sezar.handoff-submission-record/v1",
+                "submission_idempotency_key": key,
+                "writer_pid": os.getpid(),
+                "payload": key + ":" + ("x" * 2048),
+            })
+        results.put(("ok", tag, os.getpid()))
+    except BaseException as exc:
+        results.put(("error", tag, f"{type(exc).__name__}: {exc}"))
+        raise
 
 
 class ExternalIntegrationReadinessTests(unittest.TestCase):
@@ -352,43 +387,137 @@ class ExternalIntegrationReadinessTests(unittest.TestCase):
             submitter._audit_state(request_id, page_size=3)
 
     def test_10_registry_cross_process_writers_and_durability(self):
-        journal = self.root / "stress-journal.json"
-        registry_a = JsonFileSubmissionRegistry(journal)
-        registry_b = JsonFileSubmissionRegistry(journal)
-        failures = []
+        """Independent OS processes must not lose, duplicate or corrupt records."""
+        context = multiprocessing.get_context("fork")
+        journal = self.root / "multiprocess-journal.json"
+        # Pre-create permissive files to verify that writes restore owner-only
+        # permissions rather than merely relying on the process umask.
+        journal.write_text(json.dumps({
+            "contract": "sezar.submission-journal/v1", "records": {}}), encoding="utf-8")
+        journal.chmod(0o644)
+        lock_path = journal.with_name(journal.name + ".lock")
+        lock_path.write_text("", encoding="utf-8")
+        lock_path.chmod(0o644)
+        start = context.Event()
+        results = context.Queue()
+        tags = ("a", "b", "c", "d")
+        per_process = 20
+        processes = [
+            context.Process(
+                target=_process_journal_writer,
+                args=(str(journal), tag, per_process, start, results))
+            for tag in tags
+        ]
+        writer_pids = set()
+        try:
+            for process in processes:
+                process.start()
+            # Every child constructs its own registry after this barrier; no
+            # registry handle or lock descriptor is shared with the parent.
+            start.set()
+            outcomes = [results.get(timeout=90) for _ in processes]
+            for process in processes:
+                process.join(90)
+            self.assertTrue(all(not process.is_alive() for process in processes),
+                            "journal writer process did not finish")
+            self.assertEqual([process.exitcode for process in processes], [0] * len(processes))
+            self.assertEqual({outcome[0] for outcome in outcomes}, {"ok"}, outcomes)
+            self.assertEqual({outcome[1] for outcome in outcomes}, set(tags))
+            writer_pids = {outcome[2] for outcome in outcomes}
+            self.assertEqual(len(writer_pids), len(processes),
+                             "writers must be independent OS processes")
+        finally:
+            start.set()
+            for process in processes:
+                if process.pid is not None:
+                    if process.is_alive():
+                        process.terminate()
+                    process.join(10)
+            results.close()
+            results.join_thread()
 
-        def writer(registry, tag):
-            try:
-                for index in range(15):
-                    registry.put(f"{tag}-{index}",
-                                 {"contract": "sezar.handoff-submission-record/v1",
-                                  "submission_idempotency_key": f"{tag}-{index}"})
-            except Exception as exc:  # pragma: no cover - surfaced via assertion
-                failures.append(exc)
+        expected_keys = {f"{tag}-{index}" for tag in tags for index in range(per_process)}
+        # Parse the raw journal with a duplicate-key-rejecting hook.  This checks
+        # the bytes on disk, not just a convenient in-memory dictionary view.
+        payload = json.loads(journal.read_text(encoding="utf-8"),
+                             object_pairs_hook=_reject_duplicate_json_keys)
+        self.assertEqual(payload["contract"], "sezar.submission-journal/v1")
+        records = payload["records"]
+        self.assertIsInstance(records, dict)
+        self.assertEqual(len(records), len(expected_keys))
+        self.assertEqual(set(records), expected_keys)
+        for key, record in records.items():
+            self.assertEqual(record["submission_idempotency_key"], key)
+            self.assertEqual(record["payload"], key + ":" + ("x" * 2048))
+            self.assertIn(record["writer_pid"], writer_pids)
 
-        threads = [threading.Thread(target=writer, args=(registry_a, tag))
-                   for tag in ("a", "b")] + \
-                  [threading.Thread(target=writer, args=(registry_b, tag))
-                   for tag in ("c", "d")]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
-        self.assertEqual(failures, [])
-        # A fresh handle (restart) sees every record: durable and complete.
+        # A fresh handle (restart) sees every complete record exactly once.
         fresh = JsonFileSubmissionRegistry(journal)
-        for tag in ("a", "b", "c", "d"):
-            for index in range(15):
-                record = fresh.get(f"{tag}-{index}")
-                self.assertIsNotNone(record, f"{tag}-{index} lost to a concurrent writer")
-                self.assertEqual(record["submission_idempotency_key"], f"{tag}-{index}")
-        mode = stat.S_IMODE(journal.stat().st_mode)
-        self.assertEqual(mode, 0o600, "registry must stay owner-only")
+        for key in expected_keys:
+            self.assertEqual(fresh.get(key), records[key])
+        for path in (journal, journal.with_name(journal.name + ".lock")):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600,
+                             f"{path.name} must remain owner-only")
+
+    def test_10b_registry_lock_blocks_an_independent_os_process(self):
+        """A writer must block on the sidecar lock held by another process.
+
+        The child is forked before the parent opens the lock descriptor, so the
+        child cannot inherit the parent's lock.  If locking is removed or
+        bypassed, the child finishes while the parent still holds LOCK_EX and
+        this assertion fails instead of merely passing as a thread stress test.
+        """
+        context = multiprocessing.get_context("fork")
+        journal = self.root / "lock-probe-journal.json"
+        lock_path = journal.with_name(journal.name + ".lock")
+        start = context.Event()
+        ready = context.Event()
+        results = context.Queue()
+        process = context.Process(
+            target=_process_journal_writer,
+            args=(str(journal), "probe", 1, start, results, ready))
+        descriptor = None
+        try:
+            # Fork before opening the parent's lock descriptor.
+            process.start()
+            descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+            os.fchmod(descriptor, 0o600)
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
+            start.set()
+            self.assertTrue(ready.wait(30), "child did not reach the journal write")
+            with self.assertRaises(queue.Empty):
+                results.get(timeout=2.0)
+            self.assertTrue(process.is_alive(),
+                            "writer bypassed the cross-process exclusive lock")
+
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+            os.close(descriptor)
+            descriptor = None
+            outcome = results.get(timeout=30)
+            process.join(30)
+            self.assertEqual(outcome[0], "ok", outcome)
+            self.assertEqual(process.exitcode, 0)
+        finally:
+            start.set()
+            if descriptor is not None:
+                try:
+                    fcntl.flock(descriptor, fcntl.LOCK_UN)
+                finally:
+                    os.close(descriptor)
+            if process.pid is not None:
+                if process.is_alive():
+                    process.terminate()
+                process.join(10)
+            results.close()
+            results.join_thread()
+        self.assertEqual(stat.S_IMODE(journal.stat().st_mode), 0o600)
 
     # ------------------------------------------------------------- package hygiene
 
     def test_11_public_package_never_imports_brain_internals(self):
         checked = list((REPO_ROOT / "ingress" / "integration").glob("*.py"))
+        checked.extend((REPO_ROOT / "sezar" / "integration").glob("*.py"))
+        checked.append(REPO_ROOT / "sezar" / "__init__.py")
         checked.append(EXAMPLES / "synthetic_external_app.py")
         self.assertGreaterEqual(len(checked), 5)
         for path in checked:

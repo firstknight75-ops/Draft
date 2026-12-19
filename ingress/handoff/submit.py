@@ -157,6 +157,9 @@ class JsonFileSubmissionRegistry:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(self._lock_path, os.O_CREAT | os.O_RDWR, 0o600)
         try:
+            # os.open's mode only applies at creation; enforce it on pre-existing
+            # sidecars as well so a permissive umask/old file cannot weaken custody.
+            os.fchmod(descriptor, 0o600)
             fcntl.flock(descriptor, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
             yield
         finally:
@@ -200,6 +203,7 @@ class JsonFileSubmissionRegistry:
             temporary = self.path.with_name(self.path.name + ".tmp")
             descriptor = os.open(temporary, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600)
             try:
+                os.fchmod(descriptor, 0o600)
                 with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
                     handle.write(payload)
                     handle.flush()
