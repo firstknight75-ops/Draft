@@ -151,14 +151,15 @@ closed by strengthening.
   process holds the sidecar exclusive lock. The current tests also reject lost,
   duplicate, truncated or corrupted records and verify `0600` permissions.
 
-### F4 — SQLite runtime prerequisite and deployment documentation — **RESOLVED (documented)**
+### F-04-R1 — SQLite runtime prerequisite and deployment documentation — **REMEDIATED (NONPROD; awaiting independent re-review)**
 
-- `ingress/integration/README.md` §1: Python 3.12.12; **SQLite ≥ 3.41**
-  (`PRAGMA trusted_schema=OFF`), the CPython-bundled 3.51.1 case, and the
-  documented fallback for hosts with system SQLite < 3.41
-  (`pysqlite3==0.6.2` + the `zz_sezar_sqlite_shim.pth` / `sezar_sqlite_shim.py`
-  alias shim documented in README §1, verified with SQLite 3.54.1 — never a code
-  change); pinned Brain deps (`jsonschema`, `cryptography`); official CLI
+- `ingress/integration/README.md` §1 now distinguishes:
+  - **Brain source floor:** SQLite ≥ 3.31.0, plus the Brain JSON feature probe and `PRAGMA trusted_schema=OFF`;
+  - **Operational deployment guard:** SQLite ≥ 3.41;
+  - **Fresh NONPROD fallback verification:** CPython 3.11.2 with `pysqlite3==0.6.2` / SQLite 3.54.1, including the documented alias shim and Brain JSON probe;
+  - **CPython 3.12 wheel availability:** checked for `pysqlite3==0.6.2`; no CPython 3.12 runtime verification is claimed for this remediation;
+  - **Historical/target wording:** the earlier CPython 3.12.12 / bundled SQLite 3.51.1 statement is preserved only as historical/target context, not as fresh verification.
+  The fallback for hosts below the operational guard uses the `zz_sezar_sqlite_shim.pth` / `sezar_sqlite_shim.py` alias shim for the interpreter used by `brain.python_executable`; no Brain code change is involved. Pinned Brain deps (`jsonschema`, `cryptography`); official CLI
   `runtime_path` requirement; **private `0700` brain home** (the Brain trust
   boundary rejects non-private storage with `TrustBoundaryError` — discovered
   and documented during this verification); `0600` token files with SHA-256

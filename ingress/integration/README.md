@@ -19,12 +19,13 @@ No Brain internals, no database access, no bypass paths.
 
 ## 1. NONPROD setup and prerequisites (acceptance finding F4)
 
-Runtime prerequisites (verified in this repository):
+Runtime prerequisites and verification status (NONPROD). The earlier CPython 3.12.12 /
+bundled SQLite 3.51.1 wording is historical/target context only, not fresh verification.
 
 | Requirement | Value / notes |
 |---|---|
-| Python | 3.12.12 (as pinned by the Brain runtime) |
-| SQLite | **≥ 3.41** — the Brain needs `PRAGMA trusted_schema=OFF`. CPython 3.12.12 bundles 3.51.1 (sufficient). On hosts whose *system* SQLite is older (e.g. 3.40.1), install `pysqlite3==0.6.2` and activate the `zz_sezar_sqlite_shim.pth` + `sezar_sqlite_shim.py` shim for the interpreter used by `brain.python_executable`; the shim must alias `sqlite3` to `pysqlite3` (verified with SQLite 3.54.1 and the Brain JSON probe). A wrong SQLite fails closed with `unsafe use of json_extract()` — fix the runtime, never the code. |
+| Python | **Fresh fallback verification:** CPython 3.11.2 with `pysqlite3==0.6.2` / SQLite 3.54.1. **CPython 3.12 wheel availability:** checked for `pysqlite3==0.6.2`; this is platform-specific wheel availability, not a CPython 3.12 runtime test. No CPython 3.12 runtime verification is claimed for this remediation. |
+| SQLite | **Brain source floor:** SQLite ≥ 3.31.0, plus the Brain JSON feature probe; the Brain sets `PRAGMA trusted_schema=OFF`. **Operational deployment guard:** SQLite ≥ 3.41. For hosts below the operational guard (e.g. system SQLite 3.40.1), install `pysqlite3==0.6.2` into the environment used by `brain.python_executable` and activate the `zz_sezar_sqlite_shim.pth` + `sezar_sqlite_shim.py` shim; the shim must alias `sqlite3` to `pysqlite3`. The CPython 3.11.2 fallback probe verified SQLite 3.54.1 and the Brain JSON probe. The old schema path can fail with `unsafe use of json_extract()` — fix the runtime, never the code. |
 | Python deps (Brain CLI) | `jsonschema`, `cryptography` (Brain runtime `requirements.txt`) |
 | Official CLI | `SUPER_SEZAR_BRAIN_v0.9_SECURITY_CORRECTED_NONPROD/runtime` must be importable as `rc3` from `brain.runtime_path` (the CLI runs with that directory as its cwd) |
 | Brain home (`brain.home`) | Private directory (`0700`, own account) containing `principals.json` and `deployment.json`; the Brain trust boundary refuses non-private storage (`TrustBoundaryError`) |
